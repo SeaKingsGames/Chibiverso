@@ -12,6 +12,8 @@ export const Jugador = schema({
   comida: t.uint8(),
   agua: t.uint8(),
   equipo: t.string(),   // herramienta en la mano ('' si nada)
+  barca: t.boolean(),   // va en barca
+  oxigeno: t.uint8(),
 }, 'Jugador');
 
 export const Planta = schema({

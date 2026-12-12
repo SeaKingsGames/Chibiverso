@@ -235,7 +235,11 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
     ocultarCofre() { itemsCofre = null; panelCofre.hidden = true; },
     get cofreAbierto() { return !panelCofre.hidden; },
     stats(s) {
-      for (const k of ['vida', 'comida', 'agua']) {
+      // el oxígeno solo se ve cuando estás bajo el agua o te falta
+      const ox = hud.querySelector('[data-stat="oxigeno"]');
+      ox.hidden = !(s.abajo || s.oxigeno < 100);
+      for (const k of ['vida', 'comida', 'agua', 'oxigeno']) {
+        if (s[k] === undefined) continue;
         const el = hud.querySelector(`[data-stat="${k}"]`);
         el.querySelector('i').style.width = `${s[k]}%`;
         el.querySelector('b').textContent = s[k];

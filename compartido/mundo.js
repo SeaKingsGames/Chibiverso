@@ -1,7 +1,7 @@
 // Mundo generado a partir de una semilla: el servidor y el cliente lo
 // calculan igual, así que el terreno nunca viaja por la red. Solo viajan
 // los cambios (recursos agotados, objetos en el suelo, jugadores).
-import { TILE, MUNDO, TERRENO, RECURSOS, RADIO_JUGADOR, ESTRUCTURAS, INTERIOR, ZONA_SIN_CONSTRUIR, CUEVAS, EXCAVAR } from './reglas.js';
+import { TILE, MUNDO, TERRENO, RECURSOS, RADIO_JUGADOR, ESTRUCTURAS, INTERIOR, ZONA_SIN_CONSTRUIR, CUEVAS, EXCAVAR, BUCEO, BARCOS } from './reglas.js';
 
 // Los interiores de las casas viven fuera de la isla, en una cuadrícula aparte:
 // entrar a una casa es moverse a su interior (como en Pokémon).
@@ -9,6 +9,33 @@ const INT = { x: (MUNDO + 48) * TILE, y: 8 * TILE, columnas: 16, pasoX: (INTERIO
 
 // Las cuevas viven en otra zona, a la derecha de los interiores de las casas, una debajo de otra.
 const CUEVA = { tx: MUNDO + 48 + INT.columnas * (INTERIOR.ancho + 3) + 24, ty: 8, paso: CUEVAS.alto + 6 };
+
+// El fondo marino de cada mancha de buceo y los barcos hundidos viven más a la derecha.
+const MAR = { tx: CUEVA.tx + CUEVAS.ancho + 30, ty: 8, paso: CUEVAS.alto + 6 };
+const BARCO = { tx: MAR.tx + CUEVAS.ancho + 30, ty: 8, paso: BARCOS.alto + 4 };
+
+function enZona(Z, cantidad, ancho, x, y) {
+  const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+  if (tx < Z.tx - 1 || tx > Z.tx + ancho) return null;
+  const i = Math.floor((ty - Z.ty + 2) / Z.paso);
+  if (i < 0 || i >= cantidad) return null;
+  const o = { x: Z.tx * TILE, y: (Z.ty + i * Z.paso) * TILE };
+  return { i, lx: (x - o.x) / TILE, ly: (y - o.y) / TILE, o };
+}
+export const origenMar = (i) => ({ x: MAR.tx * TILE, y: (MAR.ty + i * MAR.paso) * TILE });
+export const enMar = (x, y) => enZona(MAR, BUCEO.cantidad, CUEVAS.ancho, x, y);
+export function puertaMar(i) {   // por donde se sube a la superficie (abajo al centro)
+  const o = origenMar(i);
+  return { x: o.x + (Math.floor(CUEVAS.ancho / 2) + 0.5) * TILE, y: o.y + (CUEVAS.alto - 1) * TILE };
+}
+export const origenBarco = (i) => ({ x: BARCO.tx * TILE, y: (BARCO.ty + i * BARCO.paso) * TILE });
+export const enBarco = (x, y) => enZona(BARCO, BUCEO.cantidad, BARCOS.ancho, x, y);
+export function puertaBarco(i) {
+  const o = origenBarco(i);
+  return { x: o.x + (Math.floor(BARCOS.ancho / 2) + 0.5) * TILE, y: o.y + (BARCOS.alto - 1) * TILE };
+}
+// Abajo del agua (fondo o barco hundido): ahí se gasta el oxígeno.
+export const bajoElAgua = (x, y) => !!(enMar(x, y) || enBarco(x, y));
 
 export function origenCueva(i) {
   return { x: CUEVA.tx * TILE, y: (CUEVA.ty + i * CUEVA.paso) * TILE };
@@ -214,10 +241,20 @@ export function crearMundo(semilla) {
   function posicionLibre(x, y, agotados, bloqueadas) {
     const r = RADIO_JUGADOR;
     const puntos = [[x - r, y - r * 0.6], [x + r, y - r * 0.6], [x - r, y + r * 0.6], [x + r, y + r * 0.6]];
-    const cv = enCueva(x, y);
+    const zm = enMar(x, y), zb = !zm && enBarco(x, y);
+    if (zb) {   // barco hundido: como el cuarto de una casa, sin chocar con los cofres
+      const b = barco(zb.i);
+      for (const [px, py] of puntos) {
+        const lx = (px - zb.o.x) / TILE, ly = (py - zb.o.y) / TILE;
+        if (lx < 1 || lx >= BARCOS.ancho - 1 || ly < 1.7 || ly >= BARCOS.alto - 1) return false;
+        if (b.ocupadas.has(Math.floor(lx) + ',' + Math.floor(ly))) return false;
+      }
+      return true;
+    }
+    const cv = enCueva(x, y) || zm;
     if (cv) {
-      // dentro de una cueva: solo el piso, sin paredes ni cofres
-      const c = cueva(cv.i);
+      // dentro de una cueva o del fondo marino: solo el piso, sin paredes ni cofres
+      const c = zm ? fondo(zm.i) : cueva(cv.i);
       for (const [px, py] of puntos) {
         const lx = Math.floor((px - cv.o.x) / TILE), ly = Math.floor((py - cv.o.y) / TILE);
         if (lx < 0 || ly < 0 || lx >= c.W || ly >= c.H - 1 || c.g[ly * c.W + lx]) return false;
@@ -255,11 +292,22 @@ export function crearMundo(semilla) {
     return true;
   }
 
-  // Mueve con deslizamiento: si no cabe en diagonal, prueba cada eje.
-  function mover(x, y, dx, dy, agotados, bloqueadas) {
-    if (posicionLibre(x + dx, y + dy, agotados, bloqueadas)) return [x + dx, y + dy];
-    if (dx && posicionLibre(x + dx, y, agotados, bloqueadas)) return [x + dx, y];
-    if (dy && posicionLibre(x, y + dy, agotados, bloqueadas)) return [x, y + dy];
+  // ¿Cabe una barca (o un tiburón) en (x, y)? Solo agua, dentro del mapa.
+  function posicionAgua(x, y) {
+    const r = RADIO_JUGADOR + 2;
+    for (const [px, py] of [[x - r, y - r * 0.6], [x + r, y - r * 0.6], [x - r, y + r * 0.6], [x + r, y + r * 0.6]]) {
+      const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
+      if (tx < 0 || ty < 0 || tx >= MUNDO || ty >= MUNDO || !esAgua(tile(tx, ty))) return false;
+    }
+    return true;
+  }
+
+  // Mueve con deslizamiento: si no cabe en diagonal, prueba cada eje. agua: en barca o nadando.
+  function mover(x, y, dx, dy, agotados, bloqueadas, agua = false) {
+    const libre = agua ? posicionAgua : (px, py) => posicionLibre(px, py, agotados, bloqueadas);
+    if (libre(x + dx, y + dy)) return [x + dx, y + dy];
+    if (dx && libre(x + dx, y)) return [x + dx, y];
+    if (dy && libre(x, y + dy)) return [x, y + dy];
     return [x, y];
   }
 
@@ -371,12 +419,12 @@ export function crearMundo(semilla) {
 
   // El interior de cada cueva sale de la semilla: autómata celular, conectado a la entrada.
   const cacheCuevas = new Map();
-  function cueva(i) {
-    if (cacheCuevas.has(i)) return cacheCuevas.get(i);
+  // Autómata celular conectado a la entrada (abajo al centro). Sirve para cuevas y fondos marinos.
+  function generarZona(base) {
     const W = CUEVAS.ancho, H = CUEVAS.alto, mid = Math.floor(W / 2);
     let g, dist, piso = 0;
     for (let intento = 0; intento < 10; intento++) {
-      const s = semilla + 9000 + i * 131 + intento * 7;
+      const s = base + intento * 7;
       g = new Uint8Array(W * H);
       for (let y = 0; y < H; y++)
         for (let x = 0; x < W; x++)
@@ -408,6 +456,12 @@ export function crearMundo(semilla) {
       for (let k = 0; k < W * H; k++) { if (!g[k] && dist[k] < 0) g[k] = 1; if (!g[k]) piso++; }
       if (piso > W * H * 0.32) break;
     }
+    return { W, H, mid, g, dist, piso };
+  }
+
+  function cueva(i) {
+    if (cacheCuevas.has(i)) return cacheCuevas.get(i);
+    const { W, H, mid, g, dist, piso } = generarZona(semilla + 9000 + i * 131);
     const o = origenCueva(i), otx = o.x / TILE, oty = o.y / TILE;
     const vecinos = (x, y) => { let c = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) c += 1 - g[(y + b) * W + x + a]; return c; };
     // cofres olvidados: en los rincones más lejanos de la entrada, separados entre sí
@@ -440,7 +494,88 @@ export function crearMundo(semilla) {
     return c;
   }
 
-  // Un piso libre al azar dentro de la cueva (para que aparezcan criaturas).
+  // Fondo marino: arena, rocas y corales; el barco hundido (5×3) en lo más lejano de la entrada.
+  const cacheFondos = new Map();
+  function fondo(i) {
+    if (cacheFondos.has(i)) return cacheFondos.get(i);
+    const { W, H, mid, g, dist, piso } = generarZona(semilla + 15000 + i * 173);
+    const o = origenMar(i);
+    const libre = (x, y) => x >= 1 && y >= 1 && x < W - 1 && y < H - 2 && !g[y * W + x] && dist[y * W + x] >= 0;
+    let mejor = null;
+    for (let y = 2; y < H - 5; y++) {
+      for (let x = 2; x < W - 6; x++) {
+        let ok = true;
+        for (let b = 0; b < 4 && ok; b++) for (let a = 0; a < 5; a++) if (!libre(x + a, y + b)) { ok = false; break; }
+        if (!ok) continue;
+        const d = dist[(y + 3) * W + x + 2];
+        if (d >= 10 && (!mejor || d > mejor.d)) mejor = { lx: x, ly: y, d };
+      }
+    }
+    const ocupadas = new Set();
+    let naufragio = null;
+    if (mejor) {
+      for (let b = 0; b < 3; b++) for (let a = 0; a < 5; a++) ocupadas.add((mejor.lx + a) + ',' + (mejor.ly + b));
+      naufragio = { lx: mejor.lx, ly: mejor.ly, puerta: { x: o.x + (mejor.lx + 2.5) * TILE, y: o.y + (mejor.ly + 3) * TILE } };
+    }
+    const c = { i, W, H, mid, g, dist, piso, ocupadas, o, naufragio, cofres: [], vetas: new Map() };
+    cacheFondos.set(i, c);
+    return c;
+  }
+
+  // Camarote del barco hundido: cuarto fijo con cofres en lugares que salen de la semilla.
+  const cacheBarcos = new Map();
+  function barco(i) {
+    if (cacheBarcos.has(i)) return cacheBarcos.get(i);
+    const o = origenBarco(i), W = BARCOS.ancho, H = BARCOS.alto, mid = Math.floor(W / 2);
+    const lugares = [];
+    for (let y = 2; y <= H - 3; y++) for (let x = 1; x <= W - 2; x++) if (Math.abs(x - mid) > 1) lugares.push([x, y]);
+    lugares.sort((a, b) => hash2(semilla + 41 + i, a[0], a[1]) - hash2(semilla + 41 + i, b[0], b[1]));
+    const cofres = [], ocupadas = new Set();
+    for (const [x, y] of lugares) {
+      if (cofres.length >= BARCOS.cofres) break;
+      if (cofres.some((c) => Math.abs(c.lx - x) < 3)) continue;
+      cofres.push({ id: `barco${i}-${cofres.length}`, lx: x, ly: y, x: o.x + (x + 0.5) * TILE, y: o.y + (y + 0.8) * TILE });
+      ocupadas.add(x + ',' + y);
+    }
+    const c = { i, W, H, mid, o, cofres, ocupadas };
+    cacheBarcos.set(i, c);
+    return c;
+  }
+
+  // Manchas de buceo: agua honda del mar, a unas casillas de la orilla y lejos entre sí.
+  const buceos = [];
+  {
+    const cand = [];
+    for (let ty = 6; ty < MUNDO - 6; ty += 3)
+      for (let tx = 6; tx < MUNDO - 6; tx += 3)
+        if (esMar(tx, ty) && tileBase(tx, ty) === TERRENO.HONDA) cand.push([hash2(semilla + 31, tx, ty), tx, ty]);
+    cand.sort((a, b) => a[0] - b[0]);
+    for (const [, tx, ty] of cand) {
+      if (buceos.length >= BUCEO.cantidad) break;
+      let ok = true;
+      for (let j = -2; j <= 2 && ok; j++) for (let i = -2; i <= 2; i++) if (tileBase(tx + i, ty + j) !== TERRENO.HONDA) { ok = false; break; }
+      if (!ok || buceos.some((b) => Math.hypot(b.tx - tx, b.ty - ty) < 30)) continue;
+      let orilla = 99;
+      for (let r = 3; r <= 12 && orilla === 99; r++)
+        for (let j = -r; j <= r && orilla === 99; j++)
+          for (let i = -r; i <= r; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r && !esAgua(tileBase(tx + i, ty + j))) { orilla = r; break; }
+      if (orilla < 4 || orilla > 12) continue;
+      buceos.push({ i: buceos.length, tx, ty, x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE });
+    }
+  }
+
+  // Un piso libre al azar dentro de la cueva o del fondo marino (para que aparezcan criaturas).
+  function pisoZona(c, cerca, rmin, rmax) {
+    for (let n = 0; n < 12; n++) {
+      const ang = Math.random() * Math.PI * 2, r = rmin + Math.random() * (rmax - rmin);
+      const lx = Math.floor((cerca.x - c.o.x) / TILE + Math.cos(ang) * r), ly = Math.floor((cerca.y - c.o.y) / TILE + Math.sin(ang) * r);
+      if (lx < 1 || ly < 1 || lx >= c.W - 1 || ly >= c.H - 2 || c.g[ly * c.W + lx] || c.ocupadas.has(lx + ',' + ly)) continue;
+      return { x: c.o.x + (lx + 0.5) * TILE, y: c.o.y + (ly + 0.6) * TILE };
+    }
+    return null;
+  }
+  const pisoMar = (i, cerca, rmin, rmax) => pisoZona(fondo(i), cerca, rmin, rmax);
+
   function pisoCueva(i, cerca, rmin, rmax) {
     const c = cueva(i);
     for (let n = 0; n < 12; n++) {
@@ -455,5 +590,6 @@ export function crearMundo(semilla) {
   return {
     semilla, tile, esAgua, esMar, recurso, spawn, posicionLibre, mover, aguaCerca, aguaDe, sePuedeConstruir,
     cambiarSuelo, vecinoMasComun, excavable, cuevas, cueva, pisoCueva, fijas,
+    posicionAgua, buceos, fondo, barco, pisoMar,
   };
 }

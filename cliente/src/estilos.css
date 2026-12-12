@@ -70,7 +70,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 .reloj:empty { display: none; }
 .reloj.noche { background: #3b3466; color: #fff8ec; }
 #noche { position: fixed; inset: 0; pointer-events: none; opacity: 0;
-  background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), rgba(14, 16, 52, 0) 0, rgba(14, 16, 52, 0) var(--r1, 60px), rgba(14, 16, 52, .94) var(--r2, 200px)); }
+  background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), rgba(var(--tinte, 14, 16, 52), 0) 0, rgba(var(--tinte, 14, 16, 52), 0) var(--r1, 60px), rgba(var(--tinte, 14, 16, 52), .94) var(--r2, 200px)); }
+.stat[data-stat="oxigeno"] .barra i { background: #63b5ea; }
 .casilla.equipado { background: #ffe9a8; border-color: #c27a12; box-shadow: 0 0 0 3px #ffd34d; transform: translateY(-3px); }
 .casilla.equipable { background: #f1ecff; }
 .barra-objetos { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 4px; pointer-events: auto; }

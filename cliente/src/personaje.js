@@ -47,6 +47,19 @@ export class Personaje {
     this.herramienta.setVisible(!!item);
   }
 
+  // En barca: el personaje va adentro (se le ven medio cuerpo para arriba) y se mece.
+  ponerBarca(si) {
+    si = !!si;
+    if (si === !!this.enBarca) return;
+    this.enBarca = si;
+    if (!this.barca) {
+      this.barca = this.escena.add.image(0, 6, 'barca-mar').setOrigin(0.5, 0.75).setScale(ESCALA);
+      this.raiz.add(this.barca);
+    }
+    this.barca.setVisible(si);
+    this.sombra.setVisible(!si);
+  }
+
   // Parpadeo rojo al recibir daño.
   herido() {
     for (const parte of Object.values(this.partes)) parte.setTint(0xff7070);
@@ -82,6 +95,12 @@ export class Personaje {
     p.tronco.setPosition(0, tronco);
     p['mano-i'].setPosition(manoIx, manoIy); p['mano-d'].setPosition(manoDx, manoDy);
     this.cuerpo.scaleX = this.dir;
+    if (this.enBarca) {   // en el agua: se mece y no camina
+      const m = Math.sin(this.tiempo * 2.6) * 1.6;
+      this.cuerpo.y = m - 3;
+      this.barca.y = 6 + m;
+      this.barca.scaleX = ESCALA * this.dir;
+    } else if (this.cuerpo.y) this.cuerpo.y = 0;
     this.sombra.scaleX = 1 - Math.abs(tronco) * 0.04;
     this.raiz.setPosition(this.x, this.y);
     this.raiz.setDepth(this.y);

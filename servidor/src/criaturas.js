@@ -2,7 +2,7 @@
 // pantalla), pasean, persiguen o huyen, y sueltan cosas al morir. Se van cuando nadie
 // está cerca, así el mundo se siente vivo donde hay gente sin gastar de más.
 import { Criatura } from './estado.js';
-import { enInterior, enCueva } from '../../compartido/mundo.js';
+import { enInterior, enCueva, enMar } from '../../compartido/mundo.js';
 import { TILE, TERRENO, CRIATURAS, POBLACION, RADIO_JUGADOR, TRASQUILAR, esDeNoche } from '../../compartido/reglas.js';
 
 const T = TILE;
@@ -19,7 +19,7 @@ export class Fauna {
 
   agresiva(b) {
     const def = CRIATURAS[b.tipo];
-    if (def.manso) return false;   // las ovejas nunca atacan
+    if (def.manso || def.intocable) return false;   // ovejas, perros, gatos y pajaritos nunca atacan
     // en las cuevas todas atacan
     return b.cueva !== null || def.agresivo === 'siempre' || (def.agresivo === 'noche' && this.noche) || b.enojada > Date.now();
   }
@@ -57,14 +57,21 @@ export class Fauna {
     return Math.hypot(x - spawn.x, y - spawn.y) < POBLACION.zonaSegura * T;
   }
 
-  elegirTipo(terreno) {
+  elegirTipo(terreno, tx, ty) {
     if (terreno === TERRENO.HONDA || terreno === TERRENO.BAJA) return null;
-    if (this.noche && Math.random() < 0.35) return 'murcielago';
     const r = Math.random();
-    if (terreno === TERRENO.BOSQUE) return r < 0.75 ? 'hongo' : 'conejo';
-    if (terreno === TERRENO.ARENA) return 'gelatina';
+    // en la arena junto al mar salen cangrejos (más de noche)
+    if (terreno === TERRENO.ARENA) {
+      const { mundo } = this.sala;
+      let mar = false;
+      for (let j = -2; j <= 2 && !mar; j++) for (let i = -2; i <= 2; i++) if (mundo.esAgua(mundo.tile(tx + i, ty + j)) && mundo.esMar(tx + i, ty + j)) { mar = true; break; }
+      if (mar && r < (this.noche ? 0.6 : 0.3)) return 'cangrejo';
+    }
+    if (this.noche && Math.random() < 0.3) return 'murcielago';
+    if (terreno === TERRENO.BOSQUE) return r < 0.5 ? 'hongo' : r < 0.7 ? 'lobo' : r < 0.85 ? 'pajaro' : 'conejo';
+    if (terreno === TERRENO.ARENA) return r < 0.75 ? 'gelatina' : 'pajaro';
     if (terreno === TERRENO.ROCA) return r < 0.4 ? 'hongo' : 'gelatina';
-    return r < 0.38 ? 'conejo' : r < 0.66 ? 'oveja' : 'gelatina';
+    return r < 0.28 ? 'conejo' : r < 0.5 ? 'oveja' : r < 0.58 ? 'perro' : r < 0.65 ? 'gato' : r < 0.8 ? 'pajaro' : 'gelatina';
   }
 
   intentarAparecer(cerca, afuera) {
@@ -73,7 +80,7 @@ export class Fauna {
       const ang = Math.random() * Math.PI * 2;
       const d = (POBLACION.cercaMin + Math.random() * (POBLACION.cercaMax - POBLACION.cercaMin)) * T;
       const x = cerca.x + Math.cos(ang) * d, y = cerca.y + Math.sin(ang) * d;
-      const tipo = this.elegirTipo(mundo.tile(Math.floor(x / T), Math.floor(y / T)));
+      const tipo = this.elegirTipo(mundo.tile(Math.floor(x / T), Math.floor(y / T)), Math.floor(x / T), Math.floor(y / T));
       if (!tipo) continue;
       if (CRIATURAS[tipo].agresivo && this.enZonaSegura(x, y)) continue;
       if (afuera.some(({ j }) => Math.hypot(j.x - x, j.y - y) < POBLACION.cercaMin * T * 0.85)) continue;
@@ -87,7 +94,28 @@ export class Fauna {
   aparecerEnCueva(i, cerca, afuera) {
     const pos = this.sala.mundo.pisoCueva(i, cerca, 7, 14);
     if (!pos || afuera.some(({ j }) => Math.hypot(j.x - pos.x, j.y - pos.y) < 6 * T)) return null;
-    return this.crear(Math.random() < 0.5 ? 'murcielago' : 'gelatina', pos.x, pos.y, i);
+    const r = Math.random();
+    return this.crear(r < 0.35 ? 'murcielago' : r < 0.65 ? 'gelatina' : 'esqueleto', pos.x, pos.y, i);
+  }
+
+  // En el fondo marino: medusas y pececitos.
+  aparecerEnFondo(i, cerca, afuera) {
+    const pos = this.sala.mundo.pisoMar(i, cerca, 6, 13);
+    if (!pos || afuera.some(({ j }) => Math.hypot(j.x - pos.x, j.y - pos.y) < 5 * T)) return null;
+    return this.crear(Math.random() < 0.55 ? 'medusa' : 'pececito', pos.x, pos.y);
+  }
+
+  // En mar abierto, si vas en barca: tiburones (solo nadan).
+  aparecerTiburon(cerca, afuera) {
+    const { mundo } = this.sala;
+    for (let n = 0; n < 6; n++) {
+      const ang = Math.random() * Math.PI * 2, d = (9 + Math.random() * 8) * T;
+      const x = cerca.x + Math.cos(ang) * d, y = cerca.y + Math.sin(ang) * d;
+      if (!mundo.posicionAgua(x, y) || !mundo.esMar(Math.floor(x / T), Math.floor(y / T))) continue;
+      if (afuera.some(({ j }) => Math.hypot(j.x - x, j.y - y) < 8 * T)) continue;
+      return this.crear('tiburon', x, y);
+    }
+    return null;
   }
 
   revisarPoblacion() {
@@ -102,10 +130,16 @@ export class Fauna {
     const radio = POBLACION.radio * T;
     for (const { j } of afuera) {
       if (this.bichos.size >= POBLACION.maximo) break;
-      const cv = enCueva(j.x, j.y);
-      let n = 0;
-      for (const b of this.bichos.values()) if (Math.hypot(j.x - b.x, j.y - b.y) < radio) n++;
+      const cv = enCueva(j.x, j.y), zm = !cv && enMar(j.x, j.y);
+      let n = 0, tiburones = 0;
+      for (const b of this.bichos.values()) {
+        if (Math.hypot(j.x - b.x, j.y - b.y) >= radio) continue;
+        n++;
+        if (b.tipo === 'tiburon') tiburones++;
+      }
       if (cv) { if (n < POBLACION.cueva) this.aparecerEnCueva(cv.i, j, afuera); }
+      else if (zm) { if (n < POBLACION.fondo) this.aparecerEnFondo(zm.i, j, afuera); }
+      else if (j.barca) { if (tiburones < POBLACION.tiburones) this.aparecerTiburon(j, afuera); }
       else if (n < tope) this.intentarAparecer(j, afuera);
     }
   }
@@ -126,14 +160,25 @@ export class Fauna {
       if (b.crece && ahora >= b.crece) { b.crece = 0; b.tipo = 'oveja'; b.s.tipo = 'oveja'; }   // le volvió a crecer la lana
       let dx = 0, dy = 0, vel = def.velocidad;
       const agresiva = this.agresiva(b);
+      // a quién puede alcanzar: los tiburones solo a quien va en barca; los de tierra, a quien no
+      let presaJ = null, dPresaJ = Infinity;
+      for (const o of afuera) {
+        if (!!o.j.barca !== !!def.acuatico) continue;
+        const d = Math.hypot(o.j.x - b.x, o.j.y - b.y);
+        if (d < dPresaJ) { dPresaJ = d; presaJ = o; }
+      }
       if ((def.huye || b.asustada > ahora) && dCerca < 4.5 * T) {
         dx = b.x - cerca.j.x; dy = b.y - cerca.j.y; vel *= 1.25; b.destino = null;
+      } else if (def.sigue && dCerca < 7 * T && dCerca > 2.2 * T) {   // el perrito se te acerca
+        dx = cerca.j.x - b.x; dy = cerca.j.y - b.y; vel *= 0.9; b.destino = null;
+      } else if (def.caza && !(agresiva && presaJ && dPresaJ < (def.vision ?? 150)) && this.cazar(b, def, ahora, seg)) {
+        continue;
       } else if (agresiva) {
         // sigue a quien la hizo enojar o al más cercano que vea; en la zona segura nadie te ataca
         const vision = def.vision ?? 150;
         let obj = b.objetivo ? afuera.find((o) => o.sid === b.objetivo) : null;
-        if (obj && (Math.hypot(obj.j.x - b.x, obj.j.y - b.y) > vision * 2 || this.enZonaSegura(obj.j.x, obj.j.y))) obj = null;
-        if (!obj && dCerca < vision && !this.enZonaSegura(cerca.j.x, cerca.j.y)) obj = cerca;
+        if (obj && (!!obj.j.barca !== !!def.acuatico || Math.hypot(obj.j.x - b.x, obj.j.y - b.y) > vision * 2 || this.enZonaSegura(obj.j.x, obj.j.y))) obj = null;
+        if (!obj && presaJ && dPresaJ < vision && !this.enZonaSegura(presaJ.j.x, presaJ.j.y)) obj = presaJ;
         b.objetivo = obj?.sid ?? null;
         if (obj) {
           const d = Math.hypot(obj.j.x - b.x, obj.j.y - b.y);
@@ -159,7 +204,7 @@ export class Fauna {
         if (Math.hypot(dx, dy) < 4) { b.destino = null; b.quieta = ahora + 1000 + Math.random() * 3500; continue; }
       }
       const largo = Math.hypot(dx, dy) || 1, paso = vel * seg;
-      const [nx, ny] = mundo.mover(b.x, b.y, (dx / largo) * paso, (dy / largo) * paso, state.agotados, bloqueadas);
+      const [nx, ny] = mundo.mover(b.x, b.y, (dx / largo) * paso, (dy / largo) * paso, state.agotados, bloqueadas, !!def.acuatico);
       const atorada = (nx === b.x && ny === b.y) || enInterior(nx, ny) || (agresiva && !def.huye && this.enZonaSegura(nx, ny));
       if (atorada) { b.destino = null; b.quieta = ahora + 600; continue; }
       b.x = nx; b.y = ny;
@@ -168,6 +213,33 @@ export class Fauna {
       if (b.s.x !== rx) b.s.x = rx;
       if (b.s.y !== ry) b.s.y = ry;
     }
+  }
+
+  // Lobos: persiguen ovejas y conejos cercanos y les muerden. Devuelve true si se movió o mordió.
+  cazar(b, def, ahora, seg) {
+    let presa = null, dp = Infinity;
+    for (const o of this.bichos.values()) {
+      if (!def.caza.includes(o.tipo)) continue;
+      const d = Math.hypot(o.x - b.x, o.y - b.y);
+      if (d < dp) { dp = d; presa = o; }
+    }
+    if (!presa || dp > (def.vision ?? 150)) return false;
+    b.s.dir = presa.x >= b.x ? 1 : -1;
+    if (dp <= def.alcance + 10) {
+      if (ahora >= b.proximoAtaque) {
+        b.proximoAtaque = ahora + def.espera;
+        this.sala.broadcast('mordida', { a: null, id: b.id, dano: 0 });
+        this.danar(presa.id, def.danoPresa, null);
+      }
+      return true;
+    }
+    const { mundo, state, bloqueadas } = this.sala;
+    const largo = dp || 1, paso = def.velocidad * seg;
+    const [nx, ny] = mundo.mover(b.x, b.y, ((presa.x - b.x) / largo) * paso, ((presa.y - b.y) / largo) * paso, state.agotados, bloqueadas);
+    if (nx === b.x && ny === b.y) return false;
+    b.x = nx; b.y = ny;
+    b.s.x = Math.round(nx); b.s.y = Math.round(ny);
+    return true;
   }
 
   trasquilar(b) {

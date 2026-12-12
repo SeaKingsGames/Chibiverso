@@ -1,14 +1,18 @@
 import Phaser from 'phaser';
-import { crearMundo, enInterior, origenInterior, puertaCasa, puertaInterior, casillasDe, enCueva, puertaCueva } from '../../compartido/mundo.js';
+import {
+  crearMundo, enInterior, origenInterior, puertaCasa, puertaInterior, casillasDe, enCueva, puertaCueva,
+  enMar, puertaMar, enBarco, puertaBarco, bajoElAgua,
+} from '../../compartido/mundo.js';
 import {
   TILE, CHUNK, MUNDO, VELOCIDAD, ALCANCE, ESPERA_GOLPE, CLASES, ITEMS, ESTRUCTURAS, INTERIOR,
-  CRIATURAS, VELOCIDAD_PROYECTIL, esDeNoche, oscuridad, RECURSOS, TERRENO, PLANTAS, PESCA,
+  CRIATURAS, VELOCIDAD_PROYECTIL, esDeNoche, oscuridad, RECURSOS, TERRENO, PLANTAS, PESCA, VELOCIDAD_BARCA, BARCOS,
 } from '../../compartido/reglas.js';
 import { pintarChunk, LADO_CHUNK } from './terreno.js';
 import { dibujarInterior } from './interior.js';
 import { Personaje, PARTES, ORIGEN_Y, ESCALA, textoFlotante } from './personaje.js';
 import { Bicho } from './criatura.js';
 import { dibujarCueva } from './cueva.js';
+import { dibujarFondo, dibujarCamarote } from './fondo.js';
 
 const ORIGEN_OBJ = 92 / 110;      // base de rocas, arbustos y tocones
 const CHUNKS_POR_LADO = MUNDO / CHUNK;
@@ -17,6 +21,7 @@ const ORIGEN_ESTRUCTURA = { casa: 136 / 140, cofre: 60 / 64, horno: 60 / 64, cam
 const ETIQUETA = {
   beber: 'Beber', entrar: 'Entrar', salir: 'Salir', abrir: 'Abrir', atacar: 'Atacar', excavar: 'Excavar', mar: 'Agua salada', olvidado: 'Abrir',
   dormir: 'Dormir', trasquilar: 'Trasquilar', cosechar: 'Cosechar', pescar: 'Pescar', jalar: '¡Jalar!', esperar: 'Recoger',
+  navegar: 'Navegar', bajar: 'Bajar', bucear: 'Bucear', subir: 'Subir',
 };
 const POLVO = { [TERRENO.ARENA]: 0xf1d899, [TERRENO.ROCA]: 0xb4aca4, [TERRENO.TIERRA]: 0xc9925e, [TERRENO.PASTO]: 0x7ccb69, [TERRENO.BOSQUE]: 0x68b95b };
 const estiloLetrero = { fontFamily: 'Fredoka, Nunito, sans-serif', fontSize: '11px', fontStyle: '600', color: '#fff8ec', stroke: '#2b1d2e', strokeThickness: 4 };
@@ -39,13 +44,15 @@ export class Juego extends Phaser.Scene {
     for (const clase of Object.keys(CLASES)) {
       for (const parte of [...PARTES, 'mano-d-libre']) this.load.svg(`${clase}-${parte}`, `/arte/personajes/${clase}/${parte}.svg`, { width: 168, height: 213 });
     }
-    for (const b of [...Object.keys(CRIATURAS), 'murcielago-2']) this.load.svg(`bicho-${b}`, `/arte/criaturas/${b}.svg`, { width: 180, height: 165 });
+    for (const b of [...Object.keys(CRIATURAS), 'murcielago-2', 'pajaro-2']) this.load.svg(`bicho-${b}`, `/arte/criaturas/${b}.svg`, { width: 180, height: 165 });
     for (const e of ['flecha', 'magia', 'frasco']) this.load.svg(`efecto-${e}`, `/arte/efectos/${e}.svg`, { width: 48, height: 48 });
     this.load.svg('arbol', '/arte/objetos/arbol.svg', { width: 288, height: 366 });
     for (const o of ['roca', 'arbusto', 'tocon', 'veta-carbon', 'veta-hierro']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 180, height: 165 });
     for (const o of ['horno', 'cofre-viejo', 'cofre-viejo-abierto']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 96 });
     this.load.svg('cueva', '/arte/objetos/cueva.svg', { width: 288, height: 264 });
     this.load.svg('cama', '/arte/objetos/cama.svg', { width: 96, height: 192 });
+    this.load.svg('barca-mar', '/arte/objetos/barca.svg', { width: 180, height: 90 });
+    this.load.svg('naufragio', '/arte/objetos/naufragio.svg', { width: 480, height: 312 });
     for (const [tipo, def] of Object.entries(PLANTAS)) {
       for (let e = 0; e < def.etapas + (tipo === 'trigo' ? 1 : 0); e++) this.load.svg(`${tipo}-${e}`, `/arte/objetos/${tipo}-${e}.svg`, { width: 180, height: 165 });
     }
@@ -108,6 +115,14 @@ export class Juego extends Phaser.Scene {
       this.add.image((c.tx + 1.5) * TILE, (c.ty + 2) * TILE, 'cueva').setOrigin(0.5, 104 / 110).setScale(ESCALA).setDepth((c.ty + 2) * TILE);
     }
 
+    // manchas de buceo en el mar (agua más oscura con ondas)
+    for (const b of this.mundo.buceos) {
+      const g = this.add.graphics().setDepth(-1e5 + 1);
+      g.fillStyle(0x15467e, 0.6).fillEllipse(b.x, b.y, 76, 46);
+      g.lineStyle(3, 0xffffff, 0.55).strokeEllipse(b.x, b.y, 58, 34).strokeEllipse(b.x, b.y, 30, 18);
+      this.tweens.add({ targets: g, alpha: 0.55, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+
     this.iniciarTrabajador();
     this.conectarEstado();
     this.conectarMensajes();
@@ -134,8 +149,10 @@ export class Juego extends Phaser.Scene {
   ajustarZoom() {
     const cam = this.cameras.main;
     cam.setViewport(0, 0, this.scale.width, this.scale.height);   // que cubra todo, también tras girar el celular
-    if (typeof this.dentro === 'number') {   // adentro de una casa: el cuarto llena la pantalla
-      const z = Math.min(innerWidth / (INTERIOR.ancho * TILE + 120), innerHeight / (INTERIOR.alto * TILE + 150));
+    const camarote = typeof this.dentro === 'string' && this.dentro[0] === 'b';
+    if (typeof this.dentro === 'number' || camarote) {   // adentro de una casa o del barco hundido: el cuarto llena la pantalla
+      const ancho = camarote ? BARCOS.ancho : INTERIOR.ancho, alto = camarote ? BARCOS.alto : INTERIOR.alto;
+      const z = Math.min(innerWidth / (ancho * TILE + 120), innerHeight / (alto * TILE + 150));
       cam.setZoom(Phaser.Math.Clamp(z, 1, 2.6) * this.dpr);
       return;
     }
@@ -203,17 +220,22 @@ export class Juego extends Phaser.Scene {
       const p = new Personaje(this, { clase: j.clase, nombre: j.nombre, x: j.x, y: j.y, esLocal });
       p.dir = j.dir || 1;
       p.ponerEquipo(j.equipo);
+      p.ponerBarca(j.barca);
       this.jugadores.set(sid, p);
       if (esLocal) {
         this.local = p;
         this.cameras.main.startFollow(p.raiz, false, 0.18, 0.18);
         this.cameras.main.centerOn(p.x, p.y);
         this.actualizarChunks(true);
-        const stats = () => { this.hud.stats({ vida: j.vida, comida: j.comida, agua: j.agua }); p.ponerEquipo(j.equipo); };
+        const stats = () => {
+          this.hud.stats({ vida: j.vida, comida: j.comida, agua: j.agua, oxigeno: j.oxigeno ?? 100, abajo: bajoElAgua(p.x, p.y) });
+          p.ponerEquipo(j.equipo);
+          p.ponerBarca(j.barca);
+        };
         cb.onChange(j, stats);
         stats();
       } else {
-        cb.onChange(j, () => { p.objetivo.x = j.x; p.objetivo.y = j.y; p.dir = j.dir || 1; p.mov = j.mov; p.ponerEquipo(j.equipo); });
+        cb.onChange(j, () => { p.objetivo.x = j.x; p.objetivo.y = j.y; p.dir = j.dir || 1; p.mov = j.mov; p.ponerEquipo(j.equipo); p.ponerBarca(j.barca); });
       }
       this.hud.jugadores(this.jugadores.size);
     });
@@ -377,10 +399,14 @@ export class Juego extends Phaser.Scene {
     const hora = this.sala.state.hora ?? 720;
     if (hora !== this.horaVista) { this.horaVista = hora; this.hud.reloj(hora, esDeNoche(hora)); }
     // en las cuevas siempre está oscuro; en las casas nunca. Con antorcha ves más lejos.
-    const enCasa = typeof this.dentro === 'number', enLaCueva = typeof this.dentro === 'string';
+    const zona = typeof this.dentro === 'string' ? this.dentro[0] : null;
+    const enCasa = typeof this.dentro === 'number', enLaCueva = zona === 'c', abajo = zona === 'm' || zona === 'b';
     const luz = !!(this.local && ITEMS[this.local.equipo]?.luz);
     let osc = 0, r1 = 45, r2 = 170;
+    const tinte = abajo ? '10, 60, 110' : '14, 16, 52';
+    if (tinte !== this.tinteNoche) { this.tinteNoche = tinte; this.capaNoche.style.setProperty('--tinte', tinte); }
     if (enLaCueva) { osc = 0.9; r1 = luz ? 80 : 26; r2 = luz ? 290 : 115; }
+    else if (abajo) { osc = zona === 'm' ? 0.6 : 0.45; r1 = luz ? 110 : 70; r2 = luz ? 340 : 260; }
     else if (!enCasa && this.local) { osc = oscuridad(hora) * 0.8; if (luz) { r1 = 90; r2 = 300; } }
     let estilo = 'o0';
     if (osc > 0.01) {
@@ -427,20 +453,29 @@ export class Juego extends Phaser.Scene {
   // Al entrar o salir de una casa la cámara cambia: adentro se queda fija en el cuarto.
   revisarInterior(forzar = false) {
     const cv = enCueva(this.local.x, this.local.y);
-    const d = cv ? null : enInterior(this.local.x, this.local.y);
-    const lugar = cv ? `c${cv.i}` : d ? d.lugar : null;   // número: casa · texto: cueva
+    const zm = !cv && enMar(this.local.x, this.local.y), zb = !cv && !zm && enBarco(this.local.x, this.local.y);
+    const d = cv || zm || zb ? null : enInterior(this.local.x, this.local.y);
+    // número: casa · texto: c = cueva, m = fondo marino, b = barco hundido
+    const lugar = cv ? `c${cv.i}` : zm ? `m${zm.i}` : zb ? `b${zb.i}` : d ? d.lugar : null;
     if (lugar === this.dentro && !forzar) return;
-    if (this.cuevaVista && (!cv || this.cuevaVista.i !== cv.i)) this.salirDeCueva();
+    if (this.cuevaVista && this.cuevaVista.lugar !== lugar) this.salirDeCueva();
     this.dentro = lugar;
     const cam = this.cameras.main;
     this.hud.ocultarCofre();
     this.hud.ocultarHorno();
-    if (cv) {
-      if (!this.cuevaVista) this.verCueva(cv.i);
-      const c = this.mundo.cueva(cv.i);
+    if (zb) {   // camarote del barco hundido: como el cuarto de una casa
+      if (!this.cuevaVista) this.verCamarote(zb.i);
+      cam.stopFollow();
+      cam.removeBounds();
+      this.ajustarZoom();
+      cam.centerOn(zb.o.x + (BARCOS.ancho * TILE) / 2, zb.o.y + (BARCOS.alto * TILE) / 2);
+      cam.setBackgroundColor('#163240');
+    } else if (cv || zm) {
+      if (!this.cuevaVista) { if (zm) this.verFondo(zm.i); else this.verCueva(cv.i); }
+      const c = zm ? this.mundo.fondo(zm.i) : this.mundo.cueva(cv.i);
       this.ajustarZoom();
       cam.setBounds(c.o.x - 96, c.o.y - 96, c.W * TILE + 192, c.H * TILE + 192);
-      cam.setBackgroundColor('#1d1420');
+      cam.setBackgroundColor(zm ? '#163240' : '#1d1420');
       cam.startFollow(this.local.raiz, false, 0.18, 0.18);
       cam.centerOn(this.local.x, this.local.y);
     } else if (d) {
@@ -479,7 +514,33 @@ export class Juego extends Phaser.Scene {
       const y = (oty + k.ly + 1) * TILE;
       cofres.set(k.id, this.add.image(k.x, y, this.saqueados.has(k.id) ? 'cofre-viejo-abierto' : 'cofre-viejo').setOrigin(0.5, 60 / 64).setScale(ESCALA).setDepth(y - 2));
     }
-    this.cuevaVista = { i, img, ids, cofres };
+    this.cuevaVista = { lugar: `c${i}`, i, img, ids, cofres, extras: [] };
+  }
+
+  verFondo(i) {
+    const c = this.mundo.fondo(i);
+    const clave = `fondo-${i}`;
+    if (!this.textures.exists(clave)) this.textures.addCanvas(clave, dibujarFondo(c, this.mundo.semilla));
+    const img = this.add.image(c.o.x, c.o.y, clave).setOrigin(0).setDepth(-1e6);
+    const extras = [];
+    if (c.naufragio) {
+      const nf = c.naufragio, y = c.o.y + (nf.ly + 3) * TILE;
+      extras.push(this.add.image(c.o.x + (nf.lx + 2.5) * TILE, y, 'naufragio').setOrigin(0.5, 122 / 130).setScale(ESCALA).setDepth(y - 2));
+    }
+    this.cuevaVista = { lugar: `m${i}`, i, img, ids: [], cofres: new Map(), extras };
+  }
+
+  verCamarote(i) {
+    const b = this.mundo.barco(i);
+    const clave = `camarote-${i}`;
+    if (!this.textures.exists(clave)) this.textures.addCanvas(clave, dibujarCamarote(b, this.mundo.semilla));
+    const img = this.add.image(b.o.x, b.o.y, clave).setOrigin(0).setDepth(-1e6);
+    const cofres = new Map();
+    for (const k of b.cofres) {
+      const y = b.o.y + (k.ly + 1) * TILE;
+      cofres.set(k.id, this.add.image(k.x, y, this.saqueados.has(k.id) ? 'cofre-viejo-abierto' : 'cofre-viejo').setOrigin(0.5, 60 / 64).setScale(ESCALA).setDepth(y - 2));
+    }
+    this.cuevaVista = { lugar: `b${i}`, i, img, ids: [], cofres, extras: [] };
   }
 
   salirDeCueva() {
@@ -487,6 +548,7 @@ export class Juego extends Phaser.Scene {
     this.cuevaVista = null;
     v.img.destroy();
     for (const img of v.cofres.values()) img.destroy();
+    for (const x of v.extras ?? []) x.destroy();
     for (const id of v.ids) {
       const r = this.recursos.get(id);
       if (!r) continue;
@@ -611,6 +673,8 @@ export class Juego extends Phaser.Scene {
     const { x, y } = this.local;
     const cv = enCueva(x, y);
     if (cv) { const c = this.mundo.cuevas[cv.i]; return { x: c.puerta.x, y: c.puerta.y + 8 }; }
+    const zm = enMar(x, y) || enBarco(x, y);
+    if (zm) { const b = this.mundo.buceos[zm.i]; return { x: b.x, y: b.y }; }
     const d = enInterior(x, y);
     if (d) {
       const casa = [...this.estructuras.values()].find((s) => s.tipo === 'casa' && s.lugar === d.lugar);
@@ -625,7 +689,7 @@ export class Juego extends Phaser.Scene {
       const p = puertaCasa(s.tx, s.ty);
       return { x: p.x, y: p.y - 24, mia: s.dueno === nombre };
     });
-    return { mundo: this.mundo, yo: this.posicionEnIsla(), puntos: this.hud.puntos, cuevas: this.mundo.cuevas, casas };
+    return { mundo: this.mundo, yo: this.posicionEnIsla(), puntos: this.hud.puntos, cuevas: this.mundo.cuevas, casas, buceos: this.mundo.buceos };
   }
 
   // Un rombo del color elegido flotando en cada punto.
@@ -907,7 +971,9 @@ export class Juego extends Phaser.Scene {
     if (this.pesca) return { tipo: this.pesca.mordio ? 'jalar' : 'esperar' };
     const { x, y } = this.local;
     const cv = enCueva(x, y);
-    const dentro = cv ? null : enInterior(x, y);
+    const zm = !cv && enMar(x, y), zb = !cv && !zm && enBarco(x, y);
+    const dentro = cv || zm || zb ? null : enInterior(x, y);
+    const enBarca = !!this.local.enBarca;
     const enMano = this.hud.inventarioActual[this.hud.equipado];
     const herrMano = enMano ? ITEMS[enMano.item].herramienta : null;
     const miNombre = this.sala.state.jugadores.get(this.sala.sessionId)?.nombre;
@@ -918,6 +984,29 @@ export class Juego extends Phaser.Scene {
       const pi = puertaInterior(dentro.lugar);
       const d = Math.hypot(x - pi.x, y - pi.y);
       if (d < 32) probar({ tipo: 'salir', x: pi.x, y: pi.y, alto: 14 }, d);
+    } else if (zb) {   // barco hundido: la puerta y sus cofres
+      const pb = puertaBarco(zb.i);
+      const d = Math.hypot(x - pb.x, y - pb.y);
+      if (d < 32) probar({ tipo: 'salir', x: pb.x, y: pb.y, alto: 14 }, d);
+      for (const k of this.mundo.barco(zb.i).cofres) {
+        if (this.saqueados.has(k.id)) continue;
+        const dk = Math.hypot(x - k.x, y - k.y);
+        if (dk < ALCANCE + 4) probar({ tipo: 'olvidado', id: k.id, x: k.x, y: k.y + 6, alto: 40 }, dk);
+      }
+    } else if (zm) {   // fondo marino: subir a la superficie o entrar al barco hundido
+      const pm = puertaMar(zm.i);
+      const d = Math.hypot(x - pm.x, y - pm.y);
+      if (d < 34) probar({ tipo: 'subir', x: pm.x, y: pm.y, alto: 14 }, d);
+      const nf = this.mundo.fondo(zm.i).naufragio;
+      if (nf) {
+        const dn = Math.hypot(x - nf.puerta.x, y - nf.puerta.y);
+        if (dn < 40 && y >= nf.puerta.y - 4) probar({ tipo: 'entrar', barco: zm.i, x: nf.puerta.x, y: nf.puerta.y, alto: 70 }, dn);
+      }
+    } else if (enBarca) {   // en barca: las manchas de buceo
+      for (const b of this.mundo.buceos) {
+        const d = Math.hypot(x - b.x, y - b.y);
+        if (d < 56) probar({ tipo: 'bucear', i: b.i, x: b.x, y: b.y, alto: 26 }, d);
+      }
     } else if (cv) {
       const pc = puertaCueva(cv.i);
       const d = Math.hypot(x - pc.x, y - pc.y);
@@ -952,13 +1041,13 @@ export class Juego extends Phaser.Scene {
       if (d < ALCANCE + 4) probar({ tipo: 'abrir', estructura: s.tipo, id, x: cx, y: (s.ty + 1) * TILE, alto: 40 }, d);
     }
     if (cerca) return cerca;
-    if (dentro) return null;
+    if (dentro || zb) return null;
 
     // criaturas: primero las peligrosas o las que están pegadas a ti
     const at = CLASES[this.local.clase].ataque;
     let bicho = null, bichoD = Infinity, lejana = null, lejanaD = Infinity;
     for (const b of this.bichos.values()) {
-      if (b.muriendo) continue;
+      if (b.muriendo || b.def.intocable) continue;
       const d = Math.hypot(b.x - x, b.y - y);
       if (d > at.alcance + 12) continue;
       if (d <= 70 || this.esPeligroso(b)) { if (d < bichoD) { bicho = b; bichoD = d; } }
@@ -966,6 +1055,15 @@ export class Juego extends Phaser.Scene {
     }
     const apuntar = (b) => ({ tipo: herrMano === 'lana' && b.tipo === 'oveja' ? 'trasquilar' : 'atacar', bicho: b, x: b.x, y: b.y, alto: b.def.alto + 10 });
     if (bicho) return apuntar(bicho);
+    if (enBarca) {   // en el agua: pescar, atacar lo que nade cerca o bajar a tierra
+      if (lejana) return apuntar(lejana);
+      if (herrMano === 'pesca') return { tipo: 'pescar' };
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        if (this.mundo.posicionLibre(x + Math.cos(a) * 34, y + Math.sin(a) * 30, this.agotados, this.bloqueadas)) return { tipo: 'bajar' };
+      }
+      return null;
+    }
 
     const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
     let mejor = null, mejorD = Infinity;
@@ -987,12 +1085,13 @@ export class Juego extends Phaser.Scene {
     if (planta) return { tipo: planta.tipo === 'trigo' ? 'cosechar' : 'talarPlanta', planta, x: planta.rec.x, y: planta.rec.y, alto: planta.tipo === 'trigo' ? 46 : ALTO_RECURSO.arbol };
     if (mejor) return { tipo: 'golpear', rec: mejor, x: mejor.x, y: mejor.y, alto: ALTO_RECURSO[mejor.tipo] };
     if (lejana) return apuntar(lejana);
-    if (cv) return null;
+    if (cv || zm) return null;
     // agua y piso: si tienes sed, primero beber del lago; si no, excavar donde estás parado
     if (herrMano === 'pesca' && this.mundo.aguaDe(x, y, ALCANCE + 40)) return { tipo: 'pescar' };
     const agua = this.mundo.aguaDe(x, y, ALCANCE - 8);
     const yo = this.sala.state.jugadores.get(this.sala.sessionId);
     if (agua === 'dulce' && yo && yo.agua < 90) return { tipo: 'beber' };
+    if (this.hud.inventarioActual.some((c) => c && ITEMS[c.item].barca) && this.mundo.aguaDe(x, y, 30)) return { tipo: 'navegar' };
     if (this.mundo.excavable(tx, ty, this.bloqueadas) && !this.plantasVista.has(tx + ',' + ty)) return { tipo: 'excavar', tx, ty };
     if (agua === 'dulce') return { tipo: 'beber' };
     if (agua === 'salada') return { tipo: 'mar' };
@@ -1031,9 +1130,13 @@ export class Juego extends Phaser.Scene {
     } else if (o.tipo === 'mar') {
       this.hud.aviso('El agua de mar es salada: llena una botella y ponle cloro');
     } else if (o.tipo === 'entrar') {
-      this.sala.send('entrar', o.cueva !== undefined ? { cueva: o.cueva } : { id: o.id });
-    } else if (o.tipo === 'salir') {
+      this.sala.send('entrar', o.cueva !== undefined ? { cueva: o.cueva } : o.barco !== undefined ? { barco: o.barco } : { id: o.id });
+    } else if (o.tipo === 'salir' || o.tipo === 'subir') {
       this.sala.send('salir');
+    } else if (o.tipo === 'navegar' || o.tipo === 'bajar') {
+      this.sala.send('navegar');
+    } else if (o.tipo === 'bucear') {
+      this.sala.send('bucear', { i: o.i });
     } else if (o.tipo === 'abrir') {
       this.sala.send(o.estructura === 'horno' ? 'abrirHorno' : 'abrirCofre', { id: o.id });
     } else if (o.tipo === 'olvidado') {
@@ -1068,6 +1171,7 @@ export class Juego extends Phaser.Scene {
   usar(casilla) {
     const c = this.hud.inventarioActual[casilla];
     const tipo = c && ITEMS[c.item].coloca;
+    if (tipo && this.local?.enBarca) { this.hud.aviso('Baja de la barca para construir'); return; }
     if (tipo) {
       if (this.colocando?.casilla === casilla) this.cancelarColocar();
       else this.iniciarColocar(casilla, tipo);
@@ -1104,8 +1208,8 @@ export class Juego extends Phaser.Scene {
     if (yo) {
       const v = this.controles.leer();
       if (v.x || v.y) {
-        const paso = VELOCIDAD * dt / 1000;
-        const [nx, ny] = this.mundo.mover(yo.x, yo.y, v.x * paso, v.y * paso, this.agotados, this.bloqueadas);
+        const paso = (yo.enBarca ? VELOCIDAD_BARCA : VELOCIDAD) * dt / 1000;
+        const [nx, ny] = this.mundo.mover(yo.x, yo.y, v.x * paso, v.y * paso, this.agotados, this.bloqueadas, !!yo.enBarca);
         yo.mov = nx !== yo.x || ny !== yo.y;
         yo.x = nx; yo.y = ny;
         if (Math.abs(v.x) > 0.2) yo.dir = v.x > 0 ? 1 : -1;
@@ -1158,7 +1262,8 @@ export class Juego extends Phaser.Scene {
     this.relojMusica -= dt;
     if (this.relojMusica <= 0) {   // la música sigue al lugar y la hora
       this.relojMusica = 1000;
-      this.sonido?.modo(typeof this.dentro === 'string' ? 'cueva' : esDeNoche(this.sala.state.hora ?? 720) && this.dentro === null ? 'noche' : 'dia');
+      const z = typeof this.dentro === 'string' ? this.dentro[0] : null;
+      this.sonido?.modo(z === 'c' ? 'cueva' : z ? 'mar' : esDeNoche(this.sala.state.hora ?? 720) && this.dentro === null ? 'noche' : 'dia');
     }
     if (this.mapa?.abierto) {
       this.relojMapa -= dt;

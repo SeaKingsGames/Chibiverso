@@ -28,6 +28,15 @@ export class Bicho {
     this.cuerpo = escena.add.container(0, 0, [this.img]);
     this.raiz = escena.add.container(c.x, c.y, [this.sombra, this.cuerpo]).setAlpha(0);
     escena.tweens.add({ targets: this.raiz, alpha: 1, duration: 400 });
+    if (this.def.acuatico) this.sombra.setVisible(false);
+    if (this.def.delMar) {   // el cangrejo sale del mar: salpicón y va subiendo
+      this.cuerpo.setScale(0.2);
+      escena.tweens.add({ targets: this.cuerpo, scale: 1, duration: 500, ease: 'Back.easeOut' });
+      for (let i = 0; i < 2; i++) {
+        const anillo = escena.add.circle(c.x, c.y - 4, 10).setStrokeStyle(3, 0xffffff, 0.9).setDepth(c.y + 1);
+        escena.tweens.add({ targets: anillo, scale: 2.4, alpha: 0, duration: 520, delay: i * 160, onComplete: () => anillo.destroy() });
+      }
+    }
   }
 
   actualizarDesde(c) {
@@ -84,6 +93,32 @@ export class Bicho {
       giro = Math.sin(f) * 0.12 * this.mov;
       y = -Math.abs(Math.sin(f)) * 2 * this.mov;
       sy = 1 + Math.sin(this.t * 2) * 0.015;
+    } else if (this.tipo === 'pajaro') {          // salta en el piso; si huye, vuela y aletea
+      if (this.mov > 0.5) {
+        this.img.setTexture(Math.floor(this.t * 12) % 2 ? 'bicho-pajaro-2' : 'bicho-pajaro');
+        y = -22 - Math.sin(this.t * 4) * 4;
+      } else {
+        this.img.setTexture('bicho-pajaro');
+        y = -Math.abs(Math.sin(this.t * 5)) * 3;
+      }
+    } else if (this.tipo === 'tiburon') {         // la aleta se mece en el agua
+      x = Math.sin(this.t * 2) * 2;
+      sy = 1 + Math.sin(this.t * 3) * 0.04;
+    } else if (this.tipo === 'medusa') {          // late y flota
+      y = -10 + Math.sin(this.t * 2) * 5;
+      sx = 1 + Math.sin(this.t * 4) * 0.06; sy = 1 - Math.sin(this.t * 4) * 0.06;
+    } else if (this.tipo === 'pececito') {        // nada meneando la cola
+      y = -16 + Math.sin(this.t * 2.5) * 3;
+      giro = Math.sin(this.t * 8) * 0.12;
+    } else if (this.tipo === 'cangrejo') {        // camina de lado
+      x = Math.sin(this.t * 12) * 1.5 * this.mov;
+      y = -Math.abs(Math.sin(this.t * 12)) * 2 * this.mov;
+    } else if (this.tipo === 'esqueleto') {       // camina tambaleándose
+      giro = Math.sin(this.t * 9) * 0.1 * this.mov;
+      y = -Math.abs(Math.sin(this.t * 9)) * 3 * this.mov;
+    } else if (this.tipo === 'perro' || this.tipo === 'lobo' || this.tipo === 'gato') {   // trote
+      y = -Math.abs(Math.sin(this.t * 10)) * 3.5 * this.mov;
+      sy = 1 + Math.sin(this.t * 2) * 0.02;
     } else if (this.tipo === 'oveja' || this.tipo === 'oveja-pelada') {   // trotecito y respira
       y = -Math.abs(Math.sin(this.t * 7)) * 3 * this.mov;
       sy = 1 + Math.sin(this.t * 2) * 0.02;

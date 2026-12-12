@@ -69,6 +69,11 @@ export function crearMapa({ alCrear, alBorrar }) {
       ctx.beginPath(); ctx.arc(x, y + 3, 9, Math.PI, 0); ctx.lineTo(x + 9, y + 6); ctx.lineTo(x - 9, y + 6); ctx.closePath();
       ctx.fillStyle = '#2b1d2e'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff8ec'; ctx.stroke();
     }
+    for (const b of datos.buceos ?? []) {   // manchas de buceo
+      const [x, y] = aLienzo(b.x, b.y);
+      ctx.beginPath(); ctx.ellipse(x, y, 9, 6, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#15467e'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    }
     for (const h of datos.casas) {   // casas: cuadrito con techo
       const [x, y] = aLienzo(h.x, h.y);
       ctx.fillStyle = h.mia ? '#ffd34d' : '#c98a4b'; ctx.strokeStyle = '#2b1d2e'; ctx.lineWidth = 2.5;

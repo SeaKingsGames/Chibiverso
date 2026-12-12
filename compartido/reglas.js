@@ -15,7 +15,7 @@ export const CASILLAS_TOTALES = CASILLAS_INVENTARIO + CASILLAS_MOCHILA;   // 0�
 // Los materiales van a la mochila.
 export const vaEnBarra = (item) => {
   const d = ITEMS[item];
-  return !!(d && (d.herramienta || d.comida || d.cura || d.coloca || d.llenar || d.vacia || d.planta));
+  return !!(d && (d.herramienta || d.comida || d.cura || d.coloca || d.llenar || d.vacia || d.planta || d.barca || d.abono));
 };
 // Puntos de referencia del mapa.
 export const COLORES_PUNTO = ['#4aa3ff', '#ff5a5a', '#ffc23a', '#7be36b', '#c58cff', '#ff8fd1', '#ff9a3c', '#ffffff'];
@@ -70,6 +70,9 @@ export const ITEMS = {
   pez:    { nombre: 'Pez de lago', pila: 32, comida: 10, agua: 2 },
   'pez-mar': { nombre: 'Pez de mar', pila: 32, comida: 12 },
   'pez-asado': { nombre: 'Pescado asado', pila: 32, comida: 32 },
+  barca:  { nombre: 'Barca', pila: 1, barca: true },
+  escafandra: { nombre: 'Escafandra', pila: 1 },
+  hueso:  { nombre: 'Hueso', pila: 32, abono: true },
   carne:  { nombre: 'Carne', pila: 32, comida: 22 },
   seta:   { nombre: 'Seta', pila: 32, comida: 9, agua: 4 },
   gel:    { nombre: 'Gel', pila: 64 },
@@ -108,6 +111,8 @@ export const RECETAS = [
   { id: 'tijeras', da: 'tijeras', n: 1, pide: { piedra: 2, madera: 1 }, cat: 'herramientas' },
   { id: 'cana', da: 'cana', n: 1, pide: { madera: 3, lana: 1 }, cat: 'herramientas' },
   { id: 'cama', da: 'cama', n: 1, pide: { madera: 6, lana: 3 }, cat: 'construccion' },
+  { id: 'barca', da: 'barca', n: 1, pide: { madera: 12, lana: 2 }, cat: 'herramientas' },
+  { id: 'escafandra', da: 'escafandra', n: 1, pide: { vidrio: 2, lingote: 2, lana: 1 }, cat: 'herramientas' },
   { id: 'cofre', da: 'cofre', n: 1, pide: { madera: 8, piedra: 2 }, cat: 'construccion' },
   { id: 'casa',  da: 'casa',  n: 1, pide: { madera: 20, piedra: 10 }, cat: 'construccion' },
 ];
@@ -130,7 +135,12 @@ export const STATS = {
   danoHambre: 1,      // vida por segundo con comida o agua en 0
   regenera: 0.5,      // vida por segundo si comida y agua > 60
   beber: 20,
+  bajaOxigeno: 1.6,   // bajo el agua: ~1 min de aire
+  subeOxigeno: 30,    // afuera se recupera rápido
+  danoAhogo: 6,       // vida por segundo sin aire
 };
+// En barca se va más rápido que caminando.
+export const VELOCIDAD_BARCA = 190;
 
 // Criaturas. vida: daño que aguantan · velocidad en px/s · agresivo: 'siempre', 'noche' o nada (solo si la atacas)
 // huye: escapa de los jugadores · vision: px a los que te ve · dano/alcance/espera: su ataque
@@ -141,11 +151,23 @@ export const CRIATURAS = {
   hongo:      { nombre: 'Hongo gruñón', vida: 9, velocidad: 52, agresivo: 'siempre', vision: 125, dano: 9, alcance: 26, espera: 1250, suelta: [['seta', 1, 2], ['gel', 0, 1]], escala: 1, alto: 46 },
   oveja:      { nombre: 'Oveja', vida: 4, velocidad: 46, manso: true, suelta: [['carne', 1, 2], ['lana', 1, 1]], escala: 0.95, alto: 40 },
   'oveja-pelada': { nombre: 'Oveja', vida: 4, velocidad: 52, manso: true, suelta: [['carne', 1, 2]], escala: 0.9, alto: 34 },
+  // animales que solo dan vida: no se pueden atacar
+  perro:      { nombre: 'Perrito', vida: 5, velocidad: 72, manso: true, intocable: true, sigue: true, suelta: [], escala: 0.9, alto: 36 },
+  gato:       { nombre: 'Gatito', vida: 5, velocidad: 60, manso: true, intocable: true, suelta: [], escala: 0.85, alto: 32 },
+  pajaro:     { nombre: 'Pajarito', vida: 2, velocidad: 130, huye: true, intocable: true, suelta: [], escala: 0.7, alto: 26 },
+  pececito:   { nombre: 'Pececito', vida: 2, velocidad: 50, manso: true, intocable: true, suelta: [], escala: 0.7, alto: 30 },
+  // los lobos cazan ovejas y conejos; de noche también a ti
+  lobo:       { nombre: 'Lobo', vida: 8, velocidad: 84, agresivo: 'noche', vision: 170, dano: 7, alcance: 26, espera: 1000, caza: ['oveja', 'oveja-pelada', 'conejo'], danoPresa: 3, suelta: [['carne', 1, 2]], escala: 1, alto: 40 },
+  esqueleto:  { nombre: 'Esqueleto', vida: 12, velocidad: 60, agresivo: 'siempre', vision: 190, dano: 12, alcance: 28, espera: 1100, suelta: [['hueso', 1, 2]], escala: 1, alto: 54 },
+  // del mar
+  tiburon:    { nombre: 'Tiburón', vida: 10, velocidad: 96, agresivo: 'siempre', vision: 230, dano: 8, alcance: 30, espera: 1600, acuatico: true, suelta: [['pez-mar', 2, 3]], escala: 1, alto: 30 },
+  cangrejo:   { nombre: 'Cangrejo', vida: 5, velocidad: 58, agresivo: 'noche', vision: 140, dano: 5, alcance: 24, espera: 1000, suelta: [['carne', 1, 1]], escala: 0.85, alto: 28, delMar: true },
+  medusa:     { nombre: 'Medusa', vida: 4, velocidad: 34, agresivo: 'siempre', vision: 150, dano: 6, alcance: 24, espera: 1200, suelta: [['gel', 1, 2]], escala: 0.9, alto: 44 },
   murcielago: { nombre: 'Murciélago', vida: 4, velocidad: 92, agresivo: 'siempre', vision: 210, dano: 5, alcance: 26, espera: 900, suelta: [['gel', 0, 1]], escala: 0.9, alto: 60, noche: true },
 };
 // Aparecen alrededor de cada jugador, fuera de la pantalla, y se van cuando nadie está cerca.
 // En casillas. zonaSegura: alrededor del punto de aparición no entran las agresivas.
-export const POBLACION = { radio: 24, cercaMin: 15, cercaMax: 22, lejos: 38, dia: 6, noche: 10, zonaSegura: 10, maximo: 140, cueva: 5 };
+export const POBLACION = { radio: 24, cercaMin: 15, cercaMax: 22, lejos: 38, dia: 7, noche: 11, zonaSegura: 10, maximo: 160, cueva: 5, fondo: 7, tiburones: 2 };
 
 // Excavar el piso donde estás parado. vida: golpes con la mano · suelta: [item, mín, máx]
 // extra: minerales que a veces salen. Al acabarse, la casilla se vuelve del tipo que más
@@ -187,6 +209,15 @@ export const COLA_HORNO = 8;
 
 // Cuevas: entradas fijas en la isla y el interior generado al azar (igual para todos).
 // botin: [item, mínimo, máximo, probabilidad] · cada jugador vacía cada cofre una vez.
+// Buceo: manchas de agua honda en el mar; abajo hay un fondo generado al azar (como las cuevas)
+// con un barco hundido que se entra como una casa.
+export const BUCEO = { cantidad: 8 };
+export const BARCOS = {
+  ancho: 13, alto: 8, cofres: 3,
+  botin: [['lingote', 1, 3, 0.7], ['pocion', 1, 2, 0.6], ['carbon', 2, 4, 0.5], ['vidrio', 1, 2, 0.4],
+    ['antorcha', 2, 3, 0.5], ['botella-agua', 1, 2, 0.6], ['cloro', 1, 2, 0.4], ['pez-asado', 1, 3, 0.5]],
+};
+
 export const CUEVAS = {
   cantidad: 10, ancho: 44, alto: 34, cofres: 3,
   botin: [['carbon', 2, 5, 1], ['hierro', 1, 3, 0.9], ['lingote', 1, 2, 0.45], ['pocion', 1, 2, 0.6],

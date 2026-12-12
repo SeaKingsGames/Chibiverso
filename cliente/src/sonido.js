@@ -84,6 +84,7 @@ export function crearSonido() {
     dia:   { raiz: 60, escala: [0, 2, 4, 7, 9], tempo: 100, acordes: [0, 7, 9, 5], prob: 0.55 },
     noche: { raiz: 57, escala: [0, 3, 5, 7, 10], tempo: 72, acordes: [0, 5, 3, 7], prob: 0.4 },
     cueva: { raiz: 45, escala: [0, 3, 5, 7, 10], tempo: 56, acordes: [0, 0, 5, 3], prob: 0.18 },
+    mar:   { raiz: 62, escala: [0, 2, 4, 6, 9], tempo: 64, acordes: [0, 5, 2, 7], prob: 0.35 },
   };
   const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
   function programar() {

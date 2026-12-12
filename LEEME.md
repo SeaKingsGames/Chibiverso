@@ -3,7 +3,7 @@
 Juego multijugador 2D top-down de mundo abierto y supervivencia, con personajes chibi.
 Se juega en el navegador (PC y celular).
 
-**Versión 0.8:** una isla generada con semilla, 5 clases para elegir, movimiento libre en
+**Versión 0.9:** una isla generada con semilla, 5 clases para elegir, movimiento libre en
 2 direcciones, multijugador en tiempo real, recolección (árboles, rocas, arbustos),
 objetos que caen al suelo, inventario de 10 casillas, comer, beber y stats de vida, comida y agua.
 El progreso se guarda en el servidor, se puede instalar como app y en celular se juega en horizontal.
@@ -18,6 +18,8 @@ hierro y 10 cuevas con interior generado, minerales, criaturas y cofres olvidado
 Mochila de 30 casillas aparte de la barra, y mapa con puntos de referencia que te guían de vuelta.
 Menús con secciones, reacomodar lo que construiste, camas (punto de reaparición), ovejas que se
 trasquilan, granja (trigo y árboles), pesca, y sonidos y música hechos en el navegador.
+Barca estilo Surf, buceo estilo Esmeralda con fondo marino al azar y barcos hundidos, tiburones,
+cangrejos y medusas, perritos, gatos y pájaros, lobos que cazan y esqueletos en las cuevas.
 
 En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss://chibiverso.duckdns.org`.
 
@@ -80,6 +82,17 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   se cosecha y se hornea en pan; el árbol plantado se tala como cualquier otro.
 - **Pesca.** Con la caña en la mano junto al agua: lanzas, esperas a que pique y jalas a tiempo (`PESCA`).
   En los lagos salen peces de lago y en el mar, peces de mar; los dos se asan en el horno.
+- **Barca.** Con una barca en el inventario, en la orilla tocas **Navegar**; en barca solo te mueves por agua
+  y más rápido (`VELOCIDAD_BARCA`), y en tierra tocas **Bajar**. `j.barca` viaja en el estado y se guarda.
+- **Buceo.** 8 manchas de agua honda en el mar (`buceos` en `compartido/mundo.js`). En barca y con escafandra
+  tocas **Bucear**: el fondo marino es un autómata celular con la semilla (como las cuevas) y tiene un barco
+  hundido que se entra como una casa, con cofres de botín para cada jugador. Abajo se gasta el oxígeno
+  (`STATS.bajaOxigeno`); sin aire te ahogas. Se sube por la luz de la entrada.
+- **Bestias del mar.** Tiburones que solo nadan y solo atacan a quien va en barca (se ve su aleta), cangrejos
+  que salen del mar a la playa con salpicón (más de noche) y medusas en el fondo marino.
+- **Animales.** Perritos que se te acercan, gatos y pájaros (no se pueden atacar). Los lobos del bosque cazan
+  ovejas y conejos y de noche te atacan. En las cuevas salen esqueletos que pegan fuerte y sueltan huesos:
+  el hueso es abono y hace crecer una etapa lo sembrado de junto.
 - **Sonido.** `cliente/src/sonido.js` genera efectos y música con Web Audio (sin archivos de audio): música
   de día, de noche y de cueva. Se apagan por separado con los botones de arriba.
 - **Excavar.** Te paras en una casilla y la excavas (con la pala, más rápido). La arena da arena, el pasto

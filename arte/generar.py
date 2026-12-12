@@ -684,6 +684,108 @@ def granja_y_pesca():
                                       '<path d="M18,26 L26,38 M26,24 L34,38 M34,24 L40,36" stroke="#7a3e1c" stroke-width="3"/>' + ci(18, 29, 2.4, OL, 0)))
 
 
+
+def animales_y_mar():
+    pata = lambda x, y, c, h=12: f'<rect x="{x}" y="{y}" width="7" height="{h}" rx="3" fill="{c}" stroke="{OL}" stroke-width="3"/>'
+    # perrito (mirando a la derecha)
+    cafe, claro = "#c98a4b", "#f3d2a2"
+    perro = ("".join(pata(x, 78, cafe) for x in (40, 52, 66, 76)) +
+             pa("M34,64 C28,58 24,52 26,46", "none", 0) + f'<path d="M34,66 C26,60 24,52 28,46" stroke="{OL}" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M34,66 C26,60 24,52 28,46" stroke="{cafe}" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+             el(58, 70, 24, 13, cafe) + el(58, 75, 14, 6, claro, 0) +
+             ci(84, 54, 15, cafe) + el(90, 60, 9, 7, claro, SW2) + ci(97, 57, 3.2, OL, 0) +
+             el(74, 50, 6, 11, "#8b5a34", SW2, 'transform="rotate(20 74 50)"') +
+             ci(86, 50, 3, OL, 0) + ci(87, 49, 1.1, "#fff", 0) + f'<path d="M92,66 Q95,70 99,66" stroke="{OL}" stroke-width="2.5" fill="none"/>' +
+             el(80, 60, 3.5, 2.2, "#ff8fa3", 0, 'opacity=".6"'))
+    write("criaturas/perro.svg", wrap(VO, perro))
+    gris, blanco = "#9aa3b5", "#f2f2f6"
+    gato = ("".join(pata(x, 80, gris, 10) for x in (42, 54, 66, 76)) +
+            f'<path d="M38,72 C28,70 24,58 30,48" stroke="{OL}" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M38,72 C28,70 24,58 30,48" stroke="{gris}" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+            el(58, 72, 22, 12, gris) + el(60, 76, 12, 5, blanco, 0) +
+            pa("M72,46 L74,30 L82,42 Z", gris, SW2) + pa("M92,42 L98,28 L100,46 Z", gris, SW2) +
+            ci(86, 54, 15, gris) + el(88, 60, 8, 5.5, blanco, 0) +
+            el(81, 52, 2.6, 3.6, OL, 0) + el(92, 52, 2.6, 3.6, OL, 0) + ci(86.5, 58, 1.8, "#ff8fa3", 0) +
+            f'<path d="M96,58 L106,56 M96,61 L106,62" stroke="{OL}" stroke-width="1.5"/>')
+    write("criaturas/gato.svg", wrap(VO, gato))
+    def pajaro(arriba):
+        ala = ("M56,60 C50,44 40,40 34,44 C40,50 46,58 56,64 Z" if arriba else "M56,64 C48,70 40,78 32,76 C38,70 46,66 56,62 Z")
+        return wrap(VO, f'<path d="M70,84 L70,92 M62,84 L62,92" stroke="{OL}" stroke-width="3"/>' +
+                    pa("M40,70 L28,64 L32,74 Z", "#3d8fd8", SW2) + el(62, 70, 20, 14, "#4aa3ff") + el(64, 76, 11, 6, "#cfe5ff", 0) +
+                    ci(78, 60, 11, "#4aa3ff") + pa("M88,60 L98,63 L88,66 Z", "#ffc23a", 2.5) + ci(81, 58, 2.6, OL, 0) +
+                    pa(ala, "#3d8fd8", SW2))
+    write("criaturas/pajaro.svg", pajaro(True))
+    write("criaturas/pajaro-2.svg", pajaro(False))
+    pececito = wrap(VO, pa("M74,60 L90,48 L88,60 L90,72 Z", "#ff9a3c", SW2) + el(58, 60, 18, 12, "#ffc23a") +
+                    f'<path d="M58,48 Q62,60 58,72" stroke="#ff9a3c" stroke-width="3" fill="none"/>' + ci(48, 57, 3, OL, 0) + ci(48.8, 56, 1, "#fff", 0))
+    write("criaturas/pececito.svg", pececito)
+    write("iconos/oxigeno.svg", wrap(VC, ci(13, 18, 8, "#bfe6ff", 2.5) + ci(23, 10, 5, "#bfe6ff", 2.5) + ci(24, 23, 3.5, "#bfe6ff", 2) +
+                                     '<path d="M9,15 C10,13 12,12 14,12" stroke="#fff" stroke-width="2" fill="none"/>'))
+    lobo_c, lobo_claro = "#7d8794", "#c3ccd6"
+    lobo = ("".join(pata(x, 78, lobo_c, 14) for x in (36, 48, 66, 78)) +
+            f'<path d="M30,66 C22,62 18,54 16,48" stroke="{OL}" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M30,66 C22,62 18,54 16,48" stroke="{lobo_c}" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+            el(56, 68, 28, 14, lobo_c) + el(58, 74, 16, 6, lobo_claro, 0) +
+            pa("M78,42 L80,26 L88,40 Z", lobo_c, SW2) + pa("M94,42 L100,28 L102,46 Z", lobo_c, SW2) +
+            ci(88, 54, 15, lobo_c) + pa("M96,54 L110,60 L104,66 L94,64 Z", lobo_claro, SW2) + ci(108, 60, 2.6, OL, 0) +
+            f'<path d="M82,50 L90,52" stroke="{OL}" stroke-width="3"/>' + ci(88, 54, 2.8, "#ffd34d", 1.5) +
+            pa("M100,66 L102,70 L104,66 Z", "#fff", 1.5))
+    write("criaturas/lobo.svg", wrap(VO, lobo))
+    hueso_c = "#efe9dc"
+    esqueleto = (f'<path d="M52,72 L50,90 M68,72 L70,90" stroke="{OL}" stroke-width="8" stroke-linecap="round"/><path d="M52,72 L50,90 M68,72 L70,90" stroke="{hueso_c}" stroke-width="4" stroke-linecap="round"/>' +
+                 el(50, 91, 6, 3.5, hueso_c, 2.5) + el(70, 91, 6, 3.5, hueso_c, 2.5) +
+                 pa("M48,52 L72,52 L70,74 L50,74 Z", "#5b4a60", SW2) +
+                 f'<path d="M52,58 L68,58 M52,64 L68,64 M60,52 L60,74" stroke="{hueso_c}" stroke-width="3"/>' +
+                 f'<path d="M48,56 L38,70 M72,56 L84,66" stroke="{OL}" stroke-width="7" stroke-linecap="round"/><path d="M48,56 L38,70 M72,56 L84,66" stroke="{hueso_c}" stroke-width="3.5" stroke-linecap="round"/>' +
+                 pa("M84,66 L100,48", "none", 0) + line_ol("M84,66 L98,46", "#8e9bab", 4) +
+                 ci(60, 36, 17, hueso_c) + el(60, 47, 10, 5, hueso_c, SW2) +
+                 el(53, 35, 4.5, 5.5, OL, 0) + el(67, 35, 4.5, 5.5, OL, 0) + ci(53, 35, 1.6, "#ff5a5a", 0) + ci(67, 35, 1.6, "#ff5a5a", 0) +
+                 pa("M60,40 L57,44 L63,44 Z", OL, 0) + f'<path d="M54,48 L66,48 M57,46 L57,50 M60,46 L60,50 M63,46 L63,50" stroke="{OL}" stroke-width="1.6"/>')
+    write("criaturas/esqueleto.svg", wrap(VO, esqueleto))
+    tiburon = (el(60, 82, 34, 7, "#2f7fd0", 0, 'opacity=".55"') +
+               '<path d="M26,84 Q40,78 54,84 T82,84 T98,84" stroke="#fff" stroke-width="3" fill="none" opacity=".85"/>' +
+               pa("M44,82 C50,66 58,50 72,42 C70,56 72,70 78,82 Z", "#6d7f99", SW) +
+               pa("M50,80 C56,70 62,60 70,52 C69,62 70,72 74,80 Z", "#8da0b8", 0))
+    write("criaturas/tiburon.svg", wrap(VO, tiburon))
+    rojo, rojo2 = "#ef6b4b", "#c94a33"
+    cangrejo = ("".join(f'<path d="M{x},{74} L{x + d},{86}" stroke="{OL}" stroke-width="6" stroke-linecap="round"/><path d="M{x},{74} L{x + d},{86}" stroke="{rojo2}" stroke-width="3" stroke-linecap="round"/>'
+                        for x, d in ((44, -8), (50, -6), (70, 6), (76, 8))) +
+                el(60, 70, 22, 14, rojo) + el(60, 64, 14, 5, "#ff9878", 0) +
+                f'<path d="M42,62 L30,50 M78,62 L90,50" stroke="{OL}" stroke-width="6" stroke-linecap="round"/><path d="M42,62 L30,50 M78,62 L90,50" stroke="{rojo2}" stroke-width="3" stroke-linecap="round"/>' +
+                pa("M30,50 C20,46 20,34 28,32 L32,42 L36,34 C42,38 40,48 30,50 Z", rojo, SW2) +
+                pa("M90,50 C100,46 100,34 92,32 L88,42 L84,34 C78,38 80,48 90,50 Z", rojo, SW2) +
+                f'<path d="M54,58 L52,48 M66,58 L68,48" stroke="{OL}" stroke-width="3"/>' + ci(52, 46, 4.5, "#fff", 2.5) + ci(68, 46, 4.5, "#fff", 2.5) +
+                ci(52.5, 46.5, 2, OL, 0) + ci(68.5, 46.5, 2, OL, 0) + f'<path d="M56,74 Q60,77 64,74" stroke="{OL}" stroke-width="2.5" fill="none"/>')
+    write("criaturas/cangrejo.svg", wrap(VO, cangrejo))
+    medusa = ("".join(f'<path d="M{x},62 C{x - 4},72 {x + 4},80 {x},90" stroke="#ff8fd1" stroke-width="3.5" fill="none" opacity=".9"/>' for x in (46, 54, 62, 70)) +
+              pa("M36,62 C36,40 48,30 58,30 C70,30 82,40 82,62 C74,66 44,66 36,62 Z", "#ffb3e3", SW) +
+              '<path d="M44,50 C46,42 52,38 58,37" stroke="#fff" stroke-width="3.5" fill="none" opacity=".8"/>' +
+              ci(52, 52, 2.8, OL, 0) + ci(66, 52, 2.8, OL, 0) + f'<path d="M56,57 Q59,60 62,57" stroke="{OL}" stroke-width="2.2" fill="none"/>')
+    write("criaturas/medusa.svg", wrap(VO, medusa))
+
+    # barca bajo el personaje (vista de frente, el personaje va adentro)
+    barca = ('<ellipse cx="60" cy="52" rx="54" ry="7" fill="#2f7fd0" opacity=".5"/>' +
+             pa("M8,26 L112,26 C108,44 92,54 60,54 C28,54 12,44 8,26 Z", "#a8693a", SW) +
+             f'<path d="M14,34 L106,34" stroke="#7d4a25" stroke-width="3"/>' +
+             f'<rect x="6" y="22" width="108" height="8" rx="4" fill="#c98a4b" stroke="{OL}" stroke-width="3.5"/>' +
+             '<path d="M20,48 Q40,56 60,48 T100,48" stroke="#fff" stroke-width="2.5" fill="none" opacity=".8"/>')
+    write("objetos/barca.svg", wrap("0 0 120 60", barca))
+    write("items/barca.svg", wrap("0 -20 120 100", barca))
+    write("items/escafandra.svg", wrap(VI, ci(32, 30, 22, "#d9b64a", 4) + ci(32, 30, 13, "#bfe6ff", 4) +
+                                       '<path d="M26,24 C27,21 30,19 33,19" stroke="#fff" stroke-width="3" fill="none"/>' +
+                                       f'<rect x="14" y="48" width="36" height="10" rx="4" fill="#b58f2e" stroke="{OL}" stroke-width="3.5"/>' +
+                                       ci(12, 30, 3.5, "#b58f2e", 2.5) + ci(52, 30, 3.5, "#b58f2e", 2.5)))
+    write("items/hueso.svg", wrap(VI, line_ol("M18,46 L46,18", "#efe9dc", 7) +
+                                  "".join(ci(x, y, 6, "#efe9dc", 3.5) for x, y in ((14, 44), (20, 50), (44, 14), (50, 20)))))
+    # barco hundido (5x3 casillas, la puerta abajo al centro)
+    naufragio = ('<ellipse cx="100" cy="122" rx="96" ry="8" fill="#000" opacity=".2"/>' +
+                 pa("M10,60 L190,48 L176,120 L24,120 Z", "#7a5536", SW) +
+                 "".join(f'<path d="M{18 + i * 2},{70 + i * 12} L{184 - i * 2},{60 + i * 12}" stroke="#5a3d26" stroke-width="3"/>' for i in range(4)) +
+                 pa("M104,48 L100,4 L106,4 L112,47 Z", "#8b5a34", 3.5) + pa("M106,10 L150,26 L108,40 Z", "#cfd8c8", 3.5, 'opacity=".9"') +
+                 pa("M84,120 L84,96 Q100,84 116,96 L116,120 Z", "#1d3442", 4) +
+                 ci(48, 84, 8, "#1d3442", 3.5) + ci(152, 80, 8, "#1d3442", 3.5) +
+                 el(40, 58, 14, 5, "#5daf4f", 0, 'opacity=".9"') + el(170, 52, 10, 4, "#5daf4f", 0, 'opacity=".9"') +
+                 f'<path d="M30,120 C26,108 34,100 28,90 M170,120 C176,108 166,100 172,88" stroke="#3f9a4a" stroke-width="4" fill="none"/>')
+    write("objetos/naufragio.svg", wrap("0 0 200 130", naufragio))
+
+
 def icono_app(personaje):
     """Ícono de la app instalable: el Guerrero sobre pasto. Saca PNG si hay rsvg-convert."""
     import shutil, subprocess
@@ -704,7 +806,7 @@ def icono_app(personaje):
 
 if __name__ == "__main__":
     pieces = [guerrero(), sanadora(), mago(), arquero(), cientifica(), arbol()]
-    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); icono_app(pieces[0])
+    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); icono_app(pieces[0])
     # hoja de prueba con todo junto (no se publica)
     inner = ""
     for i, p in enumerate(pieces):
@@ -723,6 +825,12 @@ if __name__ == "__main__":
     for i, rel in enumerate(["criaturas/conejo.svg", "criaturas/gelatina.svg", "criaturas/hongo.svg", "criaturas/murcielago.svg", "criaturas/murcielago-2.svg"]):
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="120" height="110" ', 1)
         extra += f'<g transform="translate({i * 130},400)">{c}</g>'
+    for i, rel in enumerate(["criaturas/perro.svg", "criaturas/gato.svg", "criaturas/pajaro.svg", "criaturas/pajaro-2.svg", "criaturas/pececito.svg", "criaturas/lobo.svg", "criaturas/esqueleto.svg", "criaturas/tiburon.svg", "criaturas/cangrejo.svg", "criaturas/medusa.svg"]):
+        c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="120" height="110" ', 1)
+        extra += f'<g transform="translate({i * 125},990)">{c}</g>'
+    for i, rel in enumerate(["objetos/barca.svg", "objetos/naufragio.svg", "items/escafandra.svg", "items/hueso.svg"]):
+        c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="200" height="110" ', 1)
+        extra += f'<g transform="translate({i * 210},1110)">{c}</g>'
     for i, rel in enumerate(["criaturas/oveja.svg", "criaturas/oveja-pelada.svg", "objetos/trigo-0.svg", "objetos/trigo-1.svg", "objetos/trigo-2.svg", "objetos/trigo-3.svg", "objetos/arbolito-0.svg", "objetos/arbolito-1.svg", "objetos/arbolito-2.svg"]):
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="120" height="110" ', 1)
         extra += f'<g transform="translate({i * 130},740)">{c}</g>'
@@ -741,6 +849,6 @@ if __name__ == "__main__":
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="64" height="64" ', 1)
         extra += f'<g transform="translate({680 + i * 80},430)">{c}</g>'
     with open(os.path.join(os.path.dirname(__file__), "hoja.svg"), "w") as f:
-        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{len(pieces) * 210}" height="980">'
+        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{len(pieces) * 210}" height="1230">'
                 f'<rect width="100%" height="100%" fill="#bfe6a0"/>{inner}{extra}</svg>')
     print("ok")
