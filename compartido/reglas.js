@@ -15,7 +15,7 @@ export const CASILLAS_TOTALES = CASILLAS_INVENTARIO + CASILLAS_MOCHILA;   // 0�
 // Los materiales van a la mochila.
 export const vaEnBarra = (item) => {
   const d = ITEMS[item];
-  return !!(d && (d.herramienta || d.comida || d.cura || d.coloca || d.llenar || d.vacia));
+  return !!(d && (d.herramienta || d.comida || d.cura || d.coloca || d.llenar || d.vacia || d.planta));
 };
 // Puntos de referencia del mapa.
 export const COLORES_PUNTO = ['#4aa3ff', '#ff5a5a', '#ffc23a', '#7be36b', '#c58cff', '#ff8fd1', '#ff9a3c', '#ffffff'];
@@ -59,6 +59,17 @@ export const ITEMS = {
   'pico-hierro': { nombre: 'Pico de hierro', pila: 1, herramienta: 'roca', dano: 3, extra: 1, usos: 120 },
   'hacha-hierro': { nombre: 'Hacha de hierro', pila: 1, herramienta: 'arbol', dano: 3, extra: 1, usos: 120 },
   horno:  { nombre: 'Horno', pila: 2, coloca: 'horno' },
+  lana:   { nombre: 'Lana', pila: 64 },
+  tijeras: { nombre: 'Tijeras', pila: 1, herramienta: 'lana', usos: 60 },
+  cama:   { nombre: 'Cama', pila: 2, coloca: 'cama' },
+  semillas: { nombre: 'Semillas', pila: 64, planta: 'trigo' },
+  brote:  { nombre: 'Brote de árbol', pila: 16, planta: 'arbolito' },
+  trigo:  { nombre: 'Trigo', pila: 64 },
+  pan:    { nombre: 'Pan', pila: 32, comida: 35 },
+  cana:   { nombre: 'Caña de pescar', pila: 1, herramienta: 'pesca', usos: 80 },
+  pez:    { nombre: 'Pez de lago', pila: 32, comida: 10, agua: 2 },
+  'pez-mar': { nombre: 'Pez de mar', pila: 32, comida: 12 },
+  'pez-asado': { nombre: 'Pescado asado', pila: 32, comida: 32 },
   carne:  { nombre: 'Carne', pila: 32, comida: 22 },
   seta:   { nombre: 'Seta', pila: 32, comida: 9, agua: 4 },
   gel:    { nombre: 'Gel', pila: 64 },
@@ -75,32 +86,36 @@ export const ESTRUCTURAS = {
   casa:  { nombre: 'Casa de madera', ancho: 3, alto: 2, puerta: 1, maximoPorJugador: 1 },
   cofre: { nombre: 'Cofre', ancho: 1, alto: 1, casillas: 15, interior: true },
   horno: { nombre: 'Horno', ancho: 1, alto: 1, interior: true },
+  cama:  { nombre: 'Cama', ancho: 1, alto: 2, interior: true },
 };
 export const INTERIOR = { ancho: 9, alto: 7, puerta: 4 };   // casillas; la puerta va en la pared de abajo
 export const ZONA_SIN_CONSTRUIR = 4;                       // casillas alrededor del punto de aparición
 
 export const RECETAS = [
-  { id: 'hacha', da: 'hacha', n: 1, pide: { madera: 3, piedra: 2 } },
-  { id: 'pico',  da: 'pico',  n: 1, pide: { madera: 3, piedra: 3 } },
-  { id: 'jugo',  da: 'jugo',  n: 1, pide: { baya: 4 } },
-  { id: 'pocion', da: 'pocion', n: 1, pide: { gel: 2, baya: 2 } },
-  { id: 'pala',  da: 'pala',  n: 1, pide: { madera: 3, piedra: 2 } },
-  { id: 'horno', da: 'horno', n: 1, pide: { piedra: 12, tierra: 6 } },
-  { id: 'botella', da: 'botella', n: 1, pide: { vidrio: 1 } },
-  { id: 'cloro', da: 'cloro', n: 2, pide: { gel: 1, arena: 2 } },
-  { id: 'potable', da: 'botella-agua', n: 1, pide: { 'botella-salada': 1, cloro: 1 } },
-  { id: 'antorcha', da: 'antorcha', n: 3, pide: { madera: 1, carbon: 1 } },
-  { id: 'antorcha-gel', da: 'antorcha', n: 2, pide: { madera: 1, gel: 1 } },
-  { id: 'pico-hierro', da: 'pico-hierro', n: 1, pide: { madera: 2, lingote: 3 } },
-  { id: 'hacha-hierro', da: 'hacha-hierro', n: 1, pide: { madera: 2, lingote: 3 } },
-  { id: 'cofre', da: 'cofre', n: 1, pide: { madera: 8, piedra: 2 } },
-  { id: 'casa',  da: 'casa',  n: 1, pide: { madera: 20, piedra: 10 } },
+  { id: 'hacha', da: 'hacha', n: 1, pide: { madera: 3, piedra: 2 }, cat: 'herramientas' },
+  { id: 'pico',  da: 'pico',  n: 1, pide: { madera: 3, piedra: 3 }, cat: 'herramientas' },
+  { id: 'jugo',  da: 'jugo',  n: 1, pide: { baya: 4 }, cat: 'comida' },
+  { id: 'pocion', da: 'pocion', n: 1, pide: { gel: 2, baya: 2 }, cat: 'comida' },
+  { id: 'pala',  da: 'pala',  n: 1, pide: { madera: 3, piedra: 2 }, cat: 'herramientas' },
+  { id: 'horno', da: 'horno', n: 1, pide: { piedra: 12, tierra: 6 }, cat: 'construccion' },
+  { id: 'botella', da: 'botella', n: 1, pide: { vidrio: 1 }, cat: 'comida' },
+  { id: 'cloro', da: 'cloro', n: 2, pide: { gel: 1, arena: 2 }, cat: 'comida' },
+  { id: 'potable', da: 'botella-agua', n: 1, pide: { 'botella-salada': 1, cloro: 1 }, cat: 'comida' },
+  { id: 'antorcha', da: 'antorcha', n: 3, pide: { madera: 1, carbon: 1 }, cat: 'herramientas' },
+  { id: 'antorcha-gel', da: 'antorcha', n: 2, pide: { madera: 1, gel: 1 }, cat: 'herramientas' },
+  { id: 'pico-hierro', da: 'pico-hierro', n: 1, pide: { madera: 2, lingote: 3 }, cat: 'herramientas' },
+  { id: 'hacha-hierro', da: 'hacha-hierro', n: 1, pide: { madera: 2, lingote: 3 }, cat: 'herramientas' },
+  { id: 'tijeras', da: 'tijeras', n: 1, pide: { piedra: 2, madera: 1 }, cat: 'herramientas' },
+  { id: 'cana', da: 'cana', n: 1, pide: { madera: 3, lana: 1 }, cat: 'herramientas' },
+  { id: 'cama', da: 'cama', n: 1, pide: { madera: 6, lana: 3 }, cat: 'construccion' },
+  { id: 'cofre', da: 'cofre', n: 1, pide: { madera: 8, piedra: 2 }, cat: 'construccion' },
+  { id: 'casa',  da: 'casa',  n: 1, pide: { madera: 20, piedra: 10 }, cat: 'construccion' },
 ];
 
 // Recursos del mundo: vida = golpes, radio = colisión en la base,
 // reaparece = segundos para volver a salir.
 export const RECURSOS = {
-  arbol:   { vida: 4, radio: 13, suelta: ['madera', 2, 3], reaparece: 60, herramienta: 'arbol' },
+  arbol:   { vida: 4, radio: 13, suelta: ['madera', 2, 3], reaparece: 60, herramienta: 'arbol', extra: [['brote', 0.25]] },
   roca:    { vida: 6, radio: 14, suelta: ['piedra', 2, 3], reaparece: 90, herramienta: 'roca' },
   'veta-carbon': { vida: 6, radio: 13, suelta: ['carbon', 2, 3], reaparece: 240, herramienta: 'roca' },
   'veta-hierro': { vida: 8, radio: 13, suelta: ['hierro', 1, 2], reaparece: 300, herramienta: 'roca' },
@@ -124,6 +139,8 @@ export const CRIATURAS = {
   conejo:     { nombre: 'Conejito', vida: 3, velocidad: 75, huye: true, suelta: [['carne', 1, 2]], escala: 0.85, alto: 30 },
   gelatina:   { nombre: 'Gelatina', vida: 6, velocidad: 42, agresivo: 'noche', vision: 150, dano: 6, alcance: 24, espera: 1100, suelta: [['gel', 1, 2]], escala: 0.9, alto: 34 },
   hongo:      { nombre: 'Hongo gruñón', vida: 9, velocidad: 52, agresivo: 'siempre', vision: 125, dano: 9, alcance: 26, espera: 1250, suelta: [['seta', 1, 2], ['gel', 0, 1]], escala: 1, alto: 46 },
+  oveja:      { nombre: 'Oveja', vida: 4, velocidad: 46, manso: true, suelta: [['carne', 1, 2], ['lana', 1, 1]], escala: 0.95, alto: 40 },
+  'oveja-pelada': { nombre: 'Oveja', vida: 4, velocidad: 52, manso: true, suelta: [['carne', 1, 2]], escala: 0.9, alto: 34 },
   murcielago: { nombre: 'Murciélago', vida: 4, velocidad: 92, agresivo: 'siempre', vision: 210, dano: 5, alcance: 26, espera: 900, suelta: [['gel', 0, 1]], escala: 0.9, alto: 60, noche: true },
 };
 // Aparecen alrededor de cada jugador, fuera de la pantalla, y se van cuando nadie está cerca.
@@ -135,18 +152,36 @@ export const POBLACION = { radio: 24, cercaMin: 15, cercaMax: 22, lejos: 38, dia
 // abunde alrededor (tierra, roca o arena), nunca agua.
 export const EXCAVAR = {
   [TERRENO.ARENA]:  { vida: 3, suelta: ['arena', 1, 2] },
-  [TERRENO.PASTO]:  { vida: 3, suelta: ['tierra', 1, 2] },
-  [TERRENO.BOSQUE]: { vida: 3, suelta: ['tierra', 1, 2] },
+  [TERRENO.PASTO]:  { vida: 3, suelta: ['tierra', 1, 2], extra: [['semillas', 0.22]] },
+  [TERRENO.BOSQUE]: { vida: 3, suelta: ['tierra', 1, 2], extra: [['semillas', 0.15], ['brote', 0.08]] },
   [TERRENO.TIERRA]: { vida: 3, suelta: ['tierra', 1, 2] },
   [TERRENO.ROCA]:   { vida: 5, suelta: ['piedra', 1, 2], extra: [['carbon', 0.18], ['hierro', 0.08]] },
 };
 
 // Horno: cada horneada usa 1 de fuego (la madera da 1, el carbón da 2). segundos: lo que tarda.
 export const HORNO = {
-  vidrio:  { da: 'vidrio', n: 1, pide: { arena: 2 }, segundos: 4 },
-  lingote: { da: 'lingote', n: 1, pide: { hierro: 2 }, segundos: 6 },
-  carne:   { da: 'carne-asada', n: 1, pide: { carne: 1 }, segundos: 3 },
+  vidrio:  { da: 'vidrio', n: 1, pide: { arena: 2 }, segundos: 4, cat: 'materiales' },
+  lingote: { da: 'lingote', n: 1, pide: { hierro: 2 }, segundos: 6, cat: 'materiales' },
+  carne:   { da: 'carne-asada', n: 1, pide: { carne: 1 }, segundos: 3, cat: 'comida' },
+  pan:     { da: 'pan', n: 1, pide: { trigo: 3 }, segundos: 5, cat: 'comida' },
+  pez:     { da: 'pez-asado', n: 1, pide: { pez: 1 }, segundos: 3, cat: 'comida' },
+  'pez-mar': { da: 'pez-asado', n: 1, pide: { 'pez-mar': 1 }, segundos: 3, cat: 'comida' },
 };
+// Secciones de los menús de Craftear y del horno.
+export const CATEGORIAS = [['herramientas', 'Herramientas'], ['comida', 'Comida y salud'], ['construccion', 'Construcción'], ['materiales', 'Materiales']];
+
+// Plantas: etapas de crecimiento (la última es la planta madura) y segundos por etapa.
+// suelo: dónde se puede plantar. El trigo se cosecha; el árbol se tala como cualquier árbol.
+export const PLANTAS = {
+  trigo:    { etapas: 3, segundos: 80, suelo: [TERRENO.TIERRA], cosecha: [['trigo', 1, 3], ['semillas', 1, 2]] },
+  arbolito: { etapas: 3, segundos: 100, suelo: [TERRENO.TIERRA, TERRENO.PASTO, TERRENO.BOSQUE], vida: 4, suelta: [['madera', 2, 3], ['brote', 0, 1]] },
+};
+
+// Ovejas: con tijeras sueltan lana y les vuelve a crecer.
+export const TRASQUILAR = { lana: [1, 3], vuelve: 180 };
+
+// Pesca: el pez pica entre min y max ms después de lanzar; hay que jalar dentro de la ventana.
+export const PESCA = { min: 2000, max: 6000, ventana: 1300 };
 export const COMBUSTIBLE = { carbon: 2, madera: 1 };
 export const COLA_HORNO = 8;
 

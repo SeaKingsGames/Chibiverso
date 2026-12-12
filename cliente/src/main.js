@@ -9,6 +9,7 @@ import { CLASES } from '../../compartido/reglas.js';
 import { entrar } from './red.js';
 import { crearHud } from './hud.js';
 import { crearMapa } from './mapa.js';
+import { crearSonido } from './sonido.js';
 import { crearControles } from './controles.js';
 import { Juego } from './escena.js';
 
@@ -53,6 +54,13 @@ const hud = crearHud({
   alRefrescarHorno: () => escena()?.refrescarHorno(),
   alMoverInv: (casilla) => escena()?.sala.send('moverInv', { casilla }),
 });
+const sonido = crearSonido();
+for (const [id, alternar, estado] of [['boton-sonido', () => sonido.alternarEfectos(), sonido.efectos], ['boton-musica', () => sonido.alternarMusica(), sonido.musica]]) {
+  const b = document.getElementById(id);
+  b.setAttribute('aria-pressed', String(estado));
+  b.addEventListener('click', () => b.setAttribute('aria-pressed', String(alternar())));
+}
+document.getElementById('mover').addEventListener('click', () => escena()?.moverObjetivo());
 const mapa = crearMapa({
   alCrear: (punto) => escena()?.sala.send('crearPunto', punto),
   alBorrar: (id) => escena()?.sala.send('borrarPunto', { id }),
@@ -71,6 +79,7 @@ addEventListener('keydown', (e) => {
   if (k === 'c' && !e.repeat) { mapa.cerrar(); hud.alternarCrafteo(); }
   if (k === 'i' && !e.repeat) { mapa.cerrar(); hud.alternarMochila(); }
   if (k === 'm' && !e.repeat) alternarMapa();
+  if (k === 'r' && !e.repeat) escena()?.moverObjetivo();
   if (e.key === 'Escape') { hud.alternarCrafteo(false); hud.alternarMochila(false); mapa.cerrar(); escena()?.cancelarColocar(); escena()?.cerrarCofre(); escena()?.cerrarHorno(); }
 });
 const controles = crearControles({
@@ -93,6 +102,7 @@ function ponerHorizontal() {
 
 async function jugar() {
   ponerHorizontal();
+  sonido.iniciar();   // el navegador solo deja sonar después de un toque
   const nombre = inputNombre.value.trim();
   localStorage.setItem('chibi-nombre', nombre);
   localStorage.setItem('chibi-clase', clase);
@@ -128,7 +138,7 @@ async function jugar() {
     document.body.classList.add('jugando');
     hud.mostrar();
     if (controles.esTactil) document.getElementById('tactil').hidden = false;
-    iniciarPhaser({ sala, callbacks, saqueados, mapa });
+    iniciarPhaser({ sala, callbacks, saqueados, mapa, sonido });
     estado.textContent = '';
   } catch (e) {
     console.error(e);

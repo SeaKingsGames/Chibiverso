@@ -3,7 +3,7 @@
 // está cerca, así el mundo se siente vivo donde hay gente sin gastar de más.
 import { Criatura } from './estado.js';
 import { enInterior, enCueva } from '../../compartido/mundo.js';
-import { TILE, TERRENO, CRIATURAS, POBLACION, RADIO_JUGADOR, esDeNoche } from '../../compartido/reglas.js';
+import { TILE, TERRENO, CRIATURAS, POBLACION, RADIO_JUGADOR, TRASQUILAR, esDeNoche } from '../../compartido/reglas.js';
 
 const T = TILE;
 
@@ -19,6 +19,7 @@ export class Fauna {
 
   agresiva(b) {
     const def = CRIATURAS[b.tipo];
+    if (def.manso) return false;   // las ovejas nunca atacan
     // en las cuevas todas atacan
     return b.cueva !== null || def.agresivo === 'siempre' || (def.agresivo === 'noche' && this.noche) || b.enojada > Date.now();
   }
@@ -31,7 +32,7 @@ export class Fauna {
     this.sala.state.criaturas.set(id, s);
     this.bichos.set(id, {
       id, tipo, x, y, vida: def.vida, s, destino: null, objetivo: null, cueva,
-      quieta: Date.now() + Math.random() * 2000, enojada: 0, proximoAtaque: 0,
+      quieta: Date.now() + Math.random() * 2000, enojada: 0, asustada: 0, crece: 0, proximoAtaque: 0,
     });
     return id;
   }
@@ -63,7 +64,7 @@ export class Fauna {
     if (terreno === TERRENO.BOSQUE) return r < 0.75 ? 'hongo' : 'conejo';
     if (terreno === TERRENO.ARENA) return 'gelatina';
     if (terreno === TERRENO.ROCA) return r < 0.4 ? 'hongo' : 'gelatina';
-    return r < 0.55 ? 'conejo' : 'gelatina';
+    return r < 0.38 ? 'conejo' : r < 0.66 ? 'oveja' : 'gelatina';
   }
 
   intentarAparecer(cerca, afuera) {
@@ -122,9 +123,10 @@ export class Fauna {
       }
       if (!cerca || dCerca > 30 * T) continue;   // nadie cerca: se queda dormida
 
+      if (b.crece && ahora >= b.crece) { b.crece = 0; b.tipo = 'oveja'; b.s.tipo = 'oveja'; }   // le volvió a crecer la lana
       let dx = 0, dy = 0, vel = def.velocidad;
       const agresiva = this.agresiva(b);
-      if (def.huye && dCerca < 4.5 * T) {
+      if ((def.huye || b.asustada > ahora) && dCerca < 4.5 * T) {
         dx = b.x - cerca.j.x; dy = b.y - cerca.j.y; vel *= 1.25; b.destino = null;
       } else if (agresiva) {
         // sigue a quien la hizo enojar o al más cercano que vea; en la zona segura nadie te ataca
@@ -168,6 +170,12 @@ export class Fauna {
     }
   }
 
+  trasquilar(b) {
+    b.tipo = 'oveja-pelada';
+    b.s.tipo = 'oveja-pelada';
+    b.crece = Date.now() + TRASQUILAR.vuelve * 1000;
+  }
+
   enCirculo(x, y, r) {
     const ids = [];
     for (const b of this.bichos.values()) if (Math.hypot(b.x - x, b.y - y) <= r) ids.push(b.id);
@@ -181,7 +189,8 @@ export class Fauna {
     const def = CRIATURAS[b.tipo];
     b.vida -= dano;
     b.s.vida = Math.max(0, b.vida);
-    if (!def.huye) { b.enojada = Date.now() + 20000; b.objetivo = sid; }
+    if (def.manso) b.asustada = Date.now() + 8000;
+    else if (!def.huye) { b.enojada = Date.now() + 20000; b.objetivo = sid; }
     this.sala.broadcast('herida', { id, dano, vida: Math.max(0, b.vida), max: def.vida });
     if (b.vida > 0) return false;
     for (const [item, min, max] of def.suelta) {

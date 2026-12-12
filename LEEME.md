@@ -3,7 +3,7 @@
 Juego multijugador 2D top-down de mundo abierto y supervivencia, con personajes chibi.
 Se juega en el navegador (PC y celular).
 
-**Versión 0.7:** una isla generada con semilla, 5 clases para elegir, movimiento libre en
+**Versión 0.8:** una isla generada con semilla, 5 clases para elegir, movimiento libre en
 2 direcciones, multijugador en tiempo real, recolección (árboles, rocas, arbustos),
 objetos que caen al suelo, inventario de 10 casillas, comer, beber y stats de vida, comida y agua.
 El progreso se guarda en el servidor, se puede instalar como app y en celular se juega en horizontal.
@@ -16,6 +16,8 @@ Excavar el piso (arena, tierra y roca), horno para vidrio, lingotes y carne asad
 llenan en lagos (agua dulce) o en el mar (salada, se potabiliza con cloro), antorchas, herramientas de
 hierro y 10 cuevas con interior generado, minerales, criaturas y cofres olvidados con botín.
 Mochila de 30 casillas aparte de la barra, y mapa con puntos de referencia que te guían de vuelta.
+Menús con secciones, reacomodar lo que construiste, camas (punto de reaparición), ovejas que se
+trasquilan, granja (trigo y árboles), pesca, y sonidos y música hechos en el navegador.
 
 En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss://chibiverso.duckdns.org`.
 
@@ -67,6 +69,19 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
 - **Mapa y puntos.** El mapa se pinta con el mismo mundo de la semilla (con lo excavado), las cuevas y
   las casas. Cada jugador guarda hasta 20 puntos con nombre y color (`puntos` en su guardado). En el
   mundo se ven como un rombo flotando y, fuera de la pantalla, en la orilla con la distancia.
+- **Reacomodar.** Junto a algo tuyo (cofre, horno, cama o la puerta de tu casa) aparece **Mover** (tecla R).
+  Se cambia de lugar con el mismo fantasma de colocar, dentro de la misma zona, y conserva lo de adentro.
+- **Camas.** Duermes en tu cama y, si te desmayas, despiertas junto a ella (`cama` en el guardado). Saltar
+  la noche queda para los mundos propios.
+- **Ovejas.** Nunca atacan; si las golpeas se asustan. Con tijeras sueltan lana y les vuelve a crecer
+  (`TRASQUILAR`). La lana sirve para la cama y la caña.
+- **Granja.** Semillas (salen al excavar pasto) en tierra y brotes (salen de los árboles) en tierra o pasto.
+  Crecen por etapas con el reloj del servidor aunque nadie esté cerca (`PLANTAS`, tabla `plantas`). El trigo
+  se cosecha y se hornea en pan; el árbol plantado se tala como cualquier otro.
+- **Pesca.** Con la caña en la mano junto al agua: lanzas, esperas a que pique y jalas a tiempo (`PESCA`).
+  En los lagos salen peces de lago y en el mar, peces de mar; los dos se asan en el horno.
+- **Sonido.** `cliente/src/sonido.js` genera efectos y música con Web Audio (sin archivos de audio): música
+  de día, de noche y de cueva. Se apagan por separado con los botones de arriba.
 - **Excavar.** Te paras en una casilla y la excavas (con la pala, más rápido). La arena da arena, el pasto
   y la tierra dan tierra, la roca da piedra y a veces carbón o hierro. Al acabarse, la casilla se vuelve del
   tipo que más abunde alrededor (`vecinoMasComun` en `compartido/mundo.js`), nunca agua. Los cambios se
@@ -114,7 +129,7 @@ Para probar el multijugador abre dos pestañas. Desde el celular en la misma red
 
 - **PC:** WASD o flechas para moverte · Espacio (o E) para atacar, golpear, beber, entrar, salir o abrir ·
   1–0 para comer, curarte, equipar o colocar lo de esa casilla · C para craftear · I para la mochila ·
-  M para el mapa · Esc para cerrar.
+  M para el mapa · R para mover lo tuyo · Esc para cerrar.
 - **Celular:** joystick a la izquierda, botón de acción a la derecha; toca en la barra lo que quieras
   comer, equipar o colocar.
 
@@ -192,7 +207,9 @@ la app en `cliente/public/iconos/` (los PNG necesitan `rsvg-convert`) y una hoja
 - Construcción: recoger o mover lo construido, permisos para amigos, más muebles.
 - Cuentas SeaKings ligadas al guardado.
 - Habilidades desbloqueables, más fuertes según la clase. Armas y armaduras.
-- Poner bloques de tierra, arena o roca, y cultivos.
+- Poner bloques de tierra, arena o roca. Más cultivos y animales.
+- Mundos propios con invitación (ahí la cama pasa la noche cuando todos duermen).
+- Cuenta SeaKings para no perder la partida al cambiar de dispositivo.
 - Más cuevas y biomas, jefes en lo más hondo.
 - Universos privados para invitar amigos, naves para viajar entre mundos.
 - Oxígeno y zonas de buceo.

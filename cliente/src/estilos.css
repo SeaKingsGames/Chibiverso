@@ -60,6 +60,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 .stat.bajo b { color: #c2283a; }
 .arriba-derecha { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); display: flex; gap: 6px; align-items: center; }
 .jugadores, .reloj { background: rgba(255, 248, 236, .92); border: 3px solid var(--tinta); border-radius: 14px; padding: 6px 12px; font-family: Fredoka, sans-serif; font-size: 15px; }
+.mini { pointer-events: auto; min-width: 40px; min-height: 40px; border: 3px solid var(--tinta); border-radius: 12px; background: rgba(255, 248, 236, .92); font-size: 17px; cursor: pointer; padding: 0 6px; }
+.mini[aria-pressed="false"] { opacity: .5; text-decoration: line-through; }
+.pestanas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pestanas button { font: 600 14px Fredoka, sans-serif; color: var(--tinta); padding: 5px 12px; min-height: 38px; border: 3px solid var(--tinta); border-radius: 12px; background: #fff; cursor: pointer; }
+.pestanas button[aria-selected="true"] { background: var(--boton); box-shadow: 0 2px 0 var(--tinta); }
+.pestanas button.hay::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: #5ccb5f; border: 2px solid var(--tinta); vertical-align: 1px; }
 .reloj { display: flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
 .reloj:empty { display: none; }
 .reloj.noche { background: #3b3466; color: #fff8ec; }

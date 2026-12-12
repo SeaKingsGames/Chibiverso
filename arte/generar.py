@@ -606,6 +606,84 @@ def minerales_y_cuevas():
                                          '<path d="M54,10 C59,14 60,20 58,26" stroke="#fff" stroke-width="2.5" fill="none" opacity=".8"/>'))
 
 
+VCAMA = "0 0 64 128"   # cama: 1x2 casillas, base en y=124
+
+
+def dibujo_cama(sombra=True):
+    return ((f'<ellipse cx="32" cy="123" rx="28" ry="4" fill="#000" opacity=".16"/>' if sombra else "") +
+            f'<rect x="4" y="6" width="56" height="30" rx="8" fill="#a8693a" stroke="{OL}" stroke-width="4"/>' +
+            f'<path d="M12,14 L52,14" stroke="#7d4a25" stroke-width="2.5"/>' +
+            f'<rect x="7" y="28" width="50" height="88" rx="6" fill="#fff8ec" stroke="{OL}" stroke-width="4"/>' +
+            f'<rect x="13" y="34" width="38" height="18" rx="8" fill="#ffffff" stroke="{OL}" stroke-width="3.5"/>' +
+            pa("M7,60 L57,60 L57,110 Q57,116 51,116 L13,116 Q7,116 7,110 Z", "#4aa3ff", 4) +
+            f'<path d="M7,68 L57,68" stroke="#2f7fd0" stroke-width="3"/>' +
+            ci(22, 88, 3, "#bfe0ff", 0) + ci(42, 98, 3, "#bfe0ff", 0) + ci(34, 80, 2.5, "#bfe0ff", 0) +
+            f'<rect x="4" y="108" width="56" height="16" rx="5" fill="#a8693a" stroke="{OL}" stroke-width="4"/>')
+
+
+def granja_y_pesca():
+    lana_c, cara = "#fbf7f0", "#4a3a45"
+    # ovejas (mirando a la derecha): cuerpo de nubecitas, cara y patas oscuras
+    patas = "".join(f'<rect x="{x}" y="78" width="7" height="14" rx="3" fill="{cara}" stroke="{OL}" stroke-width="3"/>' for x in (36, 48, 66, 78))
+    nube = "".join(ci(x, y, r, lana_c, SW) for x, y, r in ((44, 66, 15), (60, 58, 17), (76, 64, 15), (58, 74, 16), (40, 76, 11), (80, 76, 11)))
+    relleno = el(60, 68, 30, 14, lana_c, 0)
+    cabeza = (el(92, 60, 11, 12, cara, SW) + el(84, 52, 6, 3.5, cara, SW2, 'transform="rotate(-25 84 52)"') +
+              ci(95, 57, 2.6, "#fff", 0) + ci(95.6, 57.3, 1.3, OL, 0) + el(97, 66, 3, 2, "#ff8fa3", 0, 'opacity=".7"'))
+    write("criaturas/oveja.svg", wrap(VO, patas + nube + relleno + ci(58, 52, 8, lana_c, 0) + cabeza +
+                                     '<path d="M48,58 C52,54 56,53 60,54" stroke="#e9e1d4" stroke-width="3" fill="none"/>'))
+    pelada = (patas + el(60, 68, 25, 15, "#f3d5c4") + el(60, 63, 18, 6, "#f8e4d8", 0) + ci(44, 60, 3, lana_c, 2) + ci(70, 58, 3, lana_c, 2) + cabeza)
+    write("criaturas/oveja-pelada.svg", wrap(VO, pelada))
+
+    # cama
+    write("objetos/cama.svg", wrap(VCAMA, dibujo_cama()))
+    write("items/cama.svg", wrap("-30 0 124 128", dibujo_cama(False)))
+
+    # plantas por etapa (base en y=92)
+    surco = el(60, 90, 22, 6, "#a8743f", 3)
+    def tallo(x, alto, color="#5daf4f", hoja=True):
+        t = line_ol(f"M{x},90 L{x},{90 - alto}", color, 3)
+        if hoja: t += pa(f"M{x},{90 - alto * 0.55} C{x + 8},{90 - alto * 0.75} {x + 12},{90 - alto * 0.6} {x + 12},{90 - alto * 0.5} C{x + 6},{90 - alto * 0.45} {x + 2},{90 - alto * 0.5} {x},{90 - alto * 0.55} Z", color, 2.5)
+        return t
+    write("objetos/trigo-0.svg", wrap(VO, surco + ci(52, 86, 2.5, "#f1d899", 0) + ci(62, 88, 2.5, "#f1d899", 0) + ci(70, 85, 2.5, "#f1d899", 0)))
+    write("objetos/trigo-1.svg", wrap(VO, surco + tallo(50, 14) + tallo(62, 18) + tallo(72, 12)))
+    write("objetos/trigo-2.svg", wrap(VO, surco + tallo(46, 30) + tallo(58, 38) + tallo(70, 34) + tallo(78, 26)))
+    def espiga(x, alto):
+        y = 90 - alto
+        return (line_ol(f"M{x},90 L{x},{y + 4}", "#c9a24a", 3) +
+                el(x, y, 5.5, 11, "#f2c14e", 3) +
+                f'<path d="M{x - 3},{y - 4} L{x + 3},{y - 1} M{x - 3},{y + 3} L{x + 3},{y + 6}" stroke="#c9a24a" stroke-width="2"/>')
+    write("objetos/trigo-3.svg", wrap(VO, surco + espiga(44, 40) + espiga(56, 50) + espiga(68, 46) + espiga(80, 36)))
+    copa = lambda cx, cy, r: canopy([(cx, cy, r), (cx - r * 0.7, cy + r * 0.4, r * 0.7), (cx + r * 0.7, cy + r * 0.4, r * 0.7)], sw=SW)
+    write("objetos/arbolito-0.svg", wrap(VO, el(60, 90, 14, 4, "#000", 0, 'opacity=".12"') + tallo(60, 14)))
+    write("objetos/arbolito-1.svg", wrap(VO, el(60, 90, 18, 5, "#000", 0, 'opacity=".12"') + line_ol("M60,90 L60,62", "#8b5a34", 5) + copa(60, 56, 13)))
+    write("objetos/arbolito-2.svg", wrap(VO, el(60, 90, 24, 6, "#000", 0, 'opacity=".14"') + line_ol("M60,90 L60,52", "#8b5a34", 7) + copa(60, 42, 20)))
+
+    # ítems
+    write("items/lana.svg", wrap(VI, "".join(ci(x, y, r, lana_c, 4) for x, y, r in ((22, 36, 12), (36, 28, 13), (44, 40, 12), (30, 44, 11))) + el(32, 38, 14, 8, lana_c, 0)))
+    write("items/tijeras.svg", wrap(VI, pa("M30,30 L56,8 L58,12 L36,34 Z", "#b9c3cf", 3) + pa("M30,30 L52,4 L56,8 L34,32 Z", "#d6dde5", 3) +
+                                    ci(20, 44, 9, "#ef4b5a", 4) + ci(34, 50, 9, "#ef4b5a", 4) + ci(20, 44, 3.5, "#fff8ec", 0) + ci(34, 50, 3.5, "#fff8ec", 0) +
+                                    line_ol("M26,38 L32,32", "#8e9bab", 4)))
+    write("items/semillas.svg", wrap(VI, pa("M14,20 L50,20 L48,54 Q32,60 16,54 Z", "#e2b37a", 4) + f'<path d="M14,20 Q32,12 50,20" fill="none" stroke="{OL}" stroke-width="4"/>' +
+                                     el(32, 38, 6, 8, "#f1d899", 3) + el(24, 44, 3, 4.5, "#f1d899", 2) + el(40, 44, 3, 4.5, "#f1d899", 2)))
+    write("items/brote.svg", wrap(VI, pa("M18,50 L46,50 L42,60 L22,60 Z", "#c8643c", 4) + line_ol("M32,50 L32,26", "#5daf4f", 4) +
+                                  pa("M32,34 C22,30 16,22 18,14 C26,16 32,24 32,34 Z", "#7ccb69", 3) + pa("M32,28 C40,24 48,18 48,10 C40,10 32,18 32,28 Z", "#7ccb69", 3)))
+    write("items/trigo.svg", wrap(VI, "".join(line_ol(f"M{x},58 L{x + d},18", "#c9a24a", 3) + el(x + d, 16, 5, 10, "#f2c14e", 3) for x, d in ((24, -6), (32, 0), (40, 6)))))
+    write("items/pan.svg", wrap(VI, pa("M8,42 C8,24 20,16 32,16 C44,16 56,24 56,42 C56,50 50,52 32,52 C14,52 8,50 8,42 Z", "#d99a4e", 4) +
+                                '<path d="M20,26 L26,34 M30,22 L36,32 M40,24 L46,32" stroke="#b5732f" stroke-width="3"/>' +
+                                '<path d="M14,36 C16,30 20,26 24,24" stroke="#f3c98a" stroke-width="3" fill="none"/>'))
+    write("items/cana.svg", wrap(VI, line_ol("M10,58 L48,8", "#a8693a", 5) + '<path d="M48,8 Q58,24 54,44" stroke="#fff8ec" stroke-width="2" fill="none"/>' +
+                                 ci(54, 46, 5, "#ef4b5a", 3) + f'<path d="M49,46 L59,46" stroke="{OL}" stroke-width="2"/>' + ci(18, 47, 5, "#8e9bab", 3)))
+    def pez(color, aleta, panza):
+        return wrap(VI, pa("M44,32 L58,20 L56,32 L58,44 Z", aleta, 4) +
+                    el(30, 32, 20, 13, color, 4) + el(28, 37, 12, 5, panza, 0) +
+                    ci(18, 29, 3.2, "#fff", 0) + ci(17.5, 29, 1.6, OL, 0) +
+                    f'<path d="M30,22 Q34,28 30,34" stroke="{aleta}" stroke-width="3" fill="none"/>')
+    write("items/pez.svg", pez("#7cc6a4", "#4e9a7d", "#c9f0dc"))
+    write("items/pez-mar.svg", pez("#6aa8ef", "#3f7fd0", "#cfe5ff"))
+    write("items/pez-asado.svg", wrap(VI, pa("M44,32 L58,20 L56,32 L58,44 Z", "#8b4a26", 4) + el(30, 32, 20, 13, "#c8743c", 4) +
+                                      '<path d="M18,26 L26,38 M26,24 L34,38 M34,24 L40,36" stroke="#7a3e1c" stroke-width="3"/>' + ci(18, 29, 2.4, OL, 0)))
+
+
 def icono_app(personaje):
     """Ícono de la app instalable: el Guerrero sobre pasto. Saca PNG si hay rsvg-convert."""
     import shutil, subprocess
@@ -626,7 +704,7 @@ def icono_app(personaje):
 
 if __name__ == "__main__":
     pieces = [guerrero(), sanadora(), mago(), arquero(), cientifica(), arbol()]
-    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); icono_app(pieces[0])
+    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); icono_app(pieces[0])
     # hoja de prueba con todo junto (no se publica)
     inner = ""
     for i, p in enumerate(pieces):
@@ -645,6 +723,14 @@ if __name__ == "__main__":
     for i, rel in enumerate(["criaturas/conejo.svg", "criaturas/gelatina.svg", "criaturas/hongo.svg", "criaturas/murcielago.svg", "criaturas/murcielago-2.svg"]):
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="120" height="110" ', 1)
         extra += f'<g transform="translate({i * 130},400)">{c}</g>'
+    for i, rel in enumerate(["criaturas/oveja.svg", "criaturas/oveja-pelada.svg", "objetos/trigo-0.svg", "objetos/trigo-1.svg", "objetos/trigo-2.svg", "objetos/trigo-3.svg", "objetos/arbolito-0.svg", "objetos/arbolito-1.svg", "objetos/arbolito-2.svg"]):
+        c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="120" height="110" ', 1)
+        extra += f'<g transform="translate({i * 130},740)">{c}</g>'
+    for i, rel in enumerate(["cama", "lana", "tijeras", "semillas", "brote", "trigo", "pan", "cana", "pez", "pez-mar", "pez-asado"]):
+        c = open(os.path.join(OUT, f"items/{rel}.svg")).read().replace("<svg ", '<svg width="64" height="64" ', 1)
+        extra += f'<g transform="translate({i * 72},860)">{c}</g>'
+    c = open(os.path.join(OUT, "objetos/cama.svg")).read().replace("<svg ", '<svg width="64" height="128" ', 1)
+    extra += f'<g transform="translate(820,840)">{c}</g>'
     for i, rel in enumerate(["objetos/cueva.svg", "objetos/horno.svg", "objetos/cofre-viejo.svg", "objetos/cofre-viejo-abierto.svg", "objetos/veta-carbon.svg", "objetos/veta-hierro.svg"]):
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="120" height="110" ', 1)
         extra += f'<g transform="translate({i * 130},530)">{c}</g>'
@@ -655,6 +741,6 @@ if __name__ == "__main__":
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="64" height="64" ', 1)
         extra += f'<g transform="translate({680 + i * 80},430)">{c}</g>'
     with open(os.path.join(os.path.dirname(__file__), "hoja.svg"), "w") as f:
-        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{len(pieces) * 210}" height="740">'
+        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{len(pieces) * 210}" height="980">'
                 f'<rect width="100%" height="100%" fill="#bfe6a0"/>{inner}{extra}</svg>')
     print("ok")

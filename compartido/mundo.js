@@ -277,7 +277,7 @@ export function crearMundo(semilla) {
         const d = enInterior(cx * TILE + TILE / 2, cy * TILE + TILE / 2);
         if (!d || d.lugar !== dentro.lugar) return false;
         const lx = Math.floor(d.lx), ly = Math.floor(d.ly);
-        if (lx < 1 || lx > INTERIOR.ancho - 2 || ly < 2 || ly > INTERIOR.alto - 2) return false;
+        if (lx < 1 || lx > INTERIOR.ancho - 2 || ly < 1 || ly > INTERIOR.alto - 2) return false;   // también pegado a la pared de arriba
         if (lx === INTERIOR.puerta && ly === INTERIOR.alto - 2) return false;   // no tapar la puerta
         continue;
       }

@@ -14,6 +14,13 @@ export const Jugador = schema({
   equipo: t.string(),   // herramienta en la mano ('' si nada)
 }, 'Jugador');
 
+export const Planta = schema({
+  tipo: t.string(),
+  tx: t.int32(),
+  ty: t.int32(),
+  etapa: t.uint8(),
+}, 'Planta');
+
 export const Criatura = schema({
   tipo: t.string(),
   x: t.number(),
@@ -44,6 +51,7 @@ export const EstadoMundo = schema({
   agotados: t.map('uint8'),   // id del recurso -> 1 mientras no reaparece
   estructuras: t.map(Estructura),
   criaturas: t.map(Criatura),
-  suelo: t.map('uint8'),      // casillas excavadas "tx,ty" -> tipo de terreno
+  suelo: t.map('uint8'),
+  plantas: t.map(Planta),     // "tx,ty" -> lo sembrado      // casillas excavadas "tx,ty" -> tipo de terreno
   hora: t.uint16(),           // minutos del día del juego (0–1439)
 }, 'EstadoMundo');

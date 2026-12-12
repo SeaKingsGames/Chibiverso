@@ -31,6 +31,12 @@ export class Bicho {
   }
 
   actualizarDesde(c) {
+    if (c.tipo !== this.tipo) {   // la oveja trasquilada (o con lana otra vez) cambia de dibujo
+      this.tipo = c.tipo;
+      this.def = CRIATURAS[c.tipo];
+      this.escala = ESCALA * this.def.escala;
+      this.img.setTexture(`bicho-${c.tipo}`);
+    }
     this.objetivo.x = c.x; this.objetivo.y = c.y;
     this.dir = c.dir || 1;
     this.vida = c.vida;
@@ -78,6 +84,9 @@ export class Bicho {
       giro = Math.sin(f) * 0.12 * this.mov;
       y = -Math.abs(Math.sin(f)) * 2 * this.mov;
       sy = 1 + Math.sin(this.t * 2) * 0.015;
+    } else if (this.tipo === 'oveja' || this.tipo === 'oveja-pelada') {   // trotecito y respira
+      y = -Math.abs(Math.sin(this.t * 7)) * 3 * this.mov;
+      sy = 1 + Math.sin(this.t * 2) * 0.02;
     } else if (this.tipo === 'murcielago') { // vuela y aletea
       this.img.setTexture(Math.floor(this.t * 9) % 2 ? 'bicho-murcielago-2' : 'bicho-murcielago');
       y = -18 + Math.sin(this.t * 3) * 4;

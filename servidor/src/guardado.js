@@ -44,6 +44,19 @@ db.exec(`
   );
 `);
 const todoSuelo = db.prepare('SELECT tx, ty, tipo FROM suelo');
+db.exec(`CREATE TABLE IF NOT EXISTS plantas (
+  tx INTEGER NOT NULL, ty INTEGER NOT NULL, tipo TEXT NOT NULL, plantada INTEGER NOT NULL,
+  PRIMARY KEY (tx, ty)
+)`);
+const todasPlantas = db.prepare('SELECT tx, ty, tipo, plantada FROM plantas');
+const escribirPlanta = db.prepare(`
+  INSERT INTO plantas (tx, ty, tipo, plantada) VALUES (?, ?, ?, ?)
+  ON CONFLICT(tx, ty) DO UPDATE SET tipo = excluded.tipo, plantada = excluded.plantada
+`);
+const borrarPlantaSql = db.prepare('DELETE FROM plantas WHERE tx = ? AND ty = ?');
+export function cargarPlantas() { return todasPlantas.all(); }
+export function guardarPlanta(pl) { escribirPlanta.run(pl.tx, pl.ty, pl.tipo, pl.plantada); }
+export function borrarPlanta(tx, ty) { borrarPlantaSql.run(tx, ty); }
 const escribirSuelo = db.prepare(`
   INSERT INTO suelo (tx, ty, tipo) VALUES (?, ?, ?)
   ON CONFLICT(tx, ty) DO UPDATE SET tipo = excluded.tipo

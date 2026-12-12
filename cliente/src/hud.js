@@ -1,4 +1,4 @@
-import { ITEMS, RECETAS, CASILLAS_INVENTARIO, CASILLAS_TOTALES, HORNO } from '../../compartido/reglas.js';
+import { ITEMS, RECETAS, CASILLAS_INVENTARIO, CASILLAS_TOTALES, HORNO, CATEGORIAS } from '../../compartido/reglas.js';
 
 const DESCRIPCION = {
   cofre: 'Guarda 15 cosas. Solo tú lo puedes abrir. Ponlo afuera o dentro de tu casa.',
@@ -16,6 +16,9 @@ const DESCRIPCION = {
   'antorcha-gel': 'Antorcha hecha con gel, por si no tienes carbón.',
   'pico-hierro': 'Pica más fuerte y dura mucho más.',
   'hacha-hierro': 'Tala más fuerte y dura mucho más.',
+  tijeras: 'Equípalas para trasquilar ovejas: la lana les vuelve a crecer.',
+  cana: 'Equípala junto al agua y toca Pescar; cuando pique, jala rápido.',
+  cama: 'Duerme en ella para despertar ahí si te desmayas.',
 };
 
 const $ = (s) => document.querySelector(s);
@@ -24,7 +27,32 @@ const DESCRIPCION_HORNO = {
   vidrio: 'Para hacer botellas.',
   lingote: 'Para herramientas de hierro.',
   carne: 'Llena mucho más que la cruda.',
+  pan: 'Llena bastante.',
+  pez: 'Pescado de lago, asado.',
+  'pez-mar': 'Pescado de mar, asado.',
 };
+
+// Pestañas arriba de una lista de recetas. Marca con un puntito las que tienen algo que ya puedes hacer.
+function pestanas(lista, cats, actual, conAlgo, alElegir) {
+  let barra = lista.previousElementSibling;
+  if (!barra || !barra.classList.contains('pestanas')) {
+    barra = document.createElement('div');
+    barra.className = 'pestanas';
+    barra.setAttribute('role', 'tablist');
+    lista.before(barra);
+  }
+  barra.innerHTML = '';
+  for (const [id, nombre] of cats) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(id === actual));
+    b.textContent = nombre;
+    b.classList.toggle('hay', conAlgo.has(id));
+    b.addEventListener('click', () => alElegir(id));
+    barra.appendChild(b);
+  }
+}
 
 export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alCerrarCofre, alHornear, alSacarHorno, alCerrarHorno, alRefrescarHorno, alMoverInv }) {
   const hud = $('#hud');
@@ -49,9 +77,14 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
   const panel = $('#crafteo');
   const lista = $('#recetas');
   const contar = (item) => ultimoInv.reduce((t, c) => t + (c && c.item === item ? c.n : 0), 0);
+  let pestanaCrafteo = CATEGORIAS[0][0];
+  const alcanzaPara = (r) => Object.entries(r.pide).every(([item, n]) => contar(item) >= n);
   function pintarRecetas() {
     lista.innerHTML = '';
+    const cats = CATEGORIAS.filter(([id]) => RECETAS.some((r) => r.cat === id));
+    pestanas(lista, cats, pestanaCrafteo, new Set(RECETAS.filter(alcanzaPara).map((r) => r.cat)), (id) => { pestanaCrafteo = id; pintarRecetas(); });
     for (const r of RECETAS) {
+      if (r.cat !== pestanaCrafteo) continue;
       const def = ITEMS[r.da];
       const alcanza = Object.entries(r.pide).every(([item, n]) => contar(item) >= n);
       const div = document.createElement('div');
@@ -121,7 +154,7 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
 
   // ---------- horno ----------
   const panelHorno = $('#horno');
-  let horno = null, pidioRefresco = false;
+  let horno = null, pidioRefresco = false, pestanaHorno = 'materiales';
   function pintarHorno() {
     if (!horno) return;
     $('#horno-fuego').textContent = horno.fuego > 0
@@ -139,7 +172,11 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
     $('#sacar-horno')?.addEventListener('click', () => alSacarHorno());
     const lista = $('#horno-recetas');
     lista.innerHTML = '';
+    const cats = CATEGORIAS.filter(([c]) => Object.values(HORNO).some((r) => r.cat === c));
+    if (!cats.some(([c]) => c === pestanaHorno)) pestanaHorno = cats[0][0];
+    pestanas(lista, cats, pestanaHorno, new Set(Object.values(HORNO).filter(alcanzaPara).map((r) => r.cat)), (c) => { pestanaHorno = c; pintarHorno(); });
     for (const [id, r] of Object.entries(HORNO)) {
+      if (r.cat !== pestanaHorno) continue;
       const alcanza = Object.entries(r.pide).every(([item, n]) => contar(item) >= n);
       const div = document.createElement('div');
       div.className = 'receta';

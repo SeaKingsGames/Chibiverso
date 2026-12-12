@@ -2,13 +2,13 @@
 // qué se puede golpear, qué cae, quién lo recoge y cómo van los stats.
 import { Room } from 'colyseus';
 import { randomUUID } from 'node:crypto';
-import { EstadoMundo, Jugador, Drop, Estructura } from './estado.js';
+import { EstadoMundo, Jugador, Drop, Estructura, Planta } from './estado.js';
 import { Fauna } from './criaturas.js';
 import { crearMundo, casillasDe, puertaCasa, puertaInterior, enInterior, enCueva, puertaCueva } from '../../compartido/mundo.js';
-import { nuevaIdentidad, verificar, cargar, guardar, cargarEstructuras, guardarEstructura, cargarSuelo, guardarSuelo } from './guardado.js';
+import { nuevaIdentidad, verificar, cargar, guardar, cargarEstructuras, guardarEstructura, cargarSuelo, guardarSuelo, cargarPlantas, guardarPlanta, borrarPlanta } from './guardado.js';
 import {
   TILE, VELOCIDAD, ALCANCE, ALCANCE_RECOGER, ESPERA_GOLPE, CASILLAS_INVENTARIO, CASILLAS_TOTALES, vaEnBarra,
-  COLORES_PUNTO, MAX_PUNTOS, MUNDO,
+  COLORES_PUNTO, MAX_PUNTOS, MUNDO, PLANTAS, TRASQUILAR, PESCA, ZONA_SIN_CONSTRUIR,
   CLASES, ITEMS, RECURSOS, RECETAS, STATS, SEMILLA_POR_DEFECTO, ESTRUCTURAS, RADIO_JUGADOR,
   VELOCIDAD_PROYECTIL, horaDelJuego, EXCAVAR, HORNO, COMBUSTIBLE, COLA_HORNO, CUEVAS,
 } from '../../compartido/reglas.js';
@@ -76,6 +76,10 @@ export class SalaMundo extends Room {
     // piso que los jugadores han excavado
     for (const f of cargarSuelo()) { this.mundo.cambiarSuelo(f.tx, f.ty, f.tipo); this.state.suelo.set(f.tx + ',' + f.ty, f.tipo); }
     this.golpesSuelo = new Map();   // "tx,ty" -> { vida, tipo, t }
+    // lo sembrado
+    this.plantas = new Map();       // "tx,ty" -> { tipo, tx, ty, plantada, vida, s }
+    this.proximoCrecer = 0;
+    for (const f of cargarPlantas()) if (PLANTAS[f.tipo]) this.agregarPlanta(f);
 
     this.setPatchRate(50);
     this.setSimulationInterval((dt) => this.tick(dt), 100);
@@ -90,6 +94,12 @@ export class SalaMundo extends Room {
     this.onMessage('cerrarHorno', (client) => { const p = this.privado.get(client.sessionId); if (p) p.horno = null; });
     this.onMessage('abrirOlvidado', (client, m) => this.alAbrirOlvidado(client, m));
     this.onMessage('moverInv', (client, m) => this.alMoverInv(client, m));
+    this.onMessage('moverEstructura', (client, m) => this.alMoverEstructura(client, m));
+    this.onMessage('dormir', (client, m) => this.alDormir(client, m));
+    this.onMessage('trasquilar', (client, m) => this.alTrasquilar(client, m));
+    this.onMessage('cosechar', (client, m) => this.alCosechar(client, m));
+    this.onMessage('golpearPlanta', (client, m) => this.alGolpearPlanta(client, m));
+    this.onMessage('pescar', (client) => this.alPescar(client));
     this.onMessage('crearPunto', (client, m) => this.alCrearPunto(client, m));
     this.onMessage('borrarPunto', (client, m) => this.alBorrarPunto(client, m));
     this.onMessage('beber', (client) => this.alBeber(client));
@@ -113,6 +123,8 @@ export class SalaMundo extends Room {
         if (j && m?.tipo) this.fauna.crear(m.tipo, j.x + (m.dx ?? 50), j.y + (m.dy ?? 0));
         if (m?.sinFauna) this.fauna.revisarPoblacion = () => {};
         if (Number.isFinite(m?.ir?.x) && Number.isFinite(m?.ir?.y)) this.teletransportar(client, m.ir.x, m.ir.y);
+        if (m?.crecer) { for (const pl of this.plantas.values()) pl.plantada -= 3600000; this.proximoCrecer = 0; }
+        if (m?.desmayar) { const p = this.privado.get(client.sessionId); if (p) p.vida = -1000; }
       });
     }
   }
@@ -144,6 +156,8 @@ export class SalaMundo extends Room {
       ultimoGolpe: 0, ultimoBeber: 0, ultimoAtaque: 0,
       equipado: Number.isInteger(g?.equipado) ? g.equipado : -1,   // casilla de la herramienta en la mano
       puntos: puntosValidos(g?.puntos),   // puntos de referencia del mapa
+      cama: typeof g?.cama === 'string' ? g.cama : null,   // cama donde reapareces
+      pesca: null,
       saqueados: new Set(Array.isArray(g?.saqueados) ? g.saqueados.filter((x) => typeof x === 'string') : []),   // cofres de cueva ya vaciados
       vida: limitar(g?.vida, 1, STATS.max), comida: limitar(g?.comida, 0, STATS.max), agua: limitar(g?.agua, 0, STATS.max),
     };
@@ -173,7 +187,7 @@ export class SalaMundo extends Room {
     try {
       guardar(p.id, {
         v: 1, nombre: j.nombre, clase: j.clase, x: j.x, y: j.y,
-        vida: Math.max(1, p.vida), comida: p.comida, agua: p.agua, inv: p.inv, equipado: p.equipado, saqueados: [...p.saqueados], puntos: p.puntos,
+        vida: Math.max(1, p.vida), comida: p.comida, agua: p.agua, inv: p.inv, equipado: p.equipado, saqueados: [...p.saqueados], puntos: p.puntos, cama: p.cama,
       });
     } catch (e) {
       console.error('No se pudo guardar', p.id, e);
@@ -225,6 +239,10 @@ export class SalaMundo extends Room {
     }
     if (m.dir === -1 || m.dir === 1) j.dir = m.dir;
     j.mov = !!m.mov;
+    if (p.pesca && Math.hypot(j.x - p.pesca.x, j.y - p.pesca.y) > 24) {   // al caminar se recoge el anzuelo
+      p.pesca = null;
+      client.send('pesca', { estado: 'cancelado' });
+    }
   }
 
   alGolpear(client, m) {
@@ -389,6 +407,22 @@ export class SalaMundo extends Room {
       this.enviarInventario(client);
       return client.send('bebio');
     }
+    if (def.planta) {   // semillas y brotes: se plantan donde estás parado
+      const tx = Math.floor(j.x / TILE), ty = Math.floor(j.y / TILE), llave = tx + ',' + ty;
+      const pdef = PLANTAS[def.planta];
+      const aviso = (texto) => client.send('aviso', { texto });
+      if (enInterior(j.x, j.y) || enCueva(j.x, j.y)) return aviso('Aquí no se puede plantar');
+      if (Math.abs(tx - this.mundo.spawn.tx) <= ZONA_SIN_CONSTRUIR && Math.abs(ty - this.mundo.spawn.ty) <= ZONA_SIN_CONSTRUIR) return aviso('Tan cerca del inicio no se puede plantar');
+      if (!pdef.suelo.includes(this.mundo.tile(tx, ty))) return aviso(def.planta === 'trigo' ? 'Las semillas van en tierra: excava el pasto primero' : 'Los brotes van en tierra o pasto');
+      if (this.plantas.has(llave) || this.bloqueadas.has(llave) || this.mundo.fijas.has(llave) || this.mundo.recurso(tx, ty)) return aviso('Ahí ya hay algo');
+      c.n -= 1;
+      if (c.n <= 0) p.inv[m.casilla] = null;
+      const pl = { tipo: def.planta, tx, ty, plantada: Date.now() };
+      this.agregarPlanta(pl);
+      guardarPlanta(pl);
+      this.enviarInventario(client);
+      return client.send('plantado', { tipo: def.planta });
+    }
     if (!def.comida) return;
     p.comida = Math.min(STATS.max, p.comida + def.comida);
     p.agua = Math.min(STATS.max, p.agua + (def.agua ?? 0));
@@ -512,6 +546,217 @@ export class SalaMundo extends Room {
     for (const [cx, cy] of casillasDe(e.tipo, e.tx, e.ty)) this.bloqueadas.add(cx + ',' + cy);
   }
 
+  // ---------- reacomodar ----------
+  // Mueve algo tuyo a otro lugar (en la misma zona) y conserva lo que tiene adentro.
+  alMoverEstructura(client, m) {
+    const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
+    const e = this.estructuras.get(m?.id);
+    if (!j || !p || !e || !Number.isInteger(m.tx) || !Number.isInteger(m.ty)) return;
+    const aviso = (texto) => client.send('aviso', { texto });
+    if (e.duenoId !== p.id) return aviso(`Esto es de ${e.duenoNombre}`);
+    if (e.tx === m.tx && e.ty === m.ty) return;
+    const ed = ESTRUCTURAS[e.tipo];
+    const cx = (m.tx + ed.ancho / 2) * TILE, cy = (m.ty + ed.alto / 2) * TILE;
+    if (Math.hypot(cx - j.x, cy - j.y) > 5 * TILE) return aviso('Acércate más a donde lo quieres poner');
+    const antes = enInterior((e.tx + 0.5) * TILE, (e.ty + 0.5) * TILE), despues = enInterior(cx, cy);
+    if ((antes?.lugar ?? null) !== (despues?.lugar ?? null)) return aviso('Solo se puede mover dentro del mismo lugar');
+    const viejas = casillasDe(e.tipo, e.tx, e.ty), nuevas = casillasDe(e.tipo, m.tx, m.ty);
+    for (const [x, y] of viejas) this.bloqueadas.delete(x + ',' + y);
+    let problema = null;
+    if (!this.mundo.sePuedeConstruir(e.tipo, m.tx, m.ty, this.bloqueadas)) problema = 'Ahí no cabe';
+    else if (nuevas.some(([x, y]) => this.plantas.has(x + ',' + y))) problema = 'Ahí hay algo sembrado';
+    else {
+      const x0 = m.tx * TILE, y0 = m.ty * TILE, x1 = x0 + ed.ancho * TILE, y1 = y0 + ed.alto * TILE;
+      this.state.jugadores.forEach((o) => {
+        if (o.x + RADIO_JUGADOR > x0 && o.x - RADIO_JUGADOR < x1 && o.y + RADIO_JUGADOR > y0 && o.y - RADIO_JUGADOR < y1) problema = 'Hay alguien parado ahí';
+      });
+    }
+    if (problema) {
+      for (const [x, y] of viejas) this.bloqueadas.add(x + ',' + y);
+      return aviso(problema);
+    }
+    e.tx = m.tx; e.ty = m.ty;
+    for (const [x, y] of nuevas) this.bloqueadas.add(x + ',' + y);
+    const s = this.state.estructuras.get(e.id);
+    s.tx = m.tx; s.ty = m.ty;
+    guardarEstructura(e);
+    client.send('movido', { tipo: e.tipo });
+  }
+
+  // ---------- camas ----------
+  alDormir(client, m) {
+    const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
+    const e = this.estructuras.get(m?.id);
+    if (!j || !p || !e || e.tipo !== 'cama') return;
+    if (Math.hypot(j.x - (e.tx + 0.5) * TILE, j.y - (e.ty + 1.2) * TILE) > ALCANCE + 30) return;
+    if (e.duenoId !== p.id) return client.send('aviso', { texto: `Esta cama es de ${e.duenoNombre}` });
+    p.cama = e.id;
+    this.guardarJugador(client.sessionId);
+    client.send('aviso', { texto: 'Listo: si te desmayas, despertarás en tu cama' });
+  }
+
+  // Si tienes cama, despiertas junto a ella; si no, en el inicio.
+  puntoDeReaparicion(p) {
+    const e = p.cama && this.estructuras.get(p.cama);
+    if (e && e.tipo === 'cama' && e.duenoId === p.id) {
+      const x = (e.tx + 0.5) * TILE, y = (e.ty + 2) * TILE;
+      for (const [dx, dy] of [[0, 14], [-28, 20], [28, 20], [-28, -10], [28, -10], [0, 40]]) {
+        if (this.mundo.posicionLibre(x + dx, y + dy, this.state.agotados, this.bloqueadas)) return { x: x + dx, y: y + dy, cama: true };
+      }
+    }
+    return this.puntoDeAparicion();
+  }
+
+  // ---------- herramientas ----------
+  // Gasta un uso de la herramienta de ese tipo que traes en la mano (o null si no traes).
+  herramientaEnMano(client, p, tipo) {
+    const casilla = p.equipado, enMano = casilla >= 0 ? p.inv[casilla] : null;
+    if (!enMano || ITEMS[enMano.item].herramienta !== tipo) return null;
+    enMano.usos -= 1;
+    if (enMano.usos <= 0) { p.inv[casilla] = null; client.send('roto', { item: enMano.item }); }
+    this.enviarInventario(client);
+    return ITEMS[enMano.item];
+  }
+
+  // ---------- ovejas ----------
+  alTrasquilar(client, m) {
+    const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
+    const b = this.fauna.bichos.get(m?.id);
+    if (!j || !p || !b || b.tipo !== 'oveja' || Math.hypot(b.x - j.x, b.y - j.y) > ALCANCE + 24) return;
+    const ahora = Date.now();
+    if (ahora - p.ultimoGolpe < ESPERA_GOLPE) return;
+    p.ultimoGolpe = ahora;
+    if (!this.herramientaEnMano(client, p, 'lana')) return client.send('aviso', { texto: 'Necesitas unas tijeras en la mano' });
+    const [min, max] = TRASQUILAR.lana;
+    const n = min + Math.floor(Math.random() * (max - min + 1));
+    for (let i = 0; i < n; i++) this.soltarCerca('lana', b.x, b.y);
+    this.fauna.trasquilar(b);
+    this.broadcast('trasquilado', { id: b.id, quien: client.sessionId });
+  }
+
+  // ---------- granja ----------
+  agregarPlanta(f) {
+    const def = PLANTAS[f.tipo];
+    const s = new Planta();
+    s.tipo = f.tipo; s.tx = f.tx; s.ty = f.ty;
+    s.etapa = Math.max(0, Math.min(def.etapas, Math.floor((Date.now() - f.plantada) / (def.segundos * 1000))));
+    const llave = f.tx + ',' + f.ty;
+    this.plantas.set(llave, { tipo: f.tipo, tx: f.tx, ty: f.ty, plantada: f.plantada, vida: def.vida, s });
+    this.state.plantas.set(llave, s);
+    if (f.tipo === 'arbolito' && s.etapa === def.etapas) this.bloqueadas.add(llave);   // el árbol ya estorba
+  }
+
+  quitarPlanta(llave) {
+    const pl = this.plantas.get(llave);
+    if (!pl) return;
+    this.plantas.delete(llave);
+    this.state.plantas.delete(llave);
+    if (pl.tipo === 'arbolito' && pl.s.etapa === PLANTAS.arbolito.etapas) this.bloqueadas.delete(llave);
+    borrarPlanta(pl.tx, pl.ty);
+  }
+
+  crecer(ahora) {
+    for (const [llave, pl] of this.plantas) {
+      const def = PLANTAS[pl.tipo];
+      const etapa = Math.min(def.etapas, Math.floor((ahora - pl.plantada) / (def.segundos * 1000)));
+      if (etapa <= pl.s.etapa) continue;
+      if (pl.tipo === 'arbolito' && etapa === def.etapas) {
+        // no crece encima de alguien (se quedaría atorado)
+        const cx = (pl.tx + 0.5) * TILE, cy = (pl.ty + 0.5) * TILE;
+        let ocupado = false;
+        this.state.jugadores.forEach((o) => { if (Math.abs(o.x - cx) < 28 && Math.abs(o.y - cy) < 28) ocupado = true; });
+        for (const b of this.fauna.bichos.values()) if (Math.abs(b.x - cx) < 28 && Math.abs(b.y - cy) < 28) ocupado = true;
+        if (ocupado) continue;
+        this.bloqueadas.add(llave);
+      }
+      pl.s.etapa = etapa;
+    }
+  }
+
+  alCosechar(client, m) {
+    const j = this.state.jugadores.get(client.sessionId);
+    const llave = `${m?.tx},${m?.ty}`;
+    const pl = this.plantas.get(llave);
+    if (!j || !pl || pl.tipo !== 'trigo' || pl.s.etapa < PLANTAS.trigo.etapas) return;
+    const cx = (pl.tx + 0.5) * TILE, cy = (pl.ty + 0.6) * TILE;
+    if (Math.hypot(j.x - cx, j.y - cy) > ALCANCE + 20) return;
+    for (const [item, min, max] of PLANTAS.trigo.cosecha) {
+      const n = min + Math.floor(Math.random() * (max - min + 1));
+      for (let i = 0; i < n; i++) this.soltarCerca(item, cx, cy);
+    }
+    this.quitarPlanta(llave);
+    this.broadcast('cosechado', { tx: pl.tx, ty: pl.ty, quien: client.sessionId });
+  }
+
+  alGolpearPlanta(client, m) {
+    const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
+    const llave = `${m?.tx},${m?.ty}`;
+    const pl = this.plantas.get(llave);
+    const def = PLANTAS.arbolito;
+    if (!j || !p || !pl || pl.tipo !== 'arbolito' || pl.s.etapa < def.etapas) return;
+    const cx = (pl.tx + 0.5) * TILE, cy = (pl.ty + 0.62) * TILE;
+    if (Math.hypot(j.x - cx, j.y - cy) > ALCANCE + 13) return;
+    const ahora = Date.now();
+    if (ahora - p.ultimoGolpe < ESPERA_GOLPE) return;
+    p.ultimoGolpe = ahora;
+    const hdef = this.herramientaEnMano(client, p, 'arbol');
+    pl.vida -= hdef?.dano ?? 1;
+    this.broadcast('golpePlanta', { tx: pl.tx, ty: pl.ty, vida: Math.max(0, pl.vida), max: def.vida, quien: client.sessionId });
+    if (pl.vida > 0) return;
+    for (const [item, min, max] of def.suelta) {
+      const n = min + Math.floor(Math.random() * (max - min + 1)) + (item === 'madera' ? hdef?.extra ?? 0 : 0);
+      for (let i = 0; i < n; i++) this.soltarCerca(item, cx, cy);
+    }
+    this.quitarPlanta(llave);
+  }
+
+  // ---------- pesca ----------
+  puntoDeAgua(j) {
+    if (enInterior(j.x, j.y) || enCueva(j.x, j.y)) return null;
+    const tx0 = Math.floor(j.x / TILE), ty0 = Math.floor(j.y / TILE);
+    let mejor = null, md = Infinity;
+    for (let dy = -3; dy <= 3; dy++) {
+      for (let dx = -3; dx <= 3; dx++) {
+        if (!this.mundo.esAgua(this.mundo.tile(tx0 + dx, ty0 + dy))) continue;
+        const x = (tx0 + dx + 0.5) * TILE, y = (ty0 + dy + 0.5) * TILE;
+        let d = Math.hypot(x - j.x, y - j.y);
+        if (d > 3.2 * TILE) continue;
+        if (Math.sign(x - j.x) === j.dir) d -= 20;   // mejor hacia donde miras
+        if (d < md) { md = d; mejor = { x, y, agua: this.mundo.esMar(tx0 + dx, ty0 + dy) ? 'salada' : 'dulce' }; }
+      }
+    }
+    return mejor;
+  }
+
+  // Primero lanza; cuando el pez pica hay que jalar a tiempo.
+  alPescar(client) {
+    const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
+    if (!j || !p) return;
+    const ahora = Date.now();
+    if (p.pesca) {
+      const pe = p.pesca;
+      p.pesca = null;
+      if (ahora < pe.pica) return client.send('pesca', { estado: 'pronto' });
+      if (ahora > pe.pica + PESCA.ventana) return client.send('pesca', { estado: 'escapo' });
+      if (!this.herramientaEnMano(client, p, 'pesca')) return client.send('pesca', { estado: 'escapo' });
+      const item = pe.agua === 'dulce' ? 'pez' : 'pez-mar';
+      const sobra = this.agregar(p.inv, item, 1);
+      if (sobra) this.soltar(item, 1, j.x, j.y + 6);
+      this.enviarInventario(client);
+      return client.send('pesca', { estado: 'atrapado', item });
+    }
+    const enMano = p.equipado >= 0 ? p.inv[p.equipado] : null;
+    if (!enMano || ITEMS[enMano.item].herramienta !== 'pesca' || ahora - (p.ultimaPesca ?? 0) < 600) return;
+    p.ultimaPesca = ahora;
+    const punto = this.puntoDeAgua(j);
+    if (!punto) return client.send('aviso', { texto: 'Acércate al agua para pescar' });
+    const pica = PESCA.min + Math.random() * (PESCA.max - PESCA.min);
+    p.pesca = { pica: ahora + pica, agua: punto.agua, x: j.x, y: j.y };
+    j.dir = punto.x >= j.x ? 1 : -1;
+    client.send('pesca', { estado: 'lanzado', x: punto.x, y: punto.y, pica });
+    this.broadcast('ataco', { quien: client.sessionId }, { except: client });
+  }
+
   teletransportar(client, x, y) {
     const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
     if (!j || !p) return;
@@ -538,6 +783,7 @@ export class SalaMundo extends Room {
       if (o.x + RADIO_JUGADOR > x0 && o.x - RADIO_JUGADOR < x1 && o.y + RADIO_JUGADOR > y0 && o.y - RADIO_JUGADOR < y1) estorba = true;
     });
     if (estorba) return aviso('Hay alguien parado ahí');
+    if (casillasDe(tipo, m.tx, m.ty).some(([x, y]) => this.plantas.has(x + ',' + y))) return aviso('Ahí hay algo sembrado');
     const dentro = enInterior(cx, cy);
     if (dentro) {
       const casa = [...this.estructuras.values()].find((e) => e.tipo === 'casa' && e.lugar === dentro.lugar);
@@ -604,7 +850,7 @@ export class SalaMundo extends Room {
     const ahora = Date.now();
     if (ahora - p.ultimoGolpe < ESPERA_GOLPE) return;
     const tx = Math.floor(j.x / TILE), ty = Math.floor(j.y / TILE);
-    if (!this.mundo.excavable(tx, ty, this.bloqueadas)) return;
+    if (!this.mundo.excavable(tx, ty, this.bloqueadas) || this.plantas.has(tx + ',' + ty)) return;
     p.ultimoGolpe = ahora;
     const t = this.mundo.tile(tx, ty), def = EXCAVAR[t];
     // con la pala en la mano se saca más y más rápido
@@ -772,6 +1018,7 @@ export class SalaMundo extends Room {
     const hora = this.horaFija ?? horaDelJuego(ahora);
     if (this.state.hora !== hora) this.state.hora = hora;
     this.fauna.tick(seg, ahora);
+    if (ahora >= this.proximoCrecer) { this.proximoCrecer = ahora + 2000; this.crecer(ahora); }
 
     // reaparecen los recursos
     for (const [id, cuando] of this.reaparecen) {
@@ -829,11 +1076,16 @@ export class SalaMundo extends Room {
       p.agua = Math.max(0, p.agua - STATS.bajaAgua * seg);
       if (p.comida <= 0 || p.agua <= 0) p.vida -= STATS.danoHambre * seg;
       else if (p.comida > 60 && p.agua > 60) p.vida = Math.min(STATS.max, p.vida + STATS.regenera * seg);
+      if (p.pesca && ahora > p.pesca.pica + PESCA.ventana + 200) {   // no jalaste a tiempo
+        p.pesca = null;
+        this.clients.getById(sid)?.send('pesca', { estado: 'escapo' });
+      }
       if (p.vida <= 0) {
-        const s = this.puntoDeAparicion();
+        const s = this.puntoDeReaparicion(p);
         j.x = s.x; j.y = s.y;
         p.vida = STATS.max; p.comida = 80; p.agua = 80;
-        this.clients.getById(sid)?.send('desmayo', { x: j.x, y: j.y });
+        p.pesca = null;
+        this.clients.getById(sid)?.send('desmayo', { x: j.x, y: j.y, cama: !!s.cama });
       }
       j.vida = Math.ceil(p.vida); j.comida = Math.ceil(p.comida); j.agua = Math.ceil(p.agua);
     });

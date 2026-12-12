@@ -25,6 +25,8 @@
       <div class="stat" data-stat="agua"><img src="/arte/iconos/agua.svg" alt="Agua"><div class="barra"><i></i></div><b>100</b></div>
     </div>
     <div class="arriba-derecha">
+      <button class="mini" id="boton-sonido" type="button" aria-label="Efectos de sonido" aria-pressed="true">🔊</button>
+      <button class="mini" id="boton-musica" type="button" aria-label="Música" aria-pressed="true">🎵</button>
       <div class="reloj" id="reloj" aria-label="Hora del juego"></div>
       <div class="jugadores" id="jugadores"></div>
     </div>
@@ -49,6 +51,7 @@
     <div class="joystick" id="joystick"><div class="palanca"></div></div>
     <button class="accion" id="accion" type="button">Golpear</button>
     <button class="cancelar-colocar" id="cancelar-colocar" type="button" hidden>Cancelar</button>
+    <button class="cancelar-colocar" id="mover" type="button" hidden>Mover</button>
   </div>
 
   <div id="aviso" role="status" aria-live="polite"></div>
