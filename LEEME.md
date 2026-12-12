@@ -3,13 +3,15 @@
 Juego multijugador 2D top-down de mundo abierto y supervivencia, con personajes chibi.
 Se juega en el navegador (PC y celular).
 
-**Versión 0.4:** una isla generada con semilla, 5 clases para elegir, movimiento libre en
+**Versión 0.5:** una isla generada con semilla, 5 clases para elegir, movimiento libre en
 2 direcciones, multijugador en tiempo real, recolección (árboles, rocas, arbustos),
 objetos que caen al suelo, inventario de 10 casillas, comer, beber y stats de vida, comida y agua.
 El progreso se guarda en el servidor, se puede instalar como app y en celular se juega en horizontal.
 Crafteo (tecla C): hacha y pico de piedra con durabilidad, jugo de bayas, cofre y casa. Los recursos
 muestran una barra con lo que les falta al golpearlos. Construcción sobre la grilla: casa con interior
-propio (estilo Pokémon) y cofres que solo abre su dueño.
+propio (estilo Pokémon) y cofres que solo abre su dueño. Criaturas y combate: cada clase pelea
+con su arma (espada, arco, magia, frascos, báculo) y es fuerte en lo suyo. Día y noche de 20 minutos:
+de noche oscurece y salen criaturas más peligrosas. Las herramientas se equipan tocándolas.
 
 En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss://chibiverso.duckdns.org`.
 
@@ -44,8 +46,19 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
 - **Horizontal en celular.** En el navegador pide pantalla completa y gira a horizontal donde se puede
   (Android); si el celular está vertical se muestra un aviso para girarlo.
 - **Crafteo y herramientas.** Las recetas están en `compartido/reglas.js` (`RECETAS`); el servidor revisa
-  materiales y espacio. Las herramientas se usan solas al golpear su recurso: quitan 2 de vida en vez de 1,
-  sueltan 1 material extra y se gastan (40 usos). Árbol: 4 de vida; roca: 6; arbusto: 1.
+  materiales y espacio. Las herramientas se equipan tocándolas en la barra (se ven en la mano para todos).
+  La que traes en la mano sirve en su recurso: quita 2 de vida en vez de 1, suelta 1 material extra y se
+  gasta (40 usos). Árbol: 4 de vida; roca: 6; arbusto: 1.
+- **Criaturas.** Viven en el servidor (`servidor/src/criaturas.js`): aparecen alrededor de cada jugador,
+  fuera de la pantalla, y se van cuando nadie está cerca. Conejito (huye, suelta carne), gelatina (se enoja
+  si la atacas y de noche ataca sola, suelta gel), hongo gruñón (en el bosque, ataca, suelta setas) y
+  murciélago (solo de noche). Cerca del punto de aparición hay una zona segura donde nadie te ataca, y
+  adentro de las casas tampoco. Todo se ajusta en `CRIATURAS` y `POBLACION` de `compartido/reglas.js`.
+- **Combate por clase.** `CLASES[...].ataque`: guerrero golpea fuerte y recibe menos daño, arquero dispara
+  lejos, mago lanza magia que pega en área, científica lanza frascos en área y la sanadora cura el doble
+  con pociones (y también a quien esté cerca). El daño lo decide el servidor.
+- **Día y noche.** La hora sale del reloj del servidor (`horaDelJuego`), así es la misma para todos y no
+  hay que guardarla. De noche una capa oscurece la pantalla y deja luz alrededor de tu personaje.
 - **Construcción.** La casa (3×2 casillas) y el cofre (1×1) se colocan sobre la grilla con un fantasma
   verde o rojo; `compartido/mundo.js` (`sePuedeConstruir`) decide dónde se puede, igual en cliente y
   servidor. Cada casa tiene su interior en una zona aparte del mapa (`origenInterior`): entrar es
@@ -75,10 +88,10 @@ Para probar el multijugador abre dos pestañas. Desde el celular en la misma red
 
 ## Controles
 
-- **PC:** WASD o flechas para moverte · Espacio (o E) para golpear, beber, entrar, salir o abrir ·
-  1–0 para comer o colocar lo de esa casilla · C para craftear · Esc para cancelar.
-- **Celular:** joystick a la izquierda, botón de acción a la derecha; toca una baya para comerla o una
-  casa o cofre para colocarlo.
+- **PC:** WASD o flechas para moverte · Espacio (o E) para atacar, golpear, beber, entrar, salir o abrir ·
+  1–0 para comer, curarte, equipar o colocar lo de esa casilla · C para craftear · Esc para cancelar.
+- **Celular:** joystick a la izquierda, botón de acción a la derecha; toca en la barra lo que quieras
+  comer, equipar o colocar.
 
 ## Publicar
 
@@ -131,6 +144,13 @@ Para probar el multijugador abre dos pestañas. Desde el celular en la misma red
 2. En *Settings › Environment Variables* está `VITE_SERVIDOR` = `wss://chibiverso.duckdns.org`.
 3. Dominio: `chibiverso.seakingsstudios.com`. Los cambios del cliente se publican solos al subir a `main`.
 
+### 3. App de Android
+
+En algunos celulares (Xiaomi) la app instalada desde Chrome no abre, así que también hay un APK hecho
+con PWABuilder (paquete `com.seakingsstudios.chibiverso.twa`). `cliente/public/.well-known/assetlinks.json`
+une el APK con el dominio para que abra a pantalla completa. La llave para firmar el APK no va en el repo.
+El APK solo carga la página: no hay que hacer uno nuevo cuando cambia el juego.
+
 ## Arte
 
 Todo el arte se genera con código para que sea consistente:
@@ -146,7 +166,8 @@ la app en `cliente/public/iconos/` (los PNG necesitan `rsvg-convert`) y una hoja
 
 - Construcción: recoger o mover lo construido, permisos para amigos, más muebles.
 - Cuentas SeaKings ligadas al guardado.
-- Habilidades desbloqueables, más fuertes según la clase.
+- Habilidades desbloqueables, más fuertes según la clase. Armas y armaduras.
+- Fogata para cocinar la carne, antorchas para la noche.
 - Universos privados para invitar amigos, naves para viajar entre mundos.
 - Oxígeno y zonas de buceo.
 - Creador de personajes.

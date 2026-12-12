@@ -108,7 +108,7 @@ def glow(id_, color):
             f'<stop offset="1" stop-color="{color}" stop-opacity="0"/></radialGradient>')
 
 
-def svg(name, defs, sombra, pies, tronco, mano_i, mano_d):
+def svg(name, defs, sombra, pies, tronco, mano_i, mano_d, libre=""):
     """Escribe el personaje completo (para menús) y cada capa por separado (para el juego).
     Todas las capas comparten viewBox, así que se alinean solas."""
     pie_i, pie_d = el(84, 199, 13, 8, pies), el(116, 199, 13, 8, pies)
@@ -123,6 +123,8 @@ def svg(name, defs, sombra, pies, tronco, mano_i, mano_d):
     write(f"personajes/{name}/completo.svg", body)
     for parte, contenido in (("pie-i", pie_i), ("pie-d", pie_d), ("tronco", tronco), ("mano-i", mano_i), ("mano-d", mano_d)):
         write(f"personajes/{name}/{parte}.svg", wrap(VB, contenido, defs))
+    # la mano derecha sin el arma de la clase, para cuando sostiene una herramienta
+    write(f"personajes/{name}/mano-d-libre.svg", wrap(VB, libre))
     return body
 
 
@@ -154,7 +156,7 @@ def guerrero():
     mano_i = (hand(62, 170, skin) + ci(60, 172, 27, steel) + ci(60, 172, 19, wood, SW2) +
               f'<path d="M60,154 L60,190 M42,172 L78,172" stroke="#8a5530" stroke-width="3"/>' +
               ci(60, 172, 7, steel, SW2))
-    return svg("guerrero", "", shadow(), feet("#5a3a28"), tronco, mano_i, mano_d)
+    return svg("guerrero", "", shadow(), feet("#5a3a28"), tronco, mano_i, mano_d, hand(138, 166, skin))
 
 
 # ---------- Sanadora ----------
@@ -182,7 +184,7 @@ def sanadora():
     )
     mano_i = hand(58, 168, skin) + sparkle(44, 146, 7, "#9af0b4")
     defs = glow("san-brillo", "#7dffa8")
-    return svg("sanadora", defs, shadow(), feet("#c9a46a"), tronco, mano_i, mano_d)
+    return svg("sanadora", defs, shadow(), feet("#c9a46a"), tronco, mano_i, mano_d, hand(147, 168, skin))
 
 
 # ---------- Mago ----------
@@ -207,7 +209,7 @@ def mago():
     )
     mano_d = (line_ol("M138,170 L160,132", "#8a5a2b", 5) + star(161, 128, 9, gold) + hand(138, 168, skin))
     defs = glow("mag-brillo", "#7ae3ff") + '<clipPath id="mag-corte"><rect x="0" y="58" width="200" height="200"/></clipPath>'
-    return svg("mago", defs, shadow(), feet("#3b2a5c"), tronco, mano_i, mano_d)
+    return svg("mago", defs, shadow(), feet("#3b2a5c"), tronco, mano_i, mano_d, hand(138, 168, skin))
 
 
 # ---------- Arquero ----------
@@ -240,7 +242,7 @@ def arquero():
         hand(63, 168, skin)
     )
     mano_d = hand(138, 168, skin)
-    return svg("arquero", "", shadow(), feet("#6b4426"), tronco, mano_i, mano_d)
+    return svg("arquero", "", shadow(), feet("#6b4426"), tronco, mano_i, mano_d, hand(138, 168, skin))
 
 
 # ---------- Científica ----------
@@ -271,7 +273,7 @@ def cientifica():
         hand(156, 171, skin)
     )
     mano_i = hand(60, 168, skin)
-    return svg("cientifica", "", shadow(), feet("#3d3550"), tronco, mano_i, mano_d)
+    return svg("cientifica", "", shadow(), feet("#3d3550"), tronco, mano_i, mano_d, hand(156, 171, skin))
 
 
 # ---------- Árbol ----------
@@ -367,6 +369,92 @@ def iconos():
     write("iconos/agua.svg", wrap(VC, agua))
 
 
+def criaturas():
+    """Criaturas: base de los pies en (60, 92) como los objetos. La sombra la pone el juego."""
+    gel = (pa("M18,92 C14,70 30,40 60,38 C90,40 106,70 102,92 Z", "#7be36b") +
+           '<path d="M23,86 C40,93 80,93 97,86 L99,89 L21,89 Z" fill="#5cc062"/>' +
+           f'<path d="M18,92 C14,70 30,40 60,38 C90,40 106,70 102,92 Z" fill="none" stroke="{OL}" stroke-width="{SW}"/>' +
+           '<ellipse cx="40" cy="56" rx="9" ry="5.5" fill="#fff" opacity=".7" transform="rotate(-32 40 56)"/>' +
+           '<circle cx="53" cy="47" r="3" fill="#fff" opacity=".8"/>' +
+           el(47, 67, 5.5, 7.5, OL, 0) + el(73, 67, 5.5, 7.5, OL, 0) +
+           ci(49, 64, 2.2, "#fff", 0) + ci(75, 64, 2.2, "#fff", 0) +
+           el(38, 78, 5.5, 3.2, "#ff8fa3", 0, 'opacity=".55"') + el(82, 78, 5.5, 3.2, "#ff8fa3", 0, 'opacity=".55"') +
+           f'<path d="M54,78 Q60,84 66,78" stroke="{OL}" stroke-width="3.5" fill="none"/>')
+    write("criaturas/gelatina.svg", wrap(VO, gel))
+
+    crema = "#fff6e8"
+    conejo = (el(70, 30, 6.5, 17, crema, SW, 'transform="rotate(-12 70 30)"') +
+              el(70, 31, 2.8, 11, "#ffb3c6", 0, 'transform="rotate(-12 70 31)"') +
+              el(86, 32, 6.5, 16, crema, SW, 'transform="rotate(16 86 32)"') +
+              el(86, 33, 2.8, 10, "#ffb3c6", 0, 'transform="rotate(16 86 33)"') +
+              ci(34, 74, 8, "#ffffff") +
+              el(56, 77, 25, 17, crema) +
+              el(47, 90, 9, 5, crema, SW2) + el(69, 90, 9, 5, crema, SW2) +
+              ci(79, 59, 18, crema) +
+              ci(85, 56, 3.8, OL, 0) + ci(86.3, 54.6, 1.4, "#fff", 0) +
+              ci(96, 61, 2.6, "#ff8fa3", 2) +
+              el(85, 67, 4.5, 2.6, "#ff8fa3", 0, 'opacity=".6"'))
+    write("criaturas/conejo.svg", wrap(VO, conejo))
+
+    hongo = (el(50, 91, 9, 5, "#b98a5a", SW2) + el(70, 91, 9, 5, "#b98a5a", SW2) +
+             pa("M43,91 C40,80 40,67 44,56 L76,56 C80,67 80,80 77,91 Z", "#f3e3c4") +
+             pa("M12,60 C12,30 38,14 60,14 C82,14 108,30 108,60 C90,68 30,68 12,60 Z", "#e2483d") +
+             '<path d="M22,58 C40,63 80,63 98,58" stroke="#b8323a" stroke-width="4" fill="none" opacity=".6"/>' +
+             ci(38, 36, 7, "#fff", SW2) + ci(64, 26, 6, "#fff", SW2) + ci(87, 42, 6, "#fff", SW2) + ci(26, 52, 4.2, "#fff", 3) +
+             f'<path d="M49,68 L57,72 M71,68 L63,72" stroke="{OL}" stroke-width="3.5"/>' +
+             ci(55, 77, 3.4, OL, 0) + ci(65, 77, 3.4, OL, 0) +
+             f'<path d="M55,86 Q60,82 65,86" stroke="{OL}" stroke-width="3" fill="none"/>')
+    write("criaturas/hongo.svg", wrap(VO, hongo))
+
+    def murci(alas):
+        cuerpo = (pa("M47,40 L44,22 L55,33 Z", "#6b4fa0", SW2) + pa("M73,40 L76,22 L65,33 Z", "#6b4fa0", SW2) +
+                  ci(60, 50, 18, "#6b4fa0") +
+                  el(60, 57, 10, 7, "#8a6cc0", 0) +
+                  ci(53, 47, 5.5, "#fff", 2.5) + ci(67, 47, 5.5, "#fff", 2.5) +
+                  ci(54, 48, 2.6, OL, 0) + ci(66, 48, 2.6, OL, 0) +
+                  pa("M56,57 L58,62 L60,57 Z", "#fff", 2) + pa("M60,57 L62,62 L64,57 Z", "#fff", 2))
+        return wrap(VO, alas + cuerpo)
+    ala = "#4a3577"
+    arriba = (pa("M45,46 C32,28 16,24 6,30 C14,36 16,44 14,52 C22,48 30,50 36,56 C38,51 42,49 45,48 Z", ala) +
+              pa("M75,46 C88,28 104,24 114,30 C106,36 104,44 106,52 C98,48 90,50 84,56 C82,51 78,49 75,48 Z", ala))
+    abajo = (pa("M44,48 C34,54 22,70 10,72 C14,66 14,60 12,56 C20,58 28,54 34,46 Z", ala) +
+             pa("M76,48 C86,54 98,70 110,72 C106,66 106,60 108,56 C100,58 92,54 86,46 Z", ala))
+    write("criaturas/murcielago.svg", murci(arriba))
+    write("criaturas/murcielago-2.svg", murci(abajo))
+
+
+def items_combate():
+    gel = (pa("M12,50 C8,34 18,18 32,18 C46,18 56,34 52,50 Q32,56 12,50 Z", "#7be36b", 4) +
+           '<ellipse cx="24" cy="30" rx="5" ry="3.4" fill="#fff" opacity=".75" transform="rotate(-30 24 30)"/>')
+    write("items/gel.svg", wrap(VI, gel))
+    carne = (line_ol("M38,38 L51,51", "#fff6e8", 7) + ci(54, 48, 5, "#fff6e8", 3) + ci(48, 55, 5, "#fff6e8", 3) +
+             el(27, 27, 18, 14, "#c8643c", 4, 'transform="rotate(-45 27 27)"') +
+             el(21, 22, 6, 3.4, "#e8946a", 0, 'transform="rotate(-45 21 22)"'))
+    write("items/carne.svg", wrap(VI, carne))
+    seta = (pa("M26,34 L24,54 Q32,58 40,54 L38,34 Z", "#f3e3c4", 4) +
+            pa("M8,36 C8,18 22,10 32,10 C42,10 56,18 56,36 Q32,42 8,36 Z", "#e2483d", 4) +
+            ci(21, 24, 4, "#fff", 0) + ci(37, 19, 3.5, "#fff", 0) + ci(46, 29, 3.5, "#fff", 0))
+    write("items/seta.svg", wrap(VI, seta))
+    pocion = (f'<rect x="25" y="5" width="14" height="8" rx="2.5" fill="#a8693a" stroke="{OL}" stroke-width="3.5"/>' +
+              f'<rect x="27" y="12" width="10" height="10" fill="#e9f6ff" stroke="{OL}" stroke-width="3.5"/>' +
+              ci(32, 40, 18, "#e9f6ff", 0) + ci(32, 42, 14, "#ef4b5a", 0) +
+              heart(32, 42, 5, "#fff", 0) +
+              f'<circle cx="32" cy="40" r="18" fill="none" stroke="{OL}" stroke-width="4"/>' +
+              '<path d="M20,34 C21,29 24,26 27,25" stroke="#fff" stroke-width="3" fill="none" opacity=".8"/>')
+    write("items/pocion.svg", wrap(VI, pocion))
+
+    # lo que lanza cada clase
+    flecha = (line_ol("M10,32 L50,32", "#a8693a", 4) + pa("M48,23 L62,32 L48,41 Z", "#b9c3cf", 3) +
+              pa("M12,32 L3,23 L16,24 Z", "#ef4b5a", 3) + pa("M12,32 L3,41 L16,40 Z", "#ef4b5a", 3))
+    write("efectos/flecha.svg", wrap(VI, flecha))
+    magia = ci(32, 32, 26, "#c58cff", 0).replace("/>", ' opacity=".45"/>') + star(32, 32, 19, "#f7d64a", 3) + ci(32, 32, 5, "#fff", 0)
+    write("efectos/magia.svg", wrap(VI, magia))
+    frasco = (f'<rect x="26" y="8" width="12" height="12" fill="#e9f6ff" stroke="{OL}" stroke-width="3.5"/>' +
+              ci(32, 38, 17, "#e9f6ff", 0) + ci(32, 40, 13, "#5ad17a", 0) + ci(27, 37, 3, "#c9f7d4", 0) +
+              f'<circle cx="32" cy="38" r="17" fill="none" stroke="{OL}" stroke-width="4"/>')
+    write("efectos/frasco.svg", wrap(VI, frasco))
+
+
 VCASA = "0 0 120 140"   # casa: 3x2 casillas, la base del dibujo queda en y=136
 VCOFRE = "0 0 64 64"    # cofre: 1 casilla, base en y=60
 
@@ -426,7 +514,7 @@ def icono_app(personaje):
 
 if __name__ == "__main__":
     pieces = [guerrero(), sanadora(), mago(), arquero(), cientifica(), arbol()]
-    objetos(); items(); iconos(); construcciones(); icono_app(pieces[0])
+    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); icono_app(pieces[0])
     # hoja de prueba con todo junto (no se publica)
     inner = ""
     for i, p in enumerate(pieces):
@@ -442,7 +530,13 @@ if __name__ == "__main__":
     for i, rel in enumerate(["items/madera.svg", "items/piedra.svg", "items/baya.svg", "items/hacha.svg", "items/pico.svg", "items/jugo.svg", "iconos/vida.svg", "iconos/comida.svg", "iconos/agua.svg"]):
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="64" height="64" ', 1)
         extra += f'<g transform="translate({420 + i * 80},290)">{c}</g>'
+    for i, rel in enumerate(["criaturas/conejo.svg", "criaturas/gelatina.svg", "criaturas/hongo.svg", "criaturas/murcielago.svg", "criaturas/murcielago-2.svg"]):
+        c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="120" height="110" ', 1)
+        extra += f'<g transform="translate({i * 130},400)">{c}</g>'
+    for i, rel in enumerate(["items/gel.svg", "items/carne.svg", "items/seta.svg", "items/pocion.svg", "efectos/flecha.svg", "efectos/magia.svg", "efectos/frasco.svg"]):
+        c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="64" height="64" ', 1)
+        extra += f'<g transform="translate({680 + i * 80},430)">{c}</g>'
     with open(os.path.join(os.path.dirname(__file__), "hoja.svg"), "w") as f:
-        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{len(pieces) * 210}" height="390">'
+        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{len(pieces) * 210}" height="520">'
                 f'<rect width="100%" height="100%" fill="#bfe6a0"/>{inner}{extra}</svg>')
     print("ok")

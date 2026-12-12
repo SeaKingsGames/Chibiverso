@@ -6,6 +6,7 @@ const DESCRIPCION = {
   hacha: 'Tala árboles en la mitad de golpes y suelta 1 madera extra.',
   pico: 'Pica rocas en la mitad de golpes y suelta 1 piedra extra.',
   jugo: 'Quita mucha sed y un poco de hambre. Para cuando no hay agua cerca.',
+  pocion: 'Cura 30 de vida. La sanadora cura el doble y también a quien esté cerca.',
 };
 
 const $ = (s) => document.querySelector(s);
@@ -14,6 +15,8 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
   const hud = $('#hud');
   const inv = $('#inventario');
   const jugadores = $('#jugadores');
+  const reloj = $('#reloj');
+  let equipado = -1;
   const casillas = [];
   for (let i = 0; i < CASILLAS_INVENTARIO; i++) {
     const b = document.createElement('button');
@@ -117,28 +120,37 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
         el.classList.toggle('bajo', s[k] <= 25);
       }
     },
-    inventario(inv) {
+    get equipado() { return equipado; },
+    inventario(inv, enMano = -1) {
       ultimoInv = inv;
+      equipado = enMano;
       if (!panel.hidden) pintarRecetas();
       if (!panelCofre.hidden) pintarCofre();
       inv.forEach((c, i) => {
         const b = casillas[i];
         const k = `<span class="k">${(i + 1) % 10}</span>`;
-        if (!c) { b.innerHTML = k; b.disabled = true; b.classList.remove('comible', 'colocable'); b.setAttribute('aria-label', `Casilla ${i + 1} vacía`); return; }
+        if (!c) { b.innerHTML = k; b.disabled = true; b.classList.remove('comible', 'colocable', 'equipable', 'equipado'); b.setAttribute('aria-label', `Casilla ${i + 1} vacía`); return; }
         const def = ITEMS[c.item];
-        b.disabled = !(def.comida || def.coloca);
-        b.classList.toggle('comible', !!def.comida);
+        b.disabled = !(def.comida || def.coloca || def.herramienta || def.cura);
+        b.classList.toggle('comible', !!(def.comida || def.cura));
         b.classList.toggle('colocable', !!def.coloca);
+        b.classList.toggle('equipable', !!def.herramienta && i !== enMano);
+        b.classList.toggle('equipado', i === enMano);
         if (def.usos) {
           const pct = Math.round((c.usos / def.usos) * 100);
           const color = pct > 50 ? '#4fb874' : pct > 20 ? '#e8b13f' : '#e2483d';
           b.innerHTML = `${k}<img src="/arte/items/${c.item}.svg" alt=""><span class="usos"><i style="width:${pct}%;background:${color}"></i></span>`;
-          b.setAttribute('aria-label', `${def.nombre}: le quedan ${c.usos} usos`);
+          b.setAttribute('aria-label', `${def.nombre}: le quedan ${c.usos} usos. ${i === enMano ? 'En la mano, toca para guardar' : 'Toca para equipar'}`);
         } else {
           b.innerHTML = `${k}<img src="/arte/items/${c.item}.svg" alt=""><span class="n">${c.n}</span>`;
-          b.setAttribute('aria-label', `${def.nombre}: ${c.n}${def.comida ? '. Toca para comer' : def.coloca ? '. Toca para colocar' : ''}`);
+          b.setAttribute('aria-label', `${def.nombre}: ${c.n}${def.comida ? '. Toca para comer' : def.cura ? '. Toca para curarte' : def.coloca ? '. Toca para colocar' : ''}`);
         }
       });
+    },
+    reloj(minutos, noche) {
+      const h = Math.floor(minutos / 60), m = Math.floor(minutos % 60 / 10) * 10;
+      reloj.textContent = `${noche ? '🌙' : '☀️'} ${h}:${String(m).padStart(2, '0')}`;
+      reloj.classList.toggle('noche', noche);
     },
     jugadores(n) { jugadores.textContent = n === 1 ? '1 jugador' : `${n} jugadores`; },
     aviso,

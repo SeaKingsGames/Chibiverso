@@ -15,6 +15,7 @@
 </head>
 <body>
   <div id="juego"></div>
+  <div id="noche" aria-hidden="true"></div>
 
   <div id="hud" hidden>
     <div class="stats">
@@ -22,7 +23,10 @@
       <div class="stat" data-stat="comida"><img src="/arte/iconos/comida.svg" alt="Comida"><div class="barra"><i></i></div><b>100</b></div>
       <div class="stat" data-stat="agua"><img src="/arte/iconos/agua.svg" alt="Agua"><div class="barra"><i></i></div><b>100</b></div>
     </div>
-    <div class="jugadores" id="jugadores"></div>
+    <div class="arriba-derecha">
+      <div class="reloj" id="reloj" aria-label="Hora del juego"></div>
+      <div class="jugadores" id="jugadores"></div>
+    </div>
     <button id="boton-craftear" class="boton-craftear" type="button" aria-label="Craftear (tecla C)">
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25 L19 13" stroke="#2b1d2e" stroke-width="7" stroke-linecap="round"/><path d="M7 25 L19 13" stroke="#a8693a" stroke-width="3" stroke-linecap="round"/><path d="M15 6 L22 4 L28 10 L26 17 Z" fill="#b9c3cf" stroke="#2b1d2e" stroke-width="2.5" stroke-linejoin="round"/></svg>
       <span>Craftear</span>

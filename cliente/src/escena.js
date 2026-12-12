@@ -1,15 +1,19 @@
 import Phaser from 'phaser';
 import { crearMundo, enInterior, origenInterior, puertaCasa, puertaInterior, casillasDe } from '../../compartido/mundo.js';
-import { TILE, CHUNK, MUNDO, VELOCIDAD, ALCANCE, ESPERA_GOLPE, CLASES, ITEMS, ESTRUCTURAS, INTERIOR } from '../../compartido/reglas.js';
+import {
+  TILE, CHUNK, MUNDO, VELOCIDAD, ALCANCE, ESPERA_GOLPE, CLASES, ITEMS, ESTRUCTURAS, INTERIOR,
+  CRIATURAS, VELOCIDAD_PROYECTIL, esDeNoche, oscuridad,
+} from '../../compartido/reglas.js';
 import { pintarChunk, LADO_CHUNK } from './terreno.js';
 import { dibujarInterior } from './interior.js';
 import { Personaje, PARTES, ORIGEN_Y, ESCALA, textoFlotante } from './personaje.js';
+import { Bicho } from './criatura.js';
 
 const ORIGEN_OBJ = 92 / 110;      // base de rocas, arbustos y tocones
 const CHUNKS_POR_LADO = MUNDO / CHUNK;
 const ALTO_RECURSO = { arbol: 118, roca: 46, arbusto: 48 };
 const ORIGEN_ESTRUCTURA = { casa: 136 / 140, cofre: 60 / 64 };   // base de cada dibujo
-const ETIQUETA = { beber: 'Beber', entrar: 'Entrar', salir: 'Salir', abrir: 'Abrir' };
+const ETIQUETA = { beber: 'Beber', entrar: 'Entrar', salir: 'Salir', abrir: 'Abrir', atacar: 'Atacar' };
 const estiloLetrero = { fontFamily: 'Fredoka, Nunito, sans-serif', fontSize: '11px', fontStyle: '600', color: '#fff8ec', stroke: '#2b1d2e', strokeThickness: 4 };
 
 export class Juego extends Phaser.Scene {
@@ -25,8 +29,10 @@ export class Juego extends Phaser.Scene {
 
   preload() {
     for (const clase of Object.keys(CLASES)) {
-      for (const parte of PARTES) this.load.svg(`${clase}-${parte}`, `/arte/personajes/${clase}/${parte}.svg`, { width: 168, height: 213 });
+      for (const parte of [...PARTES, 'mano-d-libre']) this.load.svg(`${clase}-${parte}`, `/arte/personajes/${clase}/${parte}.svg`, { width: 168, height: 213 });
     }
+    for (const b of [...Object.keys(CRIATURAS), 'murcielago-2']) this.load.svg(`bicho-${b}`, `/arte/criaturas/${b}.svg`, { width: 180, height: 165 });
+    for (const e of ['flecha', 'magia', 'frasco']) this.load.svg(`efecto-${e}`, `/arte/efectos/${e}.svg`, { width: 48, height: 48 });
     this.load.svg('arbol', '/arte/objetos/arbol.svg', { width: 288, height: 366 });
     for (const o of ['roca', 'arbusto', 'tocon']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 180, height: 165 });
     for (const i of Object.keys(ITEMS)) this.load.svg(`item-${i}`, `/arte/items/${i}.svg`, { width: 64, height: 64 });
@@ -50,6 +56,11 @@ export class Juego extends Phaser.Scene {
     this.bloqueadas = new Set();
     this.colocando = null;
     this.dentro = null;             // en qué interior está el jugador (o null)
+    this.bichos = new Map();        // criaturas: id -> Bicho
+    this.ultimoAtaque = 0;
+    this.capaNoche = document.getElementById('noche');
+    this.estiloNoche = '';
+    this.horaVista = -1;
     this.textures.addCanvas('interior', dibujarInterior());
 
     const cam = this.cameras.main;
@@ -124,6 +135,18 @@ export class Juego extends Phaser.Scene {
       this.tweens.add({ targets: s, scale: 0, alpha: 0, duration: 140, onComplete: () => s.destroy() });
     });
 
+    cb.onAdd('criaturas', (c, id) => {
+      const b = new Bicho(this, id, c);
+      this.bichos.set(id, b);
+      cb.onChange(c, () => b.actualizarDesde(c));
+    });
+    cb.onRemove('criaturas', (_c, id) => {
+      const b = this.bichos.get(id);
+      if (!b) return;
+      this.bichos.delete(id);
+      if (b.muriendo) b.morir(); else b.irse();
+    });
+
     cb.onAdd('estructuras', (e, id) => this.crearEstructura(id, e));
     cb.onRemove('estructuras', (_e, id) => this.borrarEstructura(id));
 
@@ -131,17 +154,18 @@ export class Juego extends Phaser.Scene {
       const esLocal = sid === sala.sessionId;
       const p = new Personaje(this, { clase: j.clase, nombre: j.nombre, x: j.x, y: j.y, esLocal });
       p.dir = j.dir || 1;
+      p.ponerEquipo(j.equipo);
       this.jugadores.set(sid, p);
       if (esLocal) {
         this.local = p;
         this.cameras.main.startFollow(p.raiz, false, 0.18, 0.18);
         this.cameras.main.centerOn(p.x, p.y);
         this.actualizarChunks(true);
-        const stats = () => this.hud.stats({ vida: j.vida, comida: j.comida, agua: j.agua });
+        const stats = () => { this.hud.stats({ vida: j.vida, comida: j.comida, agua: j.agua }); p.ponerEquipo(j.equipo); };
         cb.onChange(j, stats);
         stats();
       } else {
-        cb.onChange(j, () => { p.objetivo.x = j.x; p.objetivo.y = j.y; p.dir = j.dir || 1; p.mov = j.mov; });
+        cb.onChange(j, () => { p.objetivo.x = j.x; p.objetivo.y = j.y; p.dir = j.dir || 1; p.mov = j.mov; p.ponerEquipo(j.equipo); });
       }
       this.hud.jugadores(this.jugadores.size);
     });
@@ -179,10 +203,100 @@ export class Juego extends Phaser.Scene {
     sala.onMessage('bebio', () => {
       if (this.local) textoFlotante(this, this.local.x, this.local.y - 74, '+Agua', '#bfe6ff');
     });
+    // ---------- combate ----------
+    sala.onMessage('herida', ({ id, dano, vida, max }) => {
+      const b = this.bichos.get(id);
+      if (!b) return;
+      b.herido();
+      b.mostrarVida(vida, max);
+      if (!b.def.huye) b.enojadaHasta = performance.now() + 20000;
+      if (vida <= 0) b.muriendo = true;
+      textoFlotante(this, b.x, b.y - b.def.alto - 6, `-${dano}`, '#ffd2d2');
+    });
+    sala.onMessage('mordida', ({ a, id, dano }) => {
+      this.bichos.get(id)?.atacar();
+      const pj = this.jugadores.get(a);
+      if (!pj) return;
+      pj.herido();
+      textoFlotante(this, pj.x, pj.y - 70, `-${dano}`, '#ff6b6b');
+      if (a === sala.sessionId) this.cameras.main.shake(110, 0.0035);
+    });
+    sala.onMessage('curado', ({ a, n }) => {
+      const pj = this.jugadores.get(a);
+      if (pj && n > 0) textoFlotante(this, pj.x, pj.y - 70, `+${n}`, '#8ef07e');
+    });
+    sala.onMessage('ataco', ({ quien, id }) => {
+      const pj = this.jugadores.get(quien), b = this.bichos.get(id);
+      if (!pj) return;
+      if (b) pj.dir = b.x >= pj.x ? 1 : -1;
+      pj.golpear();
+    });
+    sala.onMessage('disparo', ({ quien, id, proyectil }) => {
+      const pj = this.jugadores.get(quien), b = this.bichos.get(id);
+      if (!pj || !b) return;
+      pj.dir = b.x >= pj.x ? 1 : -1;
+      pj.golpear();
+      this.lanzarProyectil(pj, b, proyectil, CLASES[pj.clase]?.ataque.area);
+    });
+
     sala.onMessage('desmayo', ({ x, y }) => {
       if (this.local) { this.local.x = x; this.local.y = y; }
       this.hud.aviso('Te desmayaste… despiertas junto al estanque', 3200);
     });
+  }
+
+  // Lo que lanzan el arquero, el mago y la científica. Solo es la animación:
+  // el daño lo decide el servidor.
+  lanzarProyectil(pj, b, tipo, area) {
+    const x0 = pj.x + pj.dir * 12, y0 = pj.y - 30;
+    const x1 = b.x, y1 = b.y - Math.min(b.def.alto * 0.5, 24) + (b.tipo === 'murcielago' ? -18 : 0);
+    const dist = Math.hypot(x1 - x0, y1 - y0);
+    const img = this.add.image(x0, y0, `efecto-${tipo}`).setScale(0.55).setDepth(1e6 - 4);
+    const ang = Math.atan2(y1 - y0, x1 - x0);
+    if (tipo === 'flecha') img.setRotation(ang);
+    const arco = tipo === 'frasco' ? Math.min(40, dist * 0.3) : 0;
+    const prog = { t: 0 };
+    this.tweens.add({
+      targets: prog, t: 1, duration: Math.max(80, (dist / VELOCIDAD_PROYECTIL) * 1000),
+      onUpdate: () => {
+        img.setPosition(x0 + (x1 - x0) * prog.t, y0 + (y1 - y0) * prog.t - Math.sin(Math.PI * prog.t) * arco);
+        if (tipo !== 'flecha') img.rotation += 0.25;
+      },
+      onComplete: () => {
+        img.destroy();
+        const r = area || 14;
+        const color = tipo === 'magia' ? 0xc58cff : tipo === 'frasco' ? 0x5ad17a : 0xffffff;
+        const anillo = this.add.circle(x1, y1, r, color, 0.35).setStrokeStyle(3, color).setDepth(1e6 - 4).setScale(0.3);
+        this.tweens.add({ targets: anillo, scale: 1, alpha: 0, duration: 320, ease: 'Cubic.easeOut', onComplete: () => anillo.destroy() });
+      },
+    });
+  }
+
+  esPeligroso(b) {
+    const a = b.def.agresivo;
+    return a === 'siempre' || (a === 'noche' && esDeNoche(this.sala.state.hora ?? 720)) || b.enojadaHasta > performance.now();
+  }
+
+  // Oscurece de noche dejando luz alrededor de tu personaje. Es una capa encima del juego.
+  pintarNoche() {
+    const hora = this.sala.state.hora ?? 720;
+    if (hora !== this.horaVista) { this.horaVista = hora; this.hud.reloj(hora, esDeNoche(hora)); }
+    const osc = this.dentro !== null || !this.local ? 0 : oscuridad(hora) * 0.8;
+    let estilo = 'o0';
+    if (osc > 0.01) {
+      const cam = this.cameras.main, z = cam.zoom / this.dpr;
+      const x = Math.round((this.local.x - cam.worldView.x) * z), y = Math.round((this.local.y - 24 - cam.worldView.y) * z);
+      estilo = `${x}|${y}|${Math.round(z * 45)}|${Math.round(z * 170)}|${osc.toFixed(2)}`;
+      if (estilo !== this.estiloNoche) {
+        const st = this.capaNoche.style;
+        st.setProperty('--x', `${x}px`); st.setProperty('--y', `${y}px`);
+        st.setProperty('--r1', `${Math.round(z * 45)}px`); st.setProperty('--r2', `${Math.round(z * 170)}px`);
+        st.opacity = osc.toFixed(2);
+      }
+    } else if (estilo !== this.estiloNoche) {
+      this.capaNoche.style.opacity = '0';
+    }
+    this.estiloNoche = estilo;
   }
 
   // ---------- construcciones ----------
@@ -431,6 +545,19 @@ export class Juego extends Phaser.Scene {
     if (cerca) return cerca;
     if (dentro) return null;
 
+    // criaturas: primero las peligrosas o las que están pegadas a ti
+    const at = CLASES[this.local.clase].ataque;
+    let bicho = null, bichoD = Infinity, lejana = null, lejanaD = Infinity;
+    for (const b of this.bichos.values()) {
+      if (b.muriendo) continue;
+      const d = Math.hypot(b.x - x, b.y - y);
+      if (d > at.alcance + 12) continue;
+      if (d <= 70 || this.esPeligroso(b)) { if (d < bichoD) { bicho = b; bichoD = d; } }
+      else if (d < lejanaD) { lejana = b; lejanaD = d; }
+    }
+    const apuntar = (b) => ({ tipo: 'atacar', bicho: b, x: b.x, y: b.y, alto: b.def.alto + 10 });
+    if (bicho) return apuntar(bicho);
+
     const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
     let mejor = null, mejorD = Infinity;
     for (let j = -2; j <= 2; j++) {
@@ -442,6 +569,7 @@ export class Juego extends Phaser.Scene {
       }
     }
     if (mejor) return { tipo: 'golpear', rec: mejor, x: mejor.x, y: mejor.y, alto: ALTO_RECURSO[mejor.tipo] };
+    if (lejana) return apuntar(lejana);
     if (this.mundo.aguaCerca(x, y, ALCANCE - 8)) return { tipo: 'beber' };
     return null;
   }
@@ -452,6 +580,16 @@ export class Juego extends Phaser.Scene {
     const o = this.objetivo;
     if (!o) return;
     const ahora = performance.now();
+    if (o.tipo === 'atacar') {
+      const at = CLASES[this.local.clase].ataque;
+      if (ahora - this.ultimoAtaque < at.espera) return;
+      this.ultimoAtaque = ahora;
+      this.local.dir = o.bicho.x >= this.local.x ? 1 : -1;
+      this.local.golpear();
+      if (at.tipo === 'lejos') this.lanzarProyectil(this.local, o.bicho, at.proyectil, at.area);
+      this.sala.send('atacar', { id: o.bicho.id });
+      return;
+    }
     if (ahora - this.ultimaAccion < ESPERA_GOLPE) return;
     this.ultimaAccion = ahora;
     if (o.tipo === 'golpear') {
@@ -470,9 +608,10 @@ export class Juego extends Phaser.Scene {
     }
   }
 
+  // la herramienta que traes en la mano, si sirve para este recurso
   herramientaPara(tipo) {
-    const c = this.hud.inventarioActual.find((c) => c && ITEMS[c.item].herramienta === tipo);
-    return c ? c.item : null;
+    const c = this.hud.inventarioActual[this.hud.equipado];
+    return c && ITEMS[c.item].herramienta === tipo ? c.item : null;
   }
 
   usar(casilla) {
@@ -515,7 +654,7 @@ export class Juego extends Phaser.Scene {
       const o = this.objetivo;
       const t = this.time.now / 1000;
       if (o && o.alto) {
-        this.indicador.setVisible(true).setPosition(o.x, o.y - o.alto + Math.sin(t * 6) * 3);
+        this.indicador.setVisible(true).setPosition(o.x, o.y - o.alto + Math.sin(t * 6) * 3).setFillStyle(o.tipo === 'atacar' ? 0xff7a7a : 0xffffff);
       } else {
         this.indicador.setVisible(false);
       }
@@ -534,6 +673,8 @@ export class Juego extends Phaser.Scene {
       if (p !== yo) p.interpolar(dt);
       p.actualizar(dt);
     }
+    for (const b of this.bichos.values()) b.actualizar(dt);
+    this.pintarNoche();
 
     this.revisarChunks -= dt;
     if (this.revisarChunks <= 0 && this.dentro === null) { this.revisarChunks = 120; this.actualizarChunks(); }

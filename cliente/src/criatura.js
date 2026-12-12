@@ -1,0 +1,115 @@
+// Una criatura en pantalla. El servidor dice dónde está; aquí se suaviza el
+// movimiento y se anima según el tipo (rebota, salta, camina o aletea).
+import { CRIATURAS } from '../../compartido/reglas.js';
+import { ESCALA } from './personaje.js';
+
+const ORIGEN = 92 / 110;   // los pies quedan en (60, 92) del dibujo
+
+export class Bicho {
+  constructor(escena, id, c) {
+    this.escena = escena;
+    this.id = id;
+    this.tipo = c.tipo;
+    this.def = CRIATURAS[c.tipo];
+    this.x = c.x; this.y = c.y;
+    this.objetivo = { x: c.x, y: c.y };
+    this.dir = c.dir || 1;
+    this.vida = c.vida;
+    this.t = Math.random() * 10;
+    this.mov = 0;
+    this.lanzar = 0;
+    this.muriendo = false;
+    this.enojadaHasta = 0;
+    this.escala = ESCALA * this.def.escala;
+
+    const e = this.def.escala;
+    this.sombra = escena.add.ellipse(0, -1, 30 * e, 9 * e, 0x000000, 0.16);
+    this.img = escena.add.image(0, 0, `bicho-${c.tipo}`).setOrigin(0.5, ORIGEN).setScale(this.escala);
+    this.cuerpo = escena.add.container(0, 0, [this.img]);
+    this.raiz = escena.add.container(c.x, c.y, [this.sombra, this.cuerpo]).setAlpha(0);
+    escena.tweens.add({ targets: this.raiz, alpha: 1, duration: 400 });
+  }
+
+  actualizarDesde(c) {
+    this.objetivo.x = c.x; this.objetivo.y = c.y;
+    this.dir = c.dir || 1;
+    this.vida = c.vida;
+  }
+
+  atacar() { this.lanzar = 1; }
+
+  herido() {
+    this.img.setTint(0xff8080);
+    this.escena.time.delayedCall(130, () => this.img.active && this.img.clearTint());
+  }
+
+  mostrarVida(vida, max) {
+    const ancho = 30;
+    if (!this.barra) {
+      const fondo = this.escena.add.rectangle(0, 0, ancho + 6, 9, 0x2b1d2e);
+      this.relleno = this.escena.add.rectangle(-ancho / 2, 0, ancho, 3, 0x7be36b).setOrigin(0, 0.5);
+      this.barra = this.escena.add.container(this.x, this.y, [fondo, this.relleno]).setDepth(1e6 - 1);
+    }
+    const k = Math.max(0, vida / max);
+    this.relleno.width = ancho * k;
+    this.relleno.fillColor = k > 0.5 ? 0x7be36b : k > 0.25 ? 0xffc23a : 0xef4b5a;
+  }
+
+  actualizar(dt) {
+    const ox = this.x, oy = this.y;
+    const k = Math.min(1, dt * 0.01);
+    this.x += (this.objetivo.x - this.x) * k;
+    this.y += (this.objetivo.y - this.y) * k;
+    if (Math.hypot(this.objetivo.x - this.x, this.objetivo.y - this.y) > 160) { this.x = this.objetivo.x; this.y = this.objetivo.y; }
+    const vel = (Math.hypot(this.x - ox, this.y - oy) / Math.max(dt, 1)) * 1000;
+    this.mov += ((vel > 8 ? 1 : 0) - this.mov) * Math.min(1, dt * 0.008);
+    this.t += dt / 1000;
+
+    let sx = 1, sy = 1, x = 0, y = 0, giro = 0;
+    if (this.tipo === 'gelatina') {          // se aplasta y estira, y rebota al moverse
+      const f = this.t * (this.mov > 0.5 ? 7 : 3.2), s = Math.sin(f), a = 0.05 + 0.07 * this.mov;
+      sx = 1 + s * a; sy = 1 - s * a;
+      y = -Math.max(0, s) * 5 * this.mov;
+    } else if (this.tipo === 'conejo') {     // saltitos
+      y = -Math.abs(Math.sin(this.t * 9)) * 7 * this.mov;
+      sy = 1 + Math.sin(this.t * 2.4) * 0.02;
+    } else if (this.tipo === 'hongo') {      // camina meciéndose
+      const f = this.t * 8;
+      giro = Math.sin(f) * 0.12 * this.mov;
+      y = -Math.abs(Math.sin(f)) * 2 * this.mov;
+      sy = 1 + Math.sin(this.t * 2) * 0.015;
+    } else if (this.tipo === 'murcielago') { // vuela y aletea
+      this.img.setTexture(Math.floor(this.t * 9) % 2 ? 'bicho-murcielago-2' : 'bicho-murcielago');
+      y = -18 + Math.sin(this.t * 3) * 4;
+    }
+    if (this.lanzar > 0) {   // se lanza hacia adelante al atacar
+      x += Math.sin(Math.PI * (1 - this.lanzar)) * 9 * this.dir;
+      this.lanzar = Math.max(0, this.lanzar - dt / 220);
+    }
+    this.cuerpo.setPosition(x, y).setRotation(giro);
+    this.img.setScale(this.escala * sx * this.dir, this.escala * sy);
+    this.raiz.setPosition(this.x, this.y).setDepth(this.y);
+    if (this.barra) this.barra.setPosition(this.x, this.y - this.def.alto - 12);
+  }
+
+  // Al morir hace "puf"; si solo se aleja, se desvanece.
+  morir() {
+    const { escena } = this;
+    for (let i = 0; i < 7; i++) {
+      const ang = (i / 7) * Math.PI * 2;
+      const c = escena.add.circle(this.x, this.y - this.def.alto / 2, 5 + Math.random() * 4, 0xfff8ec).setStrokeStyle(3, 0x2b1d2e).setDepth(this.y + 1);
+      escena.tweens.add({ targets: c, x: c.x + Math.cos(ang) * 26, y: c.y + Math.sin(ang) * 18, scale: 0.2, alpha: 0, duration: 420, ease: 'Cubic.easeOut', onComplete: () => c.destroy() });
+    }
+    this.destruir();
+  }
+
+  irse() {
+    this.escena.tweens.add({ targets: this.raiz, alpha: 0, duration: 400, onComplete: () => this.destruir() });
+    this.barra?.destroy(); this.barra = null;
+  }
+
+  destruir() {
+    this.raiz.destroy();
+    this.barra?.destroy(); this.barra = null;
+  }
+}

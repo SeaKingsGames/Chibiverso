@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.seakingsstudios.chibiverso.twa",
+        "sha256_cert_fingerprints": ["22:9F:30:FA:22:2F:45:0A:2E:72:C4:64:B0:77:ED:D5:93:A9:A0:A7:A0:78:57:FE:5A:61:D3:50:66:CE:68:DB"]
+      }
+    }]

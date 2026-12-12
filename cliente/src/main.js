@@ -80,7 +80,7 @@ async function jugar() {
   try {
     await document.fonts?.load('600 13px Fredoka').catch(() => {});
     const { sala, callbacks } = await entrar(nombre, clase);
-    sala.onMessage('inventario', (inv) => hud.inventario(inv));
+    sala.onMessage('inventario', (m) => (Array.isArray(m) ? hud.inventario(m, -1) : hud.inventario(m.inv, m.equipado)));
     sala.onMessage('identidad', ({ token, nuevo }) => {
       localStorage.setItem('chibi-token', token);
       if (!nuevo) setTimeout(() => hud.aviso('¡Bienvenido de vuelta! Tu progreso sigue aquí'), 600);
@@ -90,6 +90,7 @@ async function jugar() {
       juego?.destroy(true);
       juego = null;
       document.body.classList.remove('jugando');
+      document.getElementById('noche').style.opacity = '0';
       hud.ocultar();
       document.getElementById('tactil').hidden = true;
       inicio.hidden = false;

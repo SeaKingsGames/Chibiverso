@@ -11,7 +11,16 @@ export const Jugador = schema({
   vida: t.uint8(),
   comida: t.uint8(),
   agua: t.uint8(),
+  equipo: t.string(),   // herramienta en la mano ('' si nada)
 }, 'Jugador');
+
+export const Criatura = schema({
+  tipo: t.string(),
+  x: t.number(),
+  y: t.number(),
+  dir: t.int8(),
+  vida: t.uint8(),
+}, 'Criatura');
 
 export const Drop = schema({
   item: t.string(),
@@ -34,4 +43,6 @@ export const EstadoMundo = schema({
   drops: t.map(Drop),
   agotados: t.map('uint8'),   // id del recurso -> 1 mientras no reaparece
   estructuras: t.map(Estructura),
+  criaturas: t.map(Criatura),
+  hora: t.uint16(),           // minutos del día del juego (0–1439)
 }, 'EstadoMundo');

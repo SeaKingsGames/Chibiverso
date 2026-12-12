@@ -3,6 +3,9 @@
 export const PARTES = ['pie-i', 'pie-d', 'tronco', 'mano-i', 'mano-d'];
 export const ORIGEN_Y = (207 + 24) / 254;   // los pies del SVG quedan en (0, 0)
 export const ESCALA = 1 / 3;                 // se cargan al triple para que se vean nítidos
+// dónde está la mano derecha de cada clase en el dibujo (unidades del SVG)
+const MANO = { guerrero: [138, 166], sanadora: [147, 168], mago: [138, 168], arquero: [138, 168], cientifica: [156, 171] };
+const PX = 0.28;   // unidades del SVG -> px en el juego (168/200 · 1/3)
 
 export class Personaje {
   constructor(escena, { clase, nombre, x, y, esLocal }) {
@@ -14,10 +17,14 @@ export class Personaje {
     this.fase = Math.random() * 10;
     this.tiempo = Math.random() * 10;
     this.golpe = 0;
+    this.clase = clase;
+    this.equipo = '';
+    const [mx, my] = MANO[clase] ?? MANO.guerrero;
+    this.mano = { x: (mx - 100) * PX, y: (my - 207) * PX };
 
     const img = (parte) => escena.add.image(0, 0, `${clase}-${parte}`).setOrigin(0.5, ORIGEN_Y).setScale(ESCALA);
     this.partes = Object.fromEntries(PARTES.map((p) => [p, img(p)]));
-    // herramienta que aparece en la mano derecha solo mientras golpea
+    // herramienta en la mano derecha (cuando tiene una equipada)
     this.herramienta = escena.add.image(0, 0, 'item-hacha').setOrigin(0.28, 0.85).setScale(0.42).setVisible(false);
     this.cuerpo = escena.add.container(0, 0, [...PARTES.map((p) => this.partes[p]), this.herramienta]);
     this.sombra = escena.add.ellipse(0, -1, 32, 9, 0x000000, 0.16);
@@ -28,10 +35,22 @@ export class Personaje {
     this.raiz = escena.add.container(x, y, [this.sombra, this.cuerpo, this.etiqueta]);
   }
 
-  golpear(herramienta = null) {
-    this.golpe = 1;
-    if (herramienta) this.herramienta.setTexture(`item-${herramienta}`).setVisible(true);
-    else this.herramienta.setVisible(false);
+  golpear() { this.golpe = 1; }
+
+  // Con una herramienta en la mano se esconde el arma de la clase.
+  ponerEquipo(item) {
+    item = item || '';
+    if (item === this.equipo) return;
+    this.equipo = item;
+    this.partes['mano-d'].setTexture(item ? `${this.clase}-mano-d-libre` : `${this.clase}-mano-d`);
+    if (item) this.herramienta.setTexture(`item-${item}`);
+    this.herramienta.setVisible(!!item);
+  }
+
+  // Parpadeo rojo al recibir daño.
+  herido() {
+    for (const parte of Object.values(this.partes)) parte.setTint(0xff7070);
+    this.escena.time.delayedCall(150, () => { for (const parte of Object.values(this.partes)) parte.clearTint(); });
   }
 
   actualizar(dt) {
@@ -51,14 +70,14 @@ export class Personaje {
       tronco = Math.sin(this.tiempo * 3) * 0.9;
       manoIy = manoDy = Math.sin(this.tiempo * 3 - 0.7) * 1.4;
     }
+    let giro = -0.45;   // herramienta en reposo, un poco inclinada
     if (this.golpe > 0) {   // la mano derecha da un golpe rápido hacia adelante
       const k = Math.sin(Math.PI * (1 - this.golpe));
       manoDx += 7 * k; manoDy -= 7 * k;
+      giro = -1.2 + 1.7 * (1 - this.golpe);
       this.golpe = Math.max(0, this.golpe - dt / 160);
-      // la mano está en (138, 168) del dibujo: (10.6, -10.9) px desde los pies
-      this.herramienta.setPosition(10.6 + manoDx, -10.9 + manoDy).setRotation(-1.2 + 1.7 * (1 - this.golpe));
-      if (this.golpe === 0) this.herramienta.setVisible(false);
     }
+    if (this.equipo) this.herramienta.setPosition(this.mano.x + manoDx, this.mano.y + manoDy).setRotation(giro);
     p['pie-i'].setPosition(pieIx, pieIy); p['pie-d'].setPosition(pieDx, pieDy);
     p.tronco.setPosition(0, tronco);
     p['mano-i'].setPosition(manoIx, manoIy); p['mano-d'].setPosition(manoDx, manoDy);

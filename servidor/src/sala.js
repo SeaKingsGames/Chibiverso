@@ -3,11 +3,13 @@
 import { Room } from 'colyseus';
 import { randomUUID } from 'node:crypto';
 import { EstadoMundo, Jugador, Drop, Estructura } from './estado.js';
+import { Fauna } from './criaturas.js';
 import { crearMundo, casillasDe, puertaCasa, puertaInterior, enInterior } from '../../compartido/mundo.js';
 import { nuevaIdentidad, verificar, cargar, guardar, cargarEstructuras, guardarEstructura } from './guardado.js';
 import {
   TILE, VELOCIDAD, ALCANCE, ALCANCE_RECOGER, ESPERA_GOLPE, CASILLAS_INVENTARIO,
   CLASES, ITEMS, RECURSOS, RECETAS, STATS, SEMILLA_POR_DEFECTO, ESTRUCTURAS, RADIO_JUGADOR,
+  VELOCIDAD_PROYECTIL, horaDelJuego,
 } from '../../compartido/reglas.js';
 
 const limpiarNombre = (n) => String(n ?? '').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 16) || 'Viajero';
@@ -36,6 +38,8 @@ export class SalaMundo extends Room {
     this.mundo = crearMundo(semilla);
     this.setState(new EstadoMundo());
     this.state.semilla = semilla;
+    this.state.hora = horaDelJuego();
+    this.fauna = new Fauna(this);
 
     this.privado = new Map();     // sessionId -> datos que solo ve el servidor
     this.golpes = new Map();      // id recurso -> golpes que le faltan
@@ -58,6 +62,7 @@ export class SalaMundo extends Room {
 
     this.onMessage('mover', (client, m) => this.alMover(client, m));
     this.onMessage('golpear', (client, m) => this.alGolpear(client, m));
+    this.onMessage('atacar', (client, m) => this.alAtacar(client, m));
     this.onMessage('beber', (client) => this.alBeber(client));
     this.onMessage('usar', (client, m) => this.alUsar(client, m));
     this.onMessage('craftear', (client, m) => this.alCraftear(client, m));
@@ -70,6 +75,16 @@ export class SalaMundo extends Room {
     this.onMessage('sacarCofre', (client, m) => this.alMoverCofre(client, m, false));
 
     this.clock.setInterval(() => this.guardarTodos(), 30000);
+
+    // Solo para las pruebas automáticas (CHIBI_PRUEBAS=1): aparecer criaturas y fijar la hora.
+    if (process.env.CHIBI_PRUEBAS === '1') {
+      this.onMessage('prueba', (client, m) => {
+        const j = this.state.jugadores.get(client.sessionId);
+        if (Number.isInteger(m?.hora)) this.horaFija = m.hora;
+        if (j && m?.tipo) this.fauna.crear(m.tipo, j.x + (m.dx ?? 50), j.y + (m.dy ?? 0));
+        if (m?.sinFauna) this.fauna.revisarPoblacion = () => {};
+      });
+    }
   }
 
   onJoin(client, opciones = {}) {
@@ -96,14 +111,15 @@ export class SalaMundo extends Room {
       id,
       inv: inventarioValido(g?.inv),
       presupuesto: VELOCIDAD * 0.5,   // px que puede avanzar (anti velocidad)
-      ultimoGolpe: 0, ultimoBeber: 0,
+      ultimoGolpe: 0, ultimoBeber: 0, ultimoAtaque: 0,
+      equipado: Number.isInteger(g?.equipado) ? g.equipado : -1,   // casilla de la herramienta en la mano
       vida: limitar(g?.vida, 1, STATS.max), comida: limitar(g?.comida, 0, STATS.max), agua: limitar(g?.agua, 0, STATS.max),
     };
     j.vida = Math.ceil(p.vida); j.comida = Math.ceil(p.comida); j.agua = Math.ceil(p.agua);
     this.state.jugadores.set(client.sessionId, j);
     this.privado.set(client.sessionId, p);
     client.send('identidad', { token, nuevo: !g });
-    client.send('inventario', p.inv);
+    this.enviarInventario(client);
     if (!g) this.guardarJugador(client.sessionId);
   }
 
@@ -123,11 +139,28 @@ export class SalaMundo extends Room {
     try {
       guardar(p.id, {
         v: 1, nombre: j.nombre, clase: j.clase, x: j.x, y: j.y,
-        vida: p.vida, comida: p.comida, agua: p.agua, inv: p.inv,
+        vida: Math.max(1, p.vida), comida: p.comida, agua: p.agua, inv: p.inv, equipado: p.equipado,
       });
     } catch (e) {
       console.error('No se pudo guardar', p.id, e);
     }
+  }
+
+  // La casilla equipada debe tener una herramienta; si no, la mano queda libre.
+  revisarEquipo(sid) {
+    const j = this.state.jugadores.get(sid), p = this.privado.get(sid);
+    if (!j || !p) return;
+    const c = p.equipado >= 0 ? p.inv[p.equipado] : null;
+    if (!c || !ITEMS[c.item].herramienta) p.equipado = -1;
+    const item = p.equipado >= 0 ? p.inv[p.equipado].item : '';
+    if (j.equipo !== item) j.equipo = item;
+  }
+
+  enviarInventario(client) {
+    const p = this.privado.get(client.sessionId);
+    if (!p) return;
+    this.revisarEquipo(client.sessionId);
+    client.send('inventario', { inv: p.inv, equipado: p.equipado });
   }
 
   guardarTodos() {
@@ -172,14 +205,15 @@ export class SalaMundo extends Room {
     if (Math.hypot(rec.x - j.x, rec.y - j.y) > ALCANCE + rec.radio) return;
     p.ultimoGolpe = ahora;
 
-    // la mejor herramienta que traigas para este recurso
-    const casilla = p.inv.findIndex((c) => c && ITEMS[c.item].herramienta === rec.tipo);
-    const herr = casilla >= 0 ? p.inv[casilla] : null;
+    // sirve la herramienta que traes en la mano, si es para este recurso
+    const casilla = p.equipado;
+    const enMano = casilla >= 0 ? p.inv[casilla] : null;
+    const herr = enMano && ITEMS[enMano.item].herramienta === rec.tipo ? enMano : null;
     const hdef = herr ? ITEMS[herr.item] : null;
     if (herr) {
       herr.usos -= 1;
       if (herr.usos <= 0) { p.inv[casilla] = null; client.send('roto', { item: herr.item }); }
-      client.send('inventario', p.inv);
+      this.enviarInventario(client);
     }
 
     const def = RECURSOS[rec.tipo];
@@ -192,15 +226,66 @@ export class SalaMundo extends Room {
     this.reaparecen.set(rec.id, ahora + def.reaparece * 1000);
     const [item, min, max] = def.suelta;
     const total = min + Math.floor(Math.random() * (max - min + 1)) + (hdef?.extra ?? 0);
-    for (let i = 0; i < total; i++) {
-      let x = rec.x, y = rec.y + 6;
-      for (let intento = 0; intento < 6; intento++) {   // que no caiga en el agua
-        const ang = Math.random() * Math.PI * 2, r = 10 + Math.random() * 18;
-        const px = rec.x + Math.cos(ang) * r, py = rec.y + Math.sin(ang) * r * 0.7;
-        if (!this.mundo.esAgua(this.mundo.tile(Math.floor(px / TILE), Math.floor(py / TILE)))) { x = px; y = py; break; }
-      }
-      this.soltar(item, 1, x, y);
+    for (let i = 0; i < total; i++) this.soltarCerca(item, rec.x, rec.y);
+  }
+
+  // Suelta 1 cosa alrededor de un punto, sin que caiga en el agua.
+  soltarCerca(item, cx, cy) {
+    let x = cx, y = cy + 6;
+    for (let intento = 0; intento < 6; intento++) {
+      const ang = Math.random() * Math.PI * 2, r = 10 + Math.random() * 18;
+      const px = cx + Math.cos(ang) * r, py = cy + Math.sin(ang) * r * 0.7;
+      if (!this.mundo.esAgua(this.mundo.tile(Math.floor(px / TILE), Math.floor(py / TILE)))) { x = px; y = py; break; }
     }
+    this.soltar(item, 1, x, y);
+  }
+
+  // ---------- combate ----------
+  alAtacar(client, m) {
+    const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
+    if (!j || !p || typeof m?.id !== 'string' || p.vida <= 0) return;
+    const b = this.fauna.bichos.get(m.id);
+    if (!b || enInterior(j.x, j.y)) return;
+    const at = CLASES[j.clase].ataque;
+    const ahora = Date.now();
+    if (ahora - p.ultimoAtaque < at.espera - 60) return;   // un poco de margen por la red
+    const d = Math.hypot(b.x - j.x, b.y - j.y);
+    if (d > at.alcance + 24) return;
+    p.ultimoAtaque = ahora;
+    j.dir = b.x >= j.x ? 1 : -1;
+    const sid = client.sessionId;
+    if (at.tipo === 'cerca') {
+      this.broadcast('ataco', { quien: sid, id: m.id }, { except: client });
+      this.fauna.danar(m.id, at.dano, sid);
+      return;
+    }
+    // lo lanzado tarda en llegar; el daño cae donde está la criatura al llegar
+    this.broadcast('disparo', { quien: sid, id: m.id, proyectil: at.proyectil }, { except: client });
+    const x0 = b.x, y0 = b.y;
+    this.clock.setTimeout(() => {
+      const blanco = this.fauna.bichos.get(m.id);
+      const x = blanco ? blanco.x : x0, y = blanco ? blanco.y : y0;
+      if (at.area) for (const id of this.fauna.enCirculo(x, y, at.area)) this.fauna.danar(id, at.dano, sid);
+      else if (blanco) this.fauna.danar(m.id, at.dano, sid);
+    }, (d / VELOCIDAD_PROYECTIL) * 1000);
+  }
+
+  herirJugador(sid, dano, quien) {
+    const j = this.state.jugadores.get(sid), p = this.privado.get(sid);
+    if (!j || !p || p.vida <= 0) return;
+    const real = Math.max(1, Math.round(dano * (CLASES[j.clase].defensa ?? 1)));
+    p.vida -= real;
+    j.vida = Math.max(0, Math.ceil(p.vida));
+    this.broadcast('mordida', { a: sid, id: quien, dano: real });
+  }
+
+  curar(sid, n) {
+    const j = this.state.jugadores.get(sid), p = this.privado.get(sid);
+    if (!j || !p) return;
+    const antes = p.vida;
+    p.vida = Math.min(STATS.max, p.vida + n);
+    j.vida = Math.ceil(p.vida);
+    this.broadcast('curado', { a: sid, n: Math.round(p.vida - antes) });
   }
 
   soltar(item, n, x, y) {
@@ -230,13 +315,34 @@ export class SalaMundo extends Room {
     const c = p.inv[m.casilla];
     if (!c) return;
     const def = ITEMS[c.item];
+    if (def.herramienta) {   // tocar una herramienta la pone en la mano (o la guarda)
+      p.equipado = p.equipado === m.casilla ? -1 : m.casilla;
+      return this.enviarInventario(client);
+    }
+    if (def.cura) {
+      // la sanadora cura el doble y también a quien esté cerca
+      const mult = CLASES[j.clase].cura ?? 1;
+      const curar = [];
+      if (p.vida < STATS.max) curar.push([client.sessionId, def.cura * mult]);
+      if (mult > 1) {
+        this.state.jugadores.forEach((o, sid) => {
+          const po = this.privado.get(sid);
+          if (sid !== client.sessionId && po && po.vida < STATS.max && Math.hypot(o.x - j.x, o.y - j.y) < 3 * TILE) curar.push([sid, def.cura]);
+        });
+      }
+      if (!curar.length) return client.send('aviso', { texto: 'Ya tienes la vida llena' });
+      for (const [sid, n] of curar) this.curar(sid, n);
+      c.n -= 1;
+      if (c.n <= 0) p.inv[m.casilla] = null;
+      return this.enviarInventario(client);
+    }
     if (!def.comida) return;
     p.comida = Math.min(STATS.max, p.comida + def.comida);
     p.agua = Math.min(STATS.max, p.agua + (def.agua ?? 0));
     j.comida = Math.round(p.comida); j.agua = Math.round(p.agua);
     c.n -= 1;
     if (c.n <= 0) p.inv[m.casilla] = null;
-    client.send('inventario', p.inv);
+    this.enviarInventario(client);
   }
 
   agregar(inv, item, n) {
@@ -283,7 +389,9 @@ export class SalaMundo extends Room {
     for (const [item, n] of Object.entries(receta.pide)) this.quitar(prueba, item, n);
     if (this.agregar(prueba, receta.da, receta.n) > 0) return client.send('aviso', { texto: 'No te cabe en el inventario' });
     p.inv.splice(0, p.inv.length, ...prueba);
-    client.send('inventario', p.inv);
+    // una herramienta nueva va directo a la mano si la tienes libre
+    if (ITEMS[receta.da].herramienta && p.equipado < 0) p.equipado = p.inv.findIndex((c) => c && c.item === receta.da);
+    this.enviarInventario(client);
     client.send('crafteado', { item: receta.da, n: receta.n });
   }
 
@@ -333,7 +441,7 @@ export class SalaMundo extends Room {
     }
     c.n -= 1;
     if (c.n <= 0) p.inv[m.casilla] = null;
-    client.send('inventario', p.inv);
+    this.enviarInventario(client);
     const e = {
       id: randomUUID().slice(0, 12), tipo, tx: m.tx, ty: m.ty, duenoId: p.id, duenoNombre: j.nombre,
       lugar: tipo === 'casa' ? this.siguienteLugar++ : -1,
@@ -389,6 +497,7 @@ export class SalaMundo extends Room {
     const desde = guardarEnCofre ? p.inv : e.datos.items, hacia = guardarEnCofre ? e.datos.items : p.inv;
     const c = desde[m.casilla];
     if (!c) return;
+    if (guardarEnCofre && m.casilla === p.equipado) p.equipado = -1;
     if (ITEMS[c.item].usos) {   // herramientas: se mueven tal cual, con sus usos
       const libre = hacia.findIndex((x) => !x);
       if (libre < 0) return client.send('aviso', { texto: 'No hay espacio' });
@@ -399,13 +508,16 @@ export class SalaMundo extends Room {
       if (sobra) c.n = sobra; else desde[m.casilla] = null;
     }
     guardarEstructura(e);
-    client.send('inventario', p.inv);
+    this.enviarInventario(client);
     client.send('cofre', { id: e.id, items: e.datos.items });
   }
 
   tick(dt) {
     const seg = dt / 1000;
     const ahora = Date.now();
+    const hora = this.horaFija ?? horaDelJuego(ahora);
+    if (this.state.hora !== hora) this.state.hora = hora;
+    this.fauna.tick(seg, ahora);
 
     // reaparecen los recursos
     for (const [id, cuando] of this.reaparecen) {
@@ -444,7 +556,7 @@ export class SalaMundo extends Room {
       });
       if (cambios.length) {
         const client = this.clients.getById(sid);
-        client?.send('inventario', p.inv);
+        if (client) this.enviarInventario(client);
         for (const [item, n] of cambios) client?.send('recogido', { item, n });
       }
 
