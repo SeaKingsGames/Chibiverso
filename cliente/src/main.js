@@ -1,0 +1,102 @@
+import Phaser from 'phaser';
+import '@fontsource/fredoka/500.css';
+import '@fontsource/fredoka/600.css';
+import '@fontsource/fredoka/700.css';
+import '@fontsource/nunito/600.css';
+import '@fontsource/nunito/800.css';
+import './estilos.css';
+import { CLASES } from '../../compartido/reglas.js';
+import { entrar } from './red.js';
+import { crearHud } from './hud.js';
+import { crearControles } from './controles.js';
+import { Juego } from './escena.js';
+
+const $ = (s) => document.querySelector(s);
+const inicio = $('#inicio');
+const estado = $('#estado');
+const botonJugar = $('#jugar');
+const inputNombre = $('#nombre');
+
+// ---------- elegir clase ----------
+let clase = localStorage.getItem('chibi-clase') || 'guerrero';
+if (!CLASES[clase]) clase = 'guerrero';
+inputNombre.value = localStorage.getItem('chibi-nombre') || '';
+const contenedor = $('#clases');
+for (const [id, c] of Object.entries(CLASES)) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'clase';
+  b.dataset.clase = id;
+  b.setAttribute('aria-pressed', String(id === clase));
+  b.innerHTML = `<img src="/arte/personajes/${id}/completo.svg" alt=""><b>${c.nombre}</b><small>Fuerte en: ${c.fuerte.toLowerCase()}</small>`;
+  b.addEventListener('click', () => {
+    clase = id;
+    contenedor.querySelectorAll('.clase').forEach((e) => e.setAttribute('aria-pressed', String(e.dataset.clase === id)));
+  });
+  contenedor.appendChild(b);
+}
+
+// ---------- juego ----------
+let juego = null;
+// Phaser crea la escena cuando termina de arrancar, así que se busca cada vez.
+const escena = () => juego?.scene.getScene('juego');
+const hud = crearHud({ alUsar: (i) => escena()?.usar(i) });
+const controles = crearControles({
+  alAccion: () => escena()?.accion(),
+  alNumero: (i) => escena()?.usar(i),
+});
+const dpr = Math.min(2, window.devicePixelRatio || 1);
+
+async function jugar() {
+  const nombre = inputNombre.value.trim();
+  localStorage.setItem('chibi-nombre', nombre);
+  localStorage.setItem('chibi-clase', clase);
+  botonJugar.disabled = true;
+  estado.textContent = 'Conectando…';
+  try {
+    await document.fonts?.load('600 13px Fredoka').catch(() => {});
+    const { sala, callbacks } = await entrar(nombre, clase);
+    sala.onMessage('inventario', (inv) => hud.inventario(inv));
+    if (!sala.state?.semilla) await new Promise((ok) => sala.onStateChange.once(ok));
+    sala.onLeave(() => {
+      juego?.destroy(true);
+      juego = null;
+      hud.ocultar();
+      document.getElementById('tactil').hidden = true;
+      inicio.hidden = false;
+      botonJugar.disabled = false;
+      estado.textContent = 'Se perdió la conexión con el servidor. Vuelve a entrar.';
+    });
+    inicio.hidden = true;
+    hud.mostrar();
+    if (controles.esTactil) document.getElementById('tactil').hidden = false;
+    iniciarPhaser({ sala, callbacks });
+    estado.textContent = '';
+  } catch (e) {
+    console.error(e);
+    estado.textContent = 'No se pudo conectar al servidor. Intenta de nuevo en un momento.';
+    botonJugar.disabled = false;
+  }
+}
+
+function iniciarPhaser(datos) {
+  juego = new Phaser.Game({
+    type: Phaser.AUTO,
+    parent: 'juego',
+    backgroundColor: '#3d8fd8',
+    scale: { mode: Phaser.Scale.NONE, width: innerWidth * dpr, height: innerHeight * dpr, zoom: 1 / dpr },
+    render: { antialias: true },
+    banner: false,
+  });
+  juego.scene.add('juego', Juego, true, { ...datos, hud, controles, dpr });
+  if (import.meta.env.DEV) window.__chibi = { juego, escena, sala: datos.sala };
+}
+
+addEventListener('resize', () => {
+  if (!juego) return;
+  juego.scale.resize(innerWidth * dpr, innerHeight * dpr);
+  escena()?.ajustarZoom?.();
+});
+
+botonJugar.addEventListener('click', jugar);
+inputNombre.addEventListener('keydown', (e) => { if (e.key === 'Enter') jugar(); });

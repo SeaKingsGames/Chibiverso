@@ -1,0 +1,159 @@
+// Pinta cada chunk del terreno con bordes suaves: se calcula un "campo" difuminado
+// por tipo de terreno y se corta en un umbral, así las orillas salen redondeadas
+// (como los personajes) y con outline grueso donde la tierra toca el agua.
+// Corre en un web worker para no trabar el juego (ver trabajador-terreno.js).
+import { TILE, CHUNK, TERRENO } from '../../compartido/reglas.js';
+import { hash2 } from '../../compartido/mundo.js';
+
+export const LADO_CHUNK = TILE * CHUNK;
+const W = LADO_CHUNK + 2;          // 1 px de traslape por lado para que no se vean costuras
+const Q = 4;                       // los campos se calculan a 1/4 de resolución
+const MARGEN = 2;                  // casillas extra alrededor para que los bordes coincidan entre chunks
+const NQ = (CHUNK + MARGEN * 2) * (TILE / Q);
+
+const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const C = {
+  baja: rgb('#63b5ea'), honda: rgb('#3d8fd8'), tinta: rgb('#2b1d2e'), arena: rgb('#f1d899'),
+  orilla: rgb('#58a64c'), pasto: rgb('#7ccb69'), bosque: rgb('#68b95b'),
+};
+
+const esTierra = (t) => t >= TERRENO.ARENA;
+const esPasto = (t) => t === TERRENO.PASTO || t === TERRENO.BOSQUE;
+
+function campo(mundo, ox, oy, prueba) {
+  const celdas = TILE / Q;
+  const a = new Float32Array(NQ * NQ), b = new Float32Array(NQ * NQ);
+  for (let ty = 0; ty < CHUNK + MARGEN * 2; ty++) {
+    for (let tx = 0; tx < CHUNK + MARGEN * 2; tx++) {
+      if (!prueba(mundo.tile(ox + tx - MARGEN, oy + ty - MARGEN))) continue;
+      for (let j = 0; j < celdas; j++) a.fill(1, (ty * celdas + j) * NQ + tx * celdas, (ty * celdas + j) * NQ + (tx + 1) * celdas);
+    }
+  }
+  // tres pasadas de desenfoque de caja (horizontal y vertical) ≈ gaussiano
+  const r = 2, k = 1 / (r * 2 + 1);
+  for (let it = 0; it < 3; it++) {
+    for (let y = 0; y < NQ; y++) {
+      const fila = y * NQ;
+      let s = 0;
+      for (let x = -r; x <= r; x++) s += a[fila + Math.min(NQ - 1, Math.max(0, x))];
+      for (let x = 0; x < NQ; x++) {
+        b[fila + x] = s * k;
+        s += a[fila + Math.min(NQ - 1, x + r + 1)] - a[fila + Math.max(0, x - r)];
+      }
+    }
+    for (let x = 0; x < NQ; x++) {
+      let s = 0;
+      for (let y = -r; y <= r; y++) s += b[Math.min(NQ - 1, Math.max(0, y)) * NQ + x];
+      for (let y = 0; y < NQ; y++) {
+        a[y * NQ + x] = s * k;
+        s += b[Math.min(NQ - 1, y + r + 1) * NQ + x] - b[Math.max(0, y - r) * NQ + x];
+      }
+    }
+  }
+  return a;
+}
+
+const corte = (umbral, v) => {
+  const t = (v - umbral + 0.03) / 0.06;
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  return t * t * (3 - 2 * t);
+};
+
+export function pintarChunk(mundo, cx, cy, crearCanvas) {
+  const ox = cx * CHUNK, oy = cy * CHUNK;
+  const tierra = campo(mundo, ox, oy, esTierra);
+  const pasto = campo(mundo, ox, oy, esPasto);
+  const honda = campo(mundo, ox, oy, (t) => t === TERRENO.HONDA);
+  const bosque = campo(mundo, ox, oy, (t) => t === TERRENO.BOSQUE);
+
+  const canvas = crearCanvas(W, W);
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(W, W);
+  const px = img.data;
+  const desfase = MARGEN * (TILE / Q) - 0.5;   // de píxel completo a celda del campo
+
+  for (let y = 0; y < W; y++) {
+    const v = (y - 1 + 0.5) / Q + desfase;
+    const v0 = Math.max(0, Math.min(NQ - 2, Math.floor(v))), fv = v - v0;
+    for (let x = 0; x < W; x++) {
+      const u = (x - 1 + 0.5) / Q + desfase;
+      const u0 = Math.max(0, Math.min(NQ - 2, Math.floor(u))), fu = u - u0;
+      const i00 = v0 * NQ + u0, i10 = i00 + 1, i01 = i00 + NQ, i11 = i01 + 1;
+      const w00 = (1 - fu) * (1 - fv), w10 = fu * (1 - fv), w01 = (1 - fu) * fv, w11 = fu * fv;
+      const lt = tierra[i00] * w00 + tierra[i10] * w10 + tierra[i01] * w01 + tierra[i11] * w11;
+
+      let r = C.baja[0], g = C.baja[1], b = C.baja[2];
+      const hd = honda[i00] * w00 + honda[i10] * w10 + honda[i01] * w01 + honda[i11] * w11;
+      if (hd > 0.47) { const t = corte(0.5, hd); r += (C.honda[0] - r) * t; g += (C.honda[1] - g) * t; b += (C.honda[2] - b) * t; }
+      if (lt > 0.33) {
+        let t = corte(0.363, lt);   // outline de unos 3.5 px
+        r += (C.tinta[0] - r) * t; g += (C.tinta[1] - g) * t; b += (C.tinta[2] - b) * t;
+        if (lt > 0.47) {
+          const L = corte(0.5, lt);
+          r += (C.arena[0] - r) * L; g += (C.arena[1] - g) * L; b += (C.arena[2] - b) * L;
+          const ps = pasto[i00] * w00 + pasto[i10] * w10 + pasto[i01] * w01 + pasto[i11] * w11;
+          if (ps > 0.37) {
+            t = corte(0.4, ps) * L;
+            r += (C.orilla[0] - r) * t; g += (C.orilla[1] - g) * t; b += (C.orilla[2] - b) * t;
+            t = corte(0.5, ps) * L;
+            r += (C.pasto[0] - r) * t; g += (C.pasto[1] - g) * t; b += (C.pasto[2] - b) * t;
+            const bs = bosque[i00] * w00 + bosque[i10] * w10 + bosque[i01] * w01 + bosque[i11] * w11;
+            if (bs > 0.47) {
+              t = corte(0.5, bs) * L;
+              r += (C.bosque[0] - r) * t; g += (C.bosque[1] - g) * t; b += (C.bosque[2] - b) * t;
+            }
+          }
+        }
+      }
+      const p = (y * W + x) * 4;
+      px[p] = r; px[p + 1] = g; px[p + 2] = b; px[p + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  ctx.translate(1, 1);
+  detalles(ctx, mundo, ox, oy);
+  return canvas;
+}
+
+// Matitas, flores, piedritas y olas. Solo en casillas rodeadas del mismo
+// terreno, para no pintar encima de las orillas redondeadas.
+function detalles(ctx, mundo, ox, oy) {
+  const S = TILE, sem = mundo.semilla;
+  const t = (x, y) => mundo.tile(ox + x, oy + y);
+  const rodeado = (x, y, f) => f(t(x - 1, y)) && f(t(x + 1, y)) && f(t(x, y - 1)) && f(t(x, y + 1));
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 2.5;
+  for (let y = 0; y < CHUNK; y++) {
+    for (let x = 0; x < CHUNK; x++) {
+      const v = t(x, y), gx = ox + x, gy = oy + y;
+      const h = hash2(sem + 31, gx, gy);
+      const px = x * S + 6 + hash2(sem + 32, gx, gy) * 16, py = y * S + 8 + hash2(sem + 33, gx, gy) * 14;
+      if (!esTierra(v)) {
+        if (h < 0.12 && rodeado(x, y, (w) => !esTierra(w))) {
+          ctx.strokeStyle = 'rgba(255,255,255,.45)';
+          ctx.beginPath();
+          ctx.moveTo(px, py); ctx.quadraticCurveTo(px + 4, py - 4, px + 8, py); ctx.quadraticCurveTo(px + 12, py + 4, px + 16, py);
+          ctx.stroke();
+        }
+      } else if (esPasto(v) && !mundo.recurso(gx, gy) && rodeado(x, y, esPasto)) {
+        if (h < 0.22) {
+          ctx.strokeStyle = v === TERRENO.BOSQUE ? '#4e9a44' : '#5daf4f';
+          ctx.beginPath();
+          ctx.moveTo(px, py); ctx.lineTo(px + 2, py + 6); ctx.lineTo(px + 4, py + 1); ctx.lineTo(px + 6, py + 6); ctx.lineTo(px + 8, py);
+          ctx.stroke();
+        } else if (h < 0.27 && v === TERRENO.PASTO) {
+          const blanca = h < 0.245;
+          ctx.fillStyle = blanca ? '#fff6f0' : '#ffd84a';
+          for (const [a, b] of [[0, -3], [3, 0], [0, 3], [-3, 0]]) { ctx.beginPath(); ctx.arc(px + a, py + b, 2.4, 0, Math.PI * 2); ctx.fill(); }
+          ctx.fillStyle = blanca ? '#ffc23a' : '#e2702e';
+          ctx.beginPath(); ctx.arc(px, py, 1.8, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (v === TERRENO.ARENA && h < 0.18 && rodeado(x, y, esTierra)) {
+        ctx.fillStyle = '#d9bd7c';
+        ctx.beginPath(); ctx.arc(px, py, 1.8, 0, Math.PI * 2); ctx.arc(px + 6, py + 3, 1.3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+}

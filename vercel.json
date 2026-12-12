@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "cd cliente && npm install",
+  "buildCommand": "cd cliente && npm run build",
+  "outputDirectory": "cliente/dist"
+}

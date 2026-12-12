@@ -1,0 +1,370 @@
+"""Genera todo el arte de Chibiverso en SVG (personajes por capas, objetos, ítems, íconos).
+
+Todos salen de la misma base (cabeza, cuerpo, manos de bola, pies),
+así que comparten proporciones y grosor de línea.
+"""
+import os
+
+OL = "#2b1d2e"      # color del outline
+SW = 6              # grosor principal
+SW2 = 4             # grosor de detalles
+VB = "0 -24 200 254"
+OUT = os.path.join(os.path.dirname(__file__), "..", "cliente", "public", "arte")
+VO = "0 0 120 110"   # objetos: base en (60, 92)
+VI = "0 0 64 64"    # ítems
+VC = "0 0 32 32"    # íconos
+
+
+def write(rel, content):
+    path = os.path.join(OUT, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(content)
+
+
+def wrap(vb, inner, defs=""):
+    d = f"<defs>{defs}</defs>" if defs else ""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vb}">{d}'
+            f'<g stroke-linejoin="round" stroke-linecap="round">{inner}</g></svg>')
+
+
+def el(cx, cy, rx, ry, fill, sw=SW, extra=""):
+    return f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="{fill}" stroke="{OL}" stroke-width="{sw}" {extra}/>'
+
+
+def ci(cx, cy, r, fill, sw=SW, extra=""):
+    return f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{fill}" stroke="{OL}" stroke-width="{sw}" {extra}/>'
+
+
+def pa(d, fill, sw=SW, extra=""):
+    return f'<path d="{d}" fill="{fill}" stroke="{OL}" stroke-width="{sw}" {extra}/>'
+
+
+def line_ol(d, color, w):
+    """Trazo con outline: primero el borde oscuro y encima el color."""
+    return (f'<path d="{d}" fill="none" stroke="{OL}" stroke-width="{w + 6}"/>'
+            f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{w}"/>')
+
+
+def heart(cx, cy, s, fill, sw=SW2):
+    d = (f"M{cx},{cy + s * .9} C{cx - s * 1.5},{cy + s * .05} {cx - s * .95},{cy - s * 1.05} {cx},{cy - s * .35} "
+         f"C{cx + s * .95},{cy - s * 1.05} {cx + s * 1.5},{cy + s * .05} {cx},{cy + s * .9} Z")
+    return pa(d, fill, sw)
+
+
+def star(cx, cy, r, fill, sw=3, points=5, inner=.45):
+    import math
+    pts = []
+    for i in range(points * 2):
+        rr = r if i % 2 == 0 else r * inner
+        a = -math.pi / 2 + i * math.pi / points
+        pts.append(f"{cx + rr * math.cos(a):.1f},{cy + rr * math.sin(a):.1f}")
+    return f'<polygon points="{" ".join(pts)}" fill="{fill}" stroke="{OL}" stroke-width="{sw}"/>'
+
+
+def sparkle(cx, cy, r, fill):
+    return star(cx, cy, r, fill, sw=2.5, points=4, inner=.32)
+
+
+# ---------- base común ----------
+BODY = "M74,138 C70,160 70,182 72,194 Q100,204 128,194 C130,182 130,160 126,138 Z"
+HEAD = (100, 92, 62, 56)
+BANGS = ("M38,106 C30,50 66,24 100,24 C134,24 170,50 162,106 "
+         "Q158,86 150,76 Q146,92 134,94 Q132,78 122,70 Q116,88 102,90 "
+         "Q100,76 90,70 Q82,88 68,90 Q64,80 52,78 Q46,90 38,106 Z")
+
+
+def shadow():
+    return '<ellipse class="sombra" cx="100" cy="209" rx="46" ry="9" fill="#000" opacity=".16"/>'
+
+
+def feet(color):
+    return color
+
+
+def head(skin):
+    cx, cy, rx, ry = HEAD
+    return el(cx, cy, rx, ry, skin)
+
+
+def face(blush="#ff8fa3", blush_op=".55"):
+    eyes = ""
+    for x in (78, 122):
+        eyes += f'<ellipse cx="{x}" cy="103" rx="7" ry="10" fill="{OL}"/>'
+        eyes += f'<circle cx="{x + 2.5}" cy="98.5" r="3.2" fill="#fff"/>'
+        eyes += f'<circle cx="{x - 2.5}" cy="107" r="1.6" fill="#fff"/>'
+    cheeks = (f'<ellipse cx="64" cy="119" rx="8" ry="4.5" fill="{blush}" opacity="{blush_op}"/>'
+              f'<ellipse cx="136" cy="119" rx="8" ry="4.5" fill="{blush}" opacity="{blush_op}"/>')
+    mouth = f'<path d="M94,119 Q100,126 106,119" fill="none" stroke="{OL}" stroke-width="3.5"/>'
+    return f'<g class="cara">{eyes}{cheeks}{mouth}</g>'
+
+
+def hand(x, y, skin):
+    return ci(x, y, 12, skin)
+
+
+def glow(id_, color):
+    return (f'<radialGradient id="{id_}"><stop offset="0" stop-color="{color}" stop-opacity=".75"/>'
+            f'<stop offset="1" stop-color="{color}" stop-opacity="0"/></radialGradient>')
+
+
+def svg(name, defs, sombra, pies, tronco, mano_i, mano_d):
+    """Escribe el personaje completo (para menús) y cada capa por separado (para el juego).
+    Todas las capas comparten viewBox, así que se alinean solas."""
+    pie_i, pie_d = el(84, 199, 13, 8, pies), el(116, 199, 13, 8, pies)
+    body = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{VB}" class="chibi chibi-{name}">'
+            f'<defs>{defs}</defs>'
+            f'<g stroke-linejoin="round" stroke-linecap="round">'
+            f'{sombra}<g class="pies">{pie_i}{pie_d}</g>'
+            f'<g class="tronco">{tronco}</g>'
+            f'<g class="mano mano-i">{mano_i}</g>'
+            f'<g class="mano mano-d">{mano_d}</g>'
+            f'</g></svg>')
+    write(f"personajes/{name}/completo.svg", body)
+    for parte, contenido in (("pie-i", pie_i), ("pie-d", pie_d), ("tronco", tronco), ("mano-i", mano_i), ("mano-d", mano_d)):
+        write(f"personajes/{name}/{parte}.svg", wrap(VB, contenido, defs))
+    return body
+
+
+# ---------- Guerrero ----------
+def guerrero():
+    skin, hair, tunic, steel, steel_d, gold, wood = "#f5c39b", "#6b3f24", "#cf4a3f", "#c9d2dc", "#8e9bab", "#f2c14e", "#b0743f"
+    tronco = (
+        pa(BODY, tunic) +
+        pa("M80,146 Q100,156 120,146 L123,170 Q100,178 77,170 Z", steel, SW2) +
+        f'<rect x="72" y="177" width="56" height="9" rx="3" fill="#6b3f24" stroke="{OL}" stroke-width="{SW2}"/>' +
+        f'<rect x="94" y="175.5" width="12" height="12" rx="2" fill="{gold}" stroke="{OL}" stroke-width="3"/>' +
+        head(skin) + pa(BANGS, hair) + face() +
+        pa("M96,28 C90,6 108,-14 136,-10 C128,-2 126,4 128,14 C118,10 110,16 108,28 Z", "#e2483d") +
+        pa("M38,88 C34,42 66,22 100,22 C134,22 166,42 162,88 Z", steel) +
+        f'<path d="M100,25 L100,72" stroke="{steel_d}" stroke-width="5" fill="none"/>' +
+        f'<path d="M58,38 Q48,52 46,70" stroke="#fff" stroke-width="5" fill="none" opacity=".6"/>' +
+        pa("M35,78 Q100,64 165,78 L165,93 Q100,80 35,93 Z", steel_d, 5) +
+        "".join(ci(x, y, 2.6, steel, 2.5) for x, y in ((50, 82), (75, 76.5), (125, 76.5), (150, 82)))
+    )
+    mano_d = (
+        f'<g transform="translate(138,166) rotate(22)">'
+        f'{pa("M-6,-14 L-6,-78 L0,-92 L6,-78 L6,-14 Z", "#e6ecf2", 5)}'
+        f'<path d="M0,-20 L0,-76" stroke="#aab6c4" stroke-width="2.5"/>'
+        f'<rect x="-17" y="-19" width="34" height="8" rx="3" fill="{gold}" stroke="{OL}" stroke-width="{SW2}"/>'
+        f'<rect x="-4" y="-11" width="8" height="22" rx="3" fill="#6b3f24" stroke="{OL}" stroke-width="{SW2}"/>'
+        f'{ci(0, 15, 5, gold, SW2)}</g>' + hand(138, 166, skin)
+    )
+    # la mano queda detrás del escudo: así se ve sujeto, no al lado
+    mano_i = (hand(62, 170, skin) + ci(60, 172, 27, steel) + ci(60, 172, 19, wood, SW2) +
+              f'<path d="M60,154 L60,190 M42,172 L78,172" stroke="#8a5530" stroke-width="3"/>' +
+              ci(60, 172, 7, steel, SW2))
+    return svg("guerrero", "", shadow(), feet("#5a3a28"), tronco, mano_i, mano_d)
+
+
+# ---------- Sanadora ----------
+def sanadora():
+    skin, hair, robe, green, gold, wood = "#fcd9bf", "#f5a9c8", "#f7f3ec", "#4fb874", "#ecc04f", "#a8743f"
+    tronco = (
+        pa("M40,96 C30,146 40,180 56,186 Q68,178 68,150 L132,150 Q132,178 144,186 C160,180 170,146 160,96 Z", hair) +
+        pa(BODY, robe) +
+        pa("M84,146 L92,146 L92,197 L84,195 Z", green, SW2) + pa("M108,146 L116,146 L116,195 L108,197 Z", green, SW2) +
+        heart(100, 166, 6, green, 3) +
+        head(skin) + pa(BANGS, hair) +
+        pa("M40,100 C36,124 40,146 48,156 Q56,150 54,128 Q52,112 50,100 Z", hair, SW2) +
+        pa("M160,100 C164,124 160,146 152,156 Q144,150 146,128 Q148,112 150,100 Z", hair, SW2) +
+        face() +
+        line_ol("M48,70 Q100,44 152,70", gold, 6) +
+        heart(100, 56, 9, "#62d58a")
+    )
+    mano_d = (
+        f'<circle cx="147" cy="52" r="30" fill="url(#san-brillo)"/>' +
+        f'<rect x="142" y="66" width="10" height="138" rx="5" fill="{wood}" stroke="{OL}" stroke-width="5"/>' +
+        f'<circle cx="147" cy="52" r="17" fill="none" stroke="{OL}" stroke-width="12"/>' +
+        f'<circle cx="147" cy="52" r="17" fill="none" stroke="{gold}" stroke-width="6"/>' +
+        heart(147, 53, 8, "#62d58a") +
+        hand(147, 168, skin)
+    )
+    mano_i = hand(58, 168, skin) + sparkle(44, 146, 7, "#9af0b4")
+    defs = glow("san-brillo", "#7dffa8")
+    return svg("sanadora", defs, shadow(), feet("#c9a46a"), tronco, mano_i, mano_d)
+
+
+# ---------- Mago ----------
+def mago():
+    skin, hair, robe, hat, gold = "#f0c4a2", "#ece9f7", "#4b58cf", "#7151dc", "#ffd54f"
+    tronco = (
+        pa(BODY, robe) +
+        pa("M72,186 Q100,196 128,186 L128,194 Q100,204 72,194 Z", gold, SW2) +
+        star(100, 162, 8, gold) +
+        head(skin) + f'<g clip-path="url(#mag-corte)">{pa(BANGS, hair)}</g>' + face() +
+        el(100, 72, 80, 15, hat) +
+        pa("M40,72 C52,40 78,10 98,-4 C110,-15 128,-18 142,-8 C128,-5 118,3 114,15 C130,38 150,58 160,72 Q100,86 40,72 Z", hat) +
+        pa("M46,62 Q100,76 154,62 L160,72 Q100,86 40,72 Z", "#4a2fa3", SW2) +
+        star(88, 34, 6, gold) + star(116, 46, 4.5, gold) + star(104, 12, 4, gold)
+    )
+    mano_i = (
+        f'<circle cx="56" cy="136" r="30" fill="url(#mag-brillo)"/>' +
+        ci(56, 136, 13, "#86e6ff", 5) +
+        f'<circle cx="51" cy="131" r="4" fill="#fff" opacity=".9"/>' +
+        sparkle(34, 120, 6, "#c7f4ff") + sparkle(38, 160, 5, "#c7f4ff") +
+        hand(60, 170, skin)
+    )
+    mano_d = (line_ol("M138,170 L160,132", "#8a5a2b", 5) + star(161, 128, 9, gold) + hand(138, 168, skin))
+    defs = glow("mag-brillo", "#7ae3ff") + '<clipPath id="mag-corte"><rect x="0" y="58" width="200" height="200"/></clipPath>'
+    return svg("mago", defs, shadow(), feet("#3b2a5c"), tronco, mano_i, mano_d)
+
+
+# ---------- Arquero ----------
+def arquero():
+    skin, hair, tunic, hood, hood_d, leather = "#d99a6c", "#8a4b2a", "#55a861", "#3f8f4f", "#2f6e3c", "#8a5a2b"
+    quiver = (
+        f'<g transform="translate(156,84) rotate(30)">'
+        + "".join(
+            f'<path d="M{x},-48 L{x},-82" stroke="{OL}" stroke-width="7"/><path d="M{x},-48 L{x},-82" stroke="#e8dcc4" stroke-width="3"/>'
+            + pa(f"M{x},-80 L{x - 6},-92 L{x},-88 L{x + 6},-92 Z", c, 3)
+            for x, c in ((-7, "#e2483d"), (0, "#fff"), (7, "#e2483d")))
+        + f'<rect x="-12" y="-52" width="24" height="78" rx="7" fill="{leather}" stroke="{OL}" stroke-width="{SW}"/>'
+        + f'<path d="M-12,-40 L12,-40" stroke="{OL}" stroke-width="3"/></g>'
+    )
+    tronco = (
+        pa("M34,104 C26,46 66,16 108,18 C134,19 156,10 178,2 C168,22 172,42 168,62 C174,80 172,96 166,106 Z", hood) +
+        quiver +
+        pa(BODY, tunic) +
+        line_ol("M80,142 L124,188", leather, 6) +
+        f'<rect x="72" y="177" width="56" height="9" rx="3" fill="{leather}" stroke="{OL}" stroke-width="{SW2}"/>' +
+        head(skin) + pa(BANGS, hair) +
+        pa("M37,96 C33,44 66,24 100,24 C134,24 167,44 163,96 Q156,76 138,70 Q100,60 62,70 Q44,76 37,96 Z", hood) +
+        f'<path d="M62,70 Q100,60 138,70" stroke="{hood_d}" stroke-width="4" fill="none"/>' +
+        face("#e0707a", ".5")
+    )
+    mano_i = (
+        f'<path d="M84,120 L84,216" stroke="{OL}" stroke-width="2.5"/>' +
+        line_ol("M84,120 Q40,168 84,216", "#a8692f", 7) +
+        ci(84, 120, 4, "#a8692f", 3) + ci(84, 216, 4, "#a8692f", 3) +
+        hand(63, 168, skin)
+    )
+    mano_d = hand(138, 168, skin)
+    return svg("arquero", "", shadow(), feet("#6b4426"), tronco, mano_i, mano_d)
+
+
+# ---------- Científica ----------
+def cientifica():
+    skin, hair, coat, shirt, brass, glass, liquid = "#8d5a3b", "#2bb3a3", "#f3f5f7", "#7b5be0", "#e0a945", "#e3f7ff", "#7be36b"
+    tronco = (
+        ci(100, 32, 19, hair) +
+        pa("M38,98 C30,138 44,152 62,148 L138,148 C156,152 170,138 162,98 Z", hair) +
+        pa(BODY, coat) +
+        pa("M88,140 L100,172 L112,140 Z", shirt, SW2) +
+        f'<path d="M88,142 L96,180 M112,142 L104,180" stroke="{OL}" stroke-width="3" fill="none"/>' +
+        f'<rect x="108" y="174" width="13" height="11" rx="2" fill="#dfe5ea" stroke="{OL}" stroke-width="3"/>' +
+        f'<path d="M112,174 L112,166" stroke="{OL}" stroke-width="6"/><path d="M112,174 L112,166" stroke="#f05a5a" stroke-width="2.5"/>' +
+        head(skin) + pa(BANGS, hair) + face("#ff9aa8", ".45") +
+        line_ol("M42,78 Q100,58 158,78", "#4a3b52", 6) +
+        f'<rect x="92" y="64" width="16" height="8" rx="3" fill="{brass}" stroke="{OL}" stroke-width="3"/>' +
+        ci(80, 70, 14, brass, 5) + ci(80, 70, 8.5, "#9fe4ff", 3) + '<circle cx="77" cy="67" r="2.6" fill="#fff"/>' +
+        ci(120, 70, 14, brass, 5) + ci(120, 70, 8.5, "#9fe4ff", 3) + '<circle cx="117" cy="67" r="2.6" fill="#fff"/>'
+    )
+    mano_d = (
+        ci(167, 104, 4, liquid, 3) + ci(173, 93, 3.2, liquid, 3) + ci(168, 83, 2.6, liquid, 3) +
+        f'<rect x="150" y="120" width="12" height="24" fill="{glass}" stroke="{OL}" stroke-width="5"/>' +
+        f'<rect x="147" y="115" width="18" height="7" rx="3" fill="{glass}" stroke="{OL}" stroke-width="{SW2}"/>' +
+        f'<circle cx="156" cy="154" r="16" fill="{glass}"/>' +
+        f'<path d="M140.5,157 A16,16 0 0 0 171.5,157 Z" fill="{liquid}"/>' +
+        f'<circle cx="156" cy="154" r="16" fill="none" stroke="{OL}" stroke-width="5"/>' +
+        '<circle cx="150" cy="148" r="3" fill="#fff" opacity=".9"/>' +
+        hand(156, 171, skin)
+    )
+    mano_i = hand(60, 168, skin)
+    return svg("cientifica", "", shadow(), feet("#3d3550"), tronco, mano_i, mano_d)
+
+
+# ---------- Árbol ----------
+def arbol():
+    blobs = [(100, 74, 46), (62, 102, 34), (138, 102, 34), (100, 118, 40), (70, 66, 28), (130, 66, 28)]
+    outline = "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{OL}" stroke="{OL}" stroke-width="{SW * 2}"/>' for x, y, r in blobs)
+    dark = "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#3f9a4a"/>' for x, y, r in blobs)
+    light = "".join(f'<circle cx="{x}" cy="{y - 6}" r="{r - 5}" fill="#5cc062"/>' for x, y, r in blobs)
+    shine = "".join(f'<circle cx="{x - r * .35}" cy="{y - r * .45}" r="{r * .22}" fill="#8fe08a"/>' for x, y, r in blobs[:3])
+    fruit = "".join(ci(x, y, 6, "#ee5a4f", 3) + f'<circle cx="{x - 2}" cy="{y - 2}" r="1.8" fill="#fff"/>'
+                    for x, y in ((74, 96), (126, 84), (108, 124), (58, 120)))
+    body = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{VB}" class="arbol">'
+            f'<g stroke-linejoin="round" stroke-linecap="round">'
+            f'<ellipse cx="100" cy="209" rx="58" ry="10" fill="#000" opacity=".16"/>'
+            + pa("M88,140 C88,170 86,190 76,206 Q100,212 124,206 C114,190 112,170 112,140 Z", "#8b5a34")
+            + f'<path d="M100,170 Q96,184 92,196" stroke="#6e4426" stroke-width="3" fill="none"/>'
+            + f'<g class="copa">{outline}{dark}{light}{shine}{fruit}</g>'
+            + '</g></svg>')
+    write("objetos/arbol.svg", body)
+    return body
+
+
+def canopy(blobs, dark="#3f9a4a", light="#5cc062", sw=SW * 2):
+    outline = "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{OL}" stroke="{OL}" stroke-width="{sw}"/>' for x, y, r in blobs)
+    d = "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{dark}"/>' for x, y, r in blobs)
+    l = "".join(f'<circle cx="{x}" cy="{y - 4}" r="{r - 4}" fill="{light}"/>' for x, y, r in blobs)
+    return outline + d + l
+
+
+def objetos():
+    sombra = lambda rx: f'<ellipse cx="60" cy="93" rx="{rx}" ry="7" fill="#000" opacity=".14"/>'
+    roca = (sombra(46) +
+            pa("M16,90 C6,66 20,36 50,30 C80,24 108,42 106,70 C105,84 98,92 84,92 L28,92 Z", "#aab4c0") +
+            '<path d="M28,64 C28,48 42,38 58,38 C48,46 42,56 40,72 Z" fill="#cdd5de"/>' +
+            f'<path d="M76,46 L82,60 L75,73" stroke="{OL}" stroke-width="3" fill="none"/>' +
+            el(100, 87, 10, 6.5, "#97a2b0", SW2))
+    write("objetos/roca.svg", wrap(VO, roca))
+    bayas = "".join(ci(x, y, 5.5, "#d6336c", 3) + f'<circle cx="{x - 1.8}" cy="{y - 1.8}" r="1.6" fill="#fff"/>'
+                    for x, y in ((42, 66), (68, 52), (82, 76), (54, 84), (62, 68), (32, 82)))
+    arbusto = sombra(46) + canopy([(60, 60, 26), (34, 74, 20), (86, 74, 20), (60, 80, 22)]) + bayas
+    write("objetos/arbusto.svg", wrap(VO, arbusto))
+    tocon = (sombra(30) +
+             pa("M40,70 L39,88 Q60,97 81,88 L80,70 Z", "#8b5a34") +
+             pa("M39,88 Q32,92 30,94 L44,93 Z", "#8b5a34", SW2) + pa("M81,88 Q88,92 90,94 L76,93 Z", "#8b5a34", SW2) +
+             el(60, 70, 20, 8, "#dcae72") +
+             '<ellipse cx="60" cy="70" rx="11" ry="4" fill="none" stroke="#a8763f" stroke-width="2.5"/>')
+    write("objetos/tocon.svg", wrap(VO, tocon))
+
+
+def items():
+    madera = (f'<g transform="rotate(-18 32 34)">' +
+              f'<rect x="8" y="22" width="44" height="22" rx="10" fill="#a8693a" stroke="{OL}" stroke-width="4"/>' +
+              f'<path d="M16,29 L36,29 M20,37 L40,37" stroke="#7d4a25" stroke-width="2.5"/>' +
+              el(50, 33, 8, 11, "#e2b37a", 4) +
+              '<ellipse cx="50" cy="33" rx="3.5" ry="5" fill="none" stroke="#a8763f" stroke-width="2"/></g>')
+    write("items/madera.svg", wrap(VI, madera))
+    piedra = (pa("M10,48 C6,32 18,16 34,16 C52,16 60,30 56,44 C54,52 46,54 38,54 L16,54 Z", "#aab4c0", 4) +
+              '<path d="M18,38 C18,28 26,22 36,22 C30,28 26,34 25,44 Z" fill="#cdd5de"/>')
+    write("items/piedra.svg", wrap(VI, piedra))
+    baya = (pa("M32,16 C36,8 46,6 50,10 C44,12 38,14 32,16 Z", "#4fae5a", 3) +
+            f'<path d="M32,16 L32,24" stroke="{OL}" stroke-width="3"/>' +
+            "".join(ci(x, y, 10, "#d6336c", 4) + f'<circle cx="{x - 3}" cy="{y - 3}" r="2.6" fill="#fff"/>'
+                    for x, y in ((32, 28), (22, 42), (42, 42))))
+    write("items/baya.svg", wrap(VI, baya))
+
+
+def iconos():
+    write("iconos/vida.svg", wrap(VC, heart(16, 17, 9, "#ef4b5a", 2.5)))
+    comida = (f'<rect x="17" y="17" width="6" height="11" rx="2" transform="rotate(-45 20 22)" fill="#fff6e8" stroke="{OL}" stroke-width="2.5"/>' +
+              ci(26, 25, 3, "#fff6e8", 2.5) + ci(23, 28, 3, "#fff6e8", 2.5) +
+              el(13, 13, 10, 8.5, "#d98b4a", 2.5, 'transform="rotate(-45 13 13)"') +
+              '<circle cx="10" cy="10" r="2.4" fill="#f2b27a"/>')
+    write("iconos/comida.svg", wrap(VC, comida))
+    agua = (pa("M16,3 C11,11 6,16 6,21 A10,10 0 0 0 26,21 C26,16 21,11 16,3 Z", "#4aa8f0", 2.5) +
+            '<path d="M11,21 C11,18 12.5,16 14,14" stroke="#fff" stroke-width="2.5" fill="none" opacity=".85"/>')
+    write("iconos/agua.svg", wrap(VC, agua))
+
+
+if __name__ == "__main__":
+    pieces = [guerrero(), sanadora(), mago(), arquero(), cientifica(), arbol()]
+    objetos(); items(); iconos()
+    # hoja de prueba con todo junto (no se publica)
+    inner = ""
+    for i, p in enumerate(pieces):
+        inner += f'<g transform="translate({i * 210},0)">{p.replace("<svg ", "<svg width=\"200\" height=\"254\" ", 1)}</g>'
+    extra = ""
+    for i, rel in enumerate(["objetos/roca.svg", "objetos/arbusto.svg", "objetos/tocon.svg"]):
+        c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="120" height="110" ', 1)
+        extra += f'<g transform="translate({i * 130},270)">{c}</g>'
+    for i, rel in enumerate(["items/madera.svg", "items/piedra.svg", "items/baya.svg", "iconos/vida.svg", "iconos/comida.svg", "iconos/agua.svg"]):
+        c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="64" height="64" ', 1)
+        extra += f'<g transform="translate({420 + i * 80},290)">{c}</g>'
+    with open(os.path.join(os.path.dirname(__file__), "hoja.svg"), "w") as f:
+        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{len(pieces) * 210}" height="390">'
+                f'<rect width="100%" height="100%" fill="#bfe6a0"/>{inner}{extra}</svg>')
+    print("ok")

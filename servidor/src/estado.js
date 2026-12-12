@@ -1,0 +1,28 @@
+// Lo que se sincroniza solo con todos los jugadores (Colyseus manda los cambios).
+import { schema, t } from '@colyseus/schema';
+
+export const Jugador = schema({
+  nombre: t.string(),
+  clase: t.string(),
+  x: t.number(),
+  y: t.number(),
+  dir: t.int8(),      // -1 izquierda, 1 derecha
+  mov: t.boolean(),   // caminando
+  vida: t.uint8(),
+  comida: t.uint8(),
+  agua: t.uint8(),
+}, 'Jugador');
+
+export const Drop = schema({
+  item: t.string(),
+  n: t.uint8(),
+  x: t.number(),
+  y: t.number(),
+}, 'Drop');
+
+export const EstadoMundo = schema({
+  semilla: t.uint32(),
+  jugadores: t.map(Jugador),
+  drops: t.map(Drop),
+  agotados: t.map('uint8'),   // id del recurso -> 1 mientras no reaparece
+}, 'EstadoMundo');

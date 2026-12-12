@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#7ccb69">
+  <title>Chibiverso</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div id="juego"></div>
+
+  <div id="hud" hidden>
+    <div class="stats">
+      <div class="stat" data-stat="vida"><img src="/arte/iconos/vida.svg" alt="Vida"><div class="barra"><i></i></div><b>100</b></div>
+      <div class="stat" data-stat="comida"><img src="/arte/iconos/comida.svg" alt="Comida"><div class="barra"><i></i></div><b>100</b></div>
+      <div class="stat" data-stat="agua"><img src="/arte/iconos/agua.svg" alt="Agua"><div class="barra"><i></i></div><b>100</b></div>
+    </div>
+    <div class="jugadores" id="jugadores"></div>
+    <div class="barra-objetos" id="inventario" aria-label="Inventario"></div>
+  </div>
+
+  <div id="tactil" hidden>
+    <div class="joystick" id="joystick"><div class="palanca"></div></div>
+    <button class="accion" id="accion" type="button">Golpear</button>
+  </div>
+
+  <div id="aviso" role="status" aria-live="polite"></div>
+
+  <section id="inicio">
+    <div class="caja">
+      <h1>Chibiverso</h1>
+      <p class="sub">Elige tu personaje y entra a la isla</p>
+      <div class="clases" id="clases"></div>
+      <label class="nombre">
+        <span>Tu nombre</span>
+        <input id="nombre" maxlength="16" autocomplete="nickname" placeholder="Viajero">
+      </label>
+      <button id="jugar" type="button" class="jugar">Jugar</button>
+      <p class="estado" id="estado"></p>
+      <p class="ayuda">PC: WASD o flechas para moverte · Espacio para golpear o beber · 1–0 para comer</p>
+    </div>
+  </section>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

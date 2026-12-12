@@ -1,0 +1,69 @@
+:root {
+  --tinta: #2b1d2e;
+  --crema: #fff8ec;
+  --pasto: #7ccb69;
+  --boton: #ffcf4a;
+  --borde: 4px solid var(--tinta);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; font-family: Nunito, system-ui, sans-serif; color: var(--tinta); touch-action: none; -webkit-user-select: none; user-select: none; }
+#juego { position: fixed; inset: 0; }
+#juego canvas { display: block; }
+[hidden] { display: none !important; }
+
+/* ---------- inicio ---------- */
+#inicio { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: #9fdc86; touch-action: pan-y; }
+#inicio .caja { width: min(760px, 100%); background: var(--crema); border: var(--borde); border-radius: 28px; padding: 24px; box-shadow: 0 8px 0 var(--tinta); text-align: center; }
+#inicio h1 { font-family: Fredoka, sans-serif; font-weight: 700; font-size: clamp(36px, 8vw, 56px); line-height: 1; margin: 0; letter-spacing: 1px; }
+#inicio .sub { margin: 8px 0 18px; font-size: 17px; }
+.clases { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.clase { appearance: none; border: var(--borde); border-radius: 18px; background: #e9f7df; padding: 8px 4px 10px; cursor: pointer; font: inherit; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 44px; transition: transform .12s; }
+.clase img { width: 100%; max-width: 110px; aspect-ratio: 200 / 254; }
+.clase b { font-family: Fredoka, sans-serif; font-size: 17px; font-weight: 600; }
+.clase small { font-size: 12px; line-height: 1.2; color: #4a3550; }
+.clase[aria-pressed="true"] { background: var(--boton); transform: translateY(-4px); box-shadow: 0 4px 0 var(--tinta); }
+.clase:focus-visible, .jugar:focus-visible, .nombre input:focus-visible { outline: 3px solid #1d6fd1; outline-offset: 2px; }
+.nombre { display: flex; flex-direction: column; gap: 4px; margin: 18px auto 0; max-width: 320px; text-align: left; font-weight: 800; }
+.nombre input { font: inherit; font-size: 18px; padding: 10px 14px; border: var(--borde); border-radius: 14px; background: #fff; color: var(--tinta); }
+.jugar { margin-top: 16px; font-family: Fredoka, sans-serif; font-size: 24px; font-weight: 700; padding: 12px 48px; border: var(--borde); border-radius: 18px; background: var(--boton); color: var(--tinta); cursor: pointer; box-shadow: 0 5px 0 var(--tinta); min-height: 52px; }
+.jugar:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--tinta); }
+.jugar:disabled { opacity: .6; cursor: wait; }
+.estado { min-height: 22px; margin: 10px 0 0; font-weight: 800; }
+.ayuda { margin: 6px 0 0; font-size: 13px; color: #4a3550; }
+@media (max-width: 560px) {
+  .clases { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #inicio .caja { padding: 18px 14px; }
+}
+
+/* ---------- HUD ---------- */
+#hud { position: fixed; inset: 0; pointer-events: none; }
+.stats { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; display: flex; flex-direction: column; gap: 6px; background: rgba(255, 248, 236, .97); border: 3px solid var(--tinta); border-radius: 16px; padding: 8px 10px; }
+.stat { display: flex; align-items: center; gap: 6px; }
+.stat img { width: 22px; height: 22px; }
+.stat .barra { width: clamp(80px, 22vw, 140px); height: 12px; border: 2.5px solid var(--tinta); border-radius: 8px; background: #e8dccb; overflow: hidden; }
+.stat .barra i { display: block; height: 100%; width: 100%; transition: width .3s; }
+.stat[data-stat="vida"] i { background: #ef4b5a; }
+.stat[data-stat="comida"] i { background: #e8913f; }
+.stat[data-stat="agua"] i { background: #3d9be9; }
+.stat b { font-family: Fredoka, sans-serif; font-size: 14px; width: 28px; text-align: right; }
+.stat.bajo b { color: #c2283a; }
+.jugadores { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; background: rgba(255, 248, 236, .92); border: 3px solid var(--tinta); border-radius: 14px; padding: 6px 12px; font-family: Fredoka, sans-serif; font-size: 15px; }
+.barra-objetos { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 4px; pointer-events: auto; }
+.casilla { --t: min(46px, calc((100vw - 60px) / 10)); width: var(--t); height: var(--t); border: 3px solid var(--tinta); border-radius: 10px; background: rgba(255, 248, 236, .92); position: relative; display: grid; place-items: center; padding: 0; cursor: pointer; font: inherit; color: inherit; }
+.casilla img { width: 72%; height: 72%; }
+.casilla .n { position: absolute; right: 2px; bottom: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 13px; text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff; }
+.casilla .k { position: absolute; left: 3px; top: 0; font-size: 10px; font-weight: 800; color: #7a6a80; }
+.casilla.comible { background: #fff2c4; }
+.casilla:disabled { cursor: default; }
+
+/* ---------- controles táctiles ---------- */
+#tactil { position: fixed; inset: 0; pointer-events: none; }
+.joystick { position: absolute; left: 22px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 62px); width: 128px; height: 128px; border-radius: 50%; background: rgba(255, 248, 236, .35); border: 3px solid rgba(43, 29, 46, .55); pointer-events: auto; touch-action: none; }
+.joystick .palanca { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: var(--crema); border: 4px solid var(--tinta); }
+.accion { position: absolute; right: 22px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 74px); width: 96px; height: 96px; border-radius: 50%; border: 4px solid var(--tinta); background: var(--boton); font-family: Fredoka, sans-serif; font-weight: 700; font-size: 17px; color: var(--tinta); pointer-events: auto; touch-action: none; box-shadow: 0 5px 0 var(--tinta); }
+.accion:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--tinta); }
+.accion.apagado { opacity: .5; }
+
+/* ---------- avisos ---------- */
+#aviso { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); pointer-events: none; font-family: Fredoka, sans-serif; font-size: 20px; font-weight: 600; background: var(--crema); border: 3px solid var(--tinta); border-radius: 14px; padding: 8px 16px; opacity: 0; transition: opacity .25s; text-align: center; max-width: 90vw; }
+#aviso.ver { opacity: 1; }
