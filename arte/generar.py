@@ -336,6 +336,23 @@ def items():
             "".join(ci(x, y, 10, "#d6336c", 4) + f'<circle cx="{x - 3}" cy="{y - 3}" r="2.6" fill="#fff"/>'
                     for x, y in ((32, 28), (22, 42), (42, 42))))
     write("items/baya.svg", wrap(VI, baya))
+    mango = line_ol("M18,52 L44,14", "#a8693a", 6)
+    hacha = (mango +
+             pa("M33,13 L42,6 C54,2 64,12 61,25 C59,34 50,38 43,33 L37,24 Z", "#b9c3cf", 4) +
+             pa("M36,10 L30,6 L26,12 L32,16 Z", "#8e9bab", 3) +
+             '<path d="M54,10 C59,14 60,20 58,26" stroke="#fff" stroke-width="2.5" fill="none" opacity=".8"/>')
+    write("items/hacha.svg", wrap(VI, hacha))
+    pico = (mango +
+            pa("M8,26 C18,4 46,0 62,14 C52,12 46,16 42,22 C34,14 20,16 8,26 Z", "#b9c3cf", 4) +
+            '<path d="M24,14 C32,10 42,9 50,10" stroke="#fff" stroke-width="2.5" fill="none" opacity=".8"/>')
+    write("items/pico.svg", wrap(VI, pico))
+    jugo = (f'<path d="M38,4 L34,20" stroke="{OL}" stroke-width="7"/><path d="M38,4 L34,20" stroke="#ff6fa8" stroke-width="3"/>' +
+            pa("M16,18 L48,18 L44,56 Q32,60 20,56 Z", "#e9f6ff", 4) +
+            '<path d="M18.6,30 L45.4,30 L43.2,54 Q32,58 20.8,54 Z" fill="#c2367a"/>' +
+            f'<path d="M16,18 L48,18 L44,56 Q32,60 20,56 Z" fill="none" stroke="{OL}" stroke-width="4"/>' +
+            '<path d="M22,34 L23,50" stroke="#fff" stroke-width="3" opacity=".7"/>' +
+            ci(30, 42, 2.4, "#ff9fc8", 0) + ci(37, 47, 1.8, "#ff9fc8", 0))
+    write("items/jugo.svg", wrap(VI, jugo))
 
 
 def iconos():
@@ -379,7 +396,7 @@ if __name__ == "__main__":
     for i, rel in enumerate(["objetos/roca.svg", "objetos/arbusto.svg", "objetos/tocon.svg"]):
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="120" height="110" ', 1)
         extra += f'<g transform="translate({i * 130},270)">{c}</g>'
-    for i, rel in enumerate(["items/madera.svg", "items/piedra.svg", "items/baya.svg", "iconos/vida.svg", "iconos/comida.svg", "iconos/agua.svg"]):
+    for i, rel in enumerate(["items/madera.svg", "items/piedra.svg", "items/baya.svg", "items/hacha.svg", "items/pico.svg", "items/jugo.svg", "iconos/vida.svg", "iconos/comida.svg", "iconos/agua.svg"]):
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="64" height="64" ', 1)
         extra += f'<g transform="translate({420 + i * 80},290)">{c}</g>'
     with open(os.path.join(os.path.dirname(__file__), "hoja.svg"), "w") as f:

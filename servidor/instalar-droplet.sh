@@ -32,7 +32,8 @@ pm2 save
 pm2 startup systemd -u "$(whoami)" --hp "$HOME" >/dev/null 2>&1 || true
 
 echo "== Caddy (HTTPS automático)"
-if ss -ltnp 2>/dev/null | grep -E ':(80|443)\s' | grep -qv caddy; then
+OCUPADO="$(ss -ltnpH 2>/dev/null | grep -E ':(80|443)\s' | grep -v caddy || true)"
+if [ -n "$OCUPADO" ]; then
   echo "Ojo: otro programa ya usa el puerto 80 o 443 (por ejemplo nginx)."
   echo "El juego ya corre en el puerto $PUERTO; agrega un proxy hacia él en ese programa (ver LEEME)."
   exit 0

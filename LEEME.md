@@ -3,10 +3,12 @@
 Juego multijugador 2D top-down de mundo abierto y supervivencia, con personajes chibi.
 Se juega en el navegador (PC y celular).
 
-**Versión 0.2:** una isla generada con semilla, 5 clases para elegir, movimiento libre en
+**Versión 0.3:** una isla generada con semilla, 5 clases para elegir, movimiento libre en
 2 direcciones, multijugador en tiempo real, recolección (árboles, rocas, arbustos),
 objetos que caen al suelo, inventario de 10 casillas, comer, beber y stats de vida, comida y agua.
 El progreso se guarda en el servidor, se puede instalar como app y en celular se juega en horizontal.
+Crafteo (tecla C): hacha y pico de piedra con durabilidad, y jugo de bayas. Los recursos muestran una
+barra con lo que les falta al golpearlos.
 
 En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss://chibiverso.duckdns.org`.
 
@@ -40,6 +42,9 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   *Instalar app*; en iPhone se explica cómo agregarlo a inicio. Instalada abre en pantalla completa y horizontal.
 - **Horizontal en celular.** En el navegador pide pantalla completa y gira a horizontal donde se puede
   (Android); si el celular está vertical se muestra un aviso para girarlo.
+- **Crafteo y herramientas.** Las recetas están en `compartido/reglas.js` (`RECETAS`); el servidor revisa
+  materiales y espacio. Las herramientas se usan solas al golpear su recurso: quitan 2 de vida en vez de 1,
+  sueltan 1 material extra y se gastan (40 usos). Árbol: 4 de vida; roca: 6; arbusto: 1.
 - **Terreno suave.** Cada chunk (16×16 casillas) se pinta en un web worker con bordes redondeados
   y outline donde la tierra toca el agua, para que combine con los personajes.
 
@@ -93,6 +98,18 @@ Para probar el multijugador abre dos pestañas. Desde el celular en la misma red
    ```bash
    cd ~/Chibiverso && git pull && cd servidor && sudo bash instalar-droplet.sh chibiverso.duckdns.org
    ```
+
+   **Actualización automática (una sola vez):** en la consola del droplet corre
+
+   ```bash
+   cd ~/Chibiverso/servidor && sudo bash preparar-auto-actualizacion.sh chibiverso.duckdns.org
+   ```
+
+   Copia el bloque que muestra (la llave) y pégalo en GitHub: *Settings › Secrets and variables › Actions ›
+   New repository secret*, nombre `DROPLET_SSH_KEY`. Desde entonces, cada cambio en `servidor/` o
+   `compartido/` que llegue a `main` actualiza el droplet solo (*Actions › Actualizar servidor*). La llave
+   solo puede ejecutar la actualización; no da acceso a la consola. También puedes lanzarla a mano con
+   *Run workflow*.
 
    **Datos de los jugadores:** viven en `servidor/datos/` del droplet (`chibiverso.db` y `secreto.txt`).
    `git pull` no los toca. No borres `secreto.txt`: sin él, nadie podría recuperar su partida.

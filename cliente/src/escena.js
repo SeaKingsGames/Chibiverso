@@ -135,11 +135,16 @@ export class Juego extends Phaser.Scene {
   conectarMensajes() {
     const { sala } = this;
     sala.onMessage('corregir', ({ x, y }) => { if (this.local) { this.local.x = x; this.local.y = y; } });
-    sala.onMessage('golpe', ({ id, quien }) => {
+    sala.onMessage('golpe', ({ id, quien, vida, max, herramienta }) => {
       const r = this.recursos.get(id);
-      if (r) this.sacudir(r);
-      if (quien !== sala.sessionId) this.jugadores.get(quien)?.golpear();
+      if (r) { this.sacudir(r); this.barraVida(r, vida, max); }
+      if (quien !== sala.sessionId) this.jugadores.get(quien)?.golpear(herramienta);
     });
+    sala.onMessage('crafteado', ({ item, n }) => {
+      if (this.local) textoFlotante(this, this.local.x, this.local.y - 74, `+${n} ${ITEMS[item].nombre}`, '#ffe27a');
+    });
+    sala.onMessage('roto', ({ item }) => this.hud.aviso(`Se rompió tu ${ITEMS[item].nombre.toLowerCase()}`));
+    sala.onMessage('aviso', ({ texto }) => this.hud.aviso(texto));
     sala.onMessage('recogido', ({ item, n }) => {
       if (this.local) textoFlotante(this, this.local.x, this.local.y - 74, `+${n} ${ITEMS[item].nombre}`);
     });
@@ -167,6 +172,31 @@ export class Juego extends Phaser.Scene {
     const fuera = this.agotados.has(r.rec.id);
     r.img.setVisible(!fuera);
     if (r.tocon) r.tocon.setVisible(fuera);
+  }
+
+  // Barrita sobre el recurso con lo que le falta para soltar material.
+  barraVida(r, vida, max) {
+    const ancho = 36;
+    if (!r.barra) {
+      const fondo = this.add.rectangle(0, 0, ancho + 6, 10, 0x2b1d2e).setOrigin(0.5);
+      const relleno = this.add.rectangle(-ancho / 2, 0, ancho, 4, 0x7be36b).setOrigin(0, 0.5);
+      r.barra = { cont: this.add.container(r.rec.x, r.rec.y - ALTO_RECURSO[r.rec.tipo] - 14, [fondo, relleno]).setDepth(1e6 - 1), relleno };
+    }
+    const b = r.barra;
+    if (vida <= 0) { this.quitarBarra(r); return; }
+    const k = vida / max;
+    b.relleno.width = ancho * k;
+    b.relleno.fillColor = k > 0.5 ? 0x7be36b : k > 0.25 ? 0xffc23a : 0xef4b5a;
+    this.tweens.killTweensOf(b.cont);
+    b.cont.setAlpha(1);
+    this.tweens.add({ targets: b.cont, alpha: 0, delay: 2200, duration: 400, onComplete: () => this.quitarBarra(r) });
+  }
+
+  quitarBarra(r) {
+    if (!r.barra) return;
+    this.tweens.killTweensOf(r.barra.cont);
+    r.barra.cont.destroy();
+    r.barra = null;
   }
 
   sacudir(r) {
@@ -218,6 +248,7 @@ export class Juego extends Phaser.Scene {
     this.textures.remove(c.clave);
     for (const id of c.ids) {
       const r = this.recursos.get(id);
+      this.quitarBarra(r);
       r.img.destroy(); r.tocon?.destroy();
       this.recursos.delete(id);
     }
@@ -267,16 +298,23 @@ export class Juego extends Phaser.Scene {
     const ahora = performance.now();
     if (ahora - this.ultimaAccion < ESPERA_GOLPE) return;
     this.ultimaAccion = ahora;
-    this.local.golpear();
     if (o.tipo === 'golpear') {
+      this.local.golpear(this.herramientaPara(o.rec.tipo));
       this.local.dir = o.rec.x >= this.local.x ? 1 : -1;
       this.sala.send('golpear', { id: o.rec.id });
     } else {
+      this.local.golpear();
       this.sala.send('beber');
     }
   }
 
+  herramientaPara(tipo) {
+    const c = this.hud.inventarioActual.find((c) => c && ITEMS[c.item].herramienta === tipo);
+    return c ? c.item : null;
+  }
+
   usar(casilla) { this.sala.send('usar', { casilla }); }
+  craftear(receta) { this.sala.send('craftear', { receta }); }
 
   update(_t, dtReal) {
     const dt = Math.min(dtReal, 50);
@@ -308,7 +346,8 @@ export class Juego extends Phaser.Scene {
       } else {
         this.indicador.setVisible(false);
       }
-      const etiqueta = o ? (o.tipo === 'golpear' ? 'Golpear' : 'Beber') : '';
+      const herr = o?.tipo === 'golpear' ? this.herramientaPara(o.rec.tipo) : null;
+      const etiqueta = o ? (o.tipo === 'golpear' ? (herr ? (herr === 'hacha' ? 'Talar' : 'Picar') : 'Golpear') : 'Beber') : '';
       if (this.controles.esTactil) {
         this.controles.etiquetaAccion(etiqueta);
       } else {

@@ -1,0 +1,44 @@
+# Actualiza el servidor del droplet cada vez que cambian servidor/ o compartido/.
+# Necesita el secreto DROPLET_SSH_KEY (ver servidor/preparar-auto-actualizacion.sh).
+# Esa llave solo puede ejecutar la actualización en el droplet, nada más.
+name: Actualizar servidor
+
+on:
+  push:
+    branches: [main]
+    paths: ['servidor/**', 'compartido/**']
+  workflow_dispatch:
+
+concurrency:
+  group: servidor
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HOST: chibiverso.duckdns.org
+      USUARIO: root
+    steps:
+      - name: Revisar la llave
+        id: llave
+        env:
+          LLAVE: ${{ secrets.DROPLET_SSH_KEY }}
+        run: |
+          if [ -z "$LLAVE" ]; then
+            echo "::warning::Falta el secreto DROPLET_SSH_KEY. Corre servidor/preparar-auto-actualizacion.sh en el droplet (ver LEEME)."
+            echo "hay=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "hay=si" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Actualizar el droplet
+        if: steps.llave.outputs.hay == 'si'
+        env:
+          LLAVE: ${{ secrets.DROPLET_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$LLAVE" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          ssh -T -i ~/.ssh/deploy -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 "$USUARIO@$HOST"

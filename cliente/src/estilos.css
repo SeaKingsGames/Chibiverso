@@ -67,6 +67,27 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 .casilla.comible { background: #fff2c4; }
 .casilla:disabled { cursor: default; }
 
+.casilla .usos { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 4px; border-radius: 3px; background: rgba(43, 29, 46, .2); overflow: hidden; }
+.casilla .usos i { display: block; height: 100%; }
+.boton-craftear { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 46px); right: max(10px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 8px; min-height: 44px; border: 3px solid var(--tinta); border-radius: 14px; background: var(--boton); font-family: Fredoka, sans-serif; font-weight: 600; font-size: 16px; color: var(--tinta); cursor: pointer; pointer-events: auto; box-shadow: 0 3px 0 var(--tinta); }
+.boton-craftear svg { width: 26px; height: 26px; }
+.crafteo { position: fixed; inset: 0; display: grid; place-items: center; padding: 12px; pointer-events: none; z-index: 20; }
+.crafteo-caja { pointer-events: auto; width: min(460px, 100%); max-height: calc(100vh - 24px); overflow-y: auto; background: var(--crema); border: 4px solid var(--tinta); border-radius: 22px; box-shadow: 0 6px 0 var(--tinta); padding: 12px 14px 14px; }
+.crafteo-cabeza { display: flex; align-items: center; justify-content: space-between; }
+.crafteo-cabeza h2 { margin: 0; font-family: Fredoka, sans-serif; font-size: 24px; }
+.cerrar { width: 44px; height: 44px; border: 3px solid var(--tinta); border-radius: 12px; background: #fff; font-size: 26px; line-height: 1; cursor: pointer; color: var(--tinta); }
+.recetas { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.receta { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 10px; background: #fff; border: 3px solid var(--tinta); border-radius: 16px; padding: 8px 10px; }
+.receta > img { width: 52px; height: 52px; }
+.receta b { font-family: Fredoka, sans-serif; font-weight: 600; font-size: 17px; display: block; }
+.receta small { display: block; font-size: 12.5px; line-height: 1.25; color: #4a3550; }
+.receta .pide { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.receta .pide span { display: inline-flex; align-items: center; gap: 2px; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 14px; background: #eef8e6; border-radius: 8px; padding: 1px 6px 1px 2px; }
+.receta .pide span.falta { background: #ffe1e1; color: #b3203a; }
+.receta .pide img { width: 20px; height: 20px; }
+.receta button { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 16px; padding: 8px 14px; min-height: 44px; border: 3px solid var(--tinta); border-radius: 12px; background: var(--boton); color: var(--tinta); cursor: pointer; }
+.receta button:disabled { background: #e8dccb; opacity: .7; cursor: default; }
+
 /* ---------- controles táctiles ---------- */
 #tactil { position: fixed; inset: 0; pointer-events: none; }
 .joystick { position: absolute; left: 22px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 62px); width: 128px; height: 128px; border-radius: 50%; background: rgba(255, 248, 236, .35); border: 3px solid rgba(43, 29, 46, .55); pointer-events: auto; touch-action: none; }

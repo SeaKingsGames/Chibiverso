@@ -23,6 +23,10 @@
       <div class="stat" data-stat="agua"><img src="/arte/iconos/agua.svg" alt="Agua"><div class="barra"><i></i></div><b>100</b></div>
     </div>
     <div class="jugadores" id="jugadores"></div>
+    <button id="boton-craftear" class="boton-craftear" type="button" aria-label="Craftear (tecla C)">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25 L19 13" stroke="#2b1d2e" stroke-width="7" stroke-linecap="round"/><path d="M7 25 L19 13" stroke="#a8693a" stroke-width="3" stroke-linecap="round"/><path d="M15 6 L22 4 L28 10 L26 17 Z" fill="#b9c3cf" stroke="#2b1d2e" stroke-width="2.5" stroke-linejoin="round"/></svg>
+      <span>Craftear</span>
+    </button>
     <div class="barra-objetos" id="inventario" aria-label="Inventario"></div>
   </div>
 
@@ -32,6 +36,16 @@
   </div>
 
   <div id="aviso" role="status" aria-live="polite"></div>
+
+  <div id="crafteo" class="crafteo" hidden role="dialog" aria-modal="false" aria-labelledby="titulo-crafteo">
+    <div class="crafteo-caja">
+      <div class="crafteo-cabeza">
+        <h2 id="titulo-crafteo">Craftear</h2>
+        <button id="cerrar-crafteo" class="cerrar" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <div id="recetas" class="recetas"></div>
+    </div>
+  </div>
 
   <div id="girar" aria-live="polite">
     <svg viewBox="0 0 120 120" aria-hidden="true" class="telefono"><rect x="38" y="14" width="44" height="80" rx="9" fill="#fff8ec" stroke="#2b1d2e" stroke-width="6"/><circle cx="60" cy="84" r="4" fill="#2b1d2e"/><path d="M96 70 A40 40 0 0 1 70 104" fill="none" stroke="#2b1d2e" stroke-width="6" stroke-linecap="round"/><path d="M64 96 L70 104 L79 99" fill="none" stroke="#2b1d2e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -55,7 +69,7 @@
         <button id="instalar" type="button" class="instalar" hidden>Instalar app</button>
         <p id="instalar-ios" class="instalar-ios" hidden>Para instalarlo en iPhone: toca <b>Compartir</b> y luego <b>Agregar a inicio</b>.</p>
       </div>
-      <p class="ayuda">PC: WASD o flechas para moverte · Espacio para golpear o beber · 1–0 para comer</p>
+      <p class="ayuda">PC: WASD o flechas para moverte · Espacio para golpear o beber · 1–0 para comer · C para craftear</p>
     </div>
   </section>
 

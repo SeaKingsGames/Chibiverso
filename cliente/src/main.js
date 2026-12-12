@@ -40,7 +40,15 @@ for (const [id, c] of Object.entries(CLASES)) {
 let juego = null;
 // Phaser crea la escena cuando termina de arrancar, así que se busca cada vez.
 const escena = () => juego?.scene.getScene('juego');
-const hud = crearHud({ alUsar: (i) => escena()?.usar(i) });
+const hud = crearHud({
+  alUsar: (i) => escena()?.usar(i),
+  alCraftear: (receta) => escena()?.craftear(receta),
+});
+addEventListener('keydown', (e) => {
+  if (e.target instanceof HTMLInputElement || !juego) return;
+  if (e.key.toLowerCase() === 'c' && !e.repeat) hud.alternarCrafteo();
+  if (e.key === 'Escape') hud.alternarCrafteo(false);
+});
 const controles = crearControles({
   alAccion: () => escena()?.accion(),
   alNumero: (i) => escena()?.usar(i),

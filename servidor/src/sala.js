@@ -6,7 +6,7 @@ import { crearMundo } from '../../compartido/mundo.js';
 import { nuevaIdentidad, verificar, cargar, guardar } from './guardado.js';
 import {
   TILE, VELOCIDAD, ALCANCE, ALCANCE_RECOGER, ESPERA_GOLPE, CASILLAS_INVENTARIO,
-  CLASES, ITEMS, RECURSOS, STATS, SEMILLA_POR_DEFECTO,
+  CLASES, ITEMS, RECURSOS, RECETAS, STATS, SEMILLA_POR_DEFECTO,
 } from '../../compartido/reglas.js';
 
 const limpiarNombre = (n) => String(n ?? '').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 16) || 'Viajero';
@@ -18,7 +18,10 @@ function inventarioValido(inv) {
   if (!Array.isArray(inv)) return limpio;
   for (let i = 0; i < CASILLAS_INVENTARIO; i++) {
     const c = inv[i];
-    if (c && ITEMS[c.item] && Number.isInteger(c.n) && c.n > 0) limpio[i] = { item: c.item, n: Math.min(c.n, ITEMS[c.item].pila) };
+    const def = c && ITEMS[c.item];
+    if (!def || !Number.isInteger(c.n) || c.n <= 0) continue;
+    limpio[i] = { item: c.item, n: Math.min(c.n, def.pila) };
+    if (def.usos) limpio[i].usos = Number.isInteger(c.usos) && c.usos > 0 ? Math.min(c.usos, def.usos) : def.usos;
   }
   return limpio;
 }
@@ -46,6 +49,7 @@ export class SalaMundo extends Room {
     this.onMessage('golpear', (client, m) => this.alGolpear(client, m));
     this.onMessage('beber', (client) => this.alBeber(client));
     this.onMessage('usar', (client, m) => this.alUsar(client, m));
+    this.onMessage('craftear', (client, m) => this.alCraftear(client, m));
 
     this.clock.setInterval(() => this.guardarTodos(), 30000);
   }
@@ -148,16 +152,26 @@ export class SalaMundo extends Room {
     if (Math.hypot(rec.x - j.x, rec.y - j.y) > ALCANCE + rec.radio) return;
     p.ultimoGolpe = ahora;
 
+    // la mejor herramienta que traigas para este recurso
+    const casilla = p.inv.findIndex((c) => c && ITEMS[c.item].herramienta === rec.tipo);
+    const herr = casilla >= 0 ? p.inv[casilla] : null;
+    const hdef = herr ? ITEMS[herr.item] : null;
+    if (herr) {
+      herr.usos -= 1;
+      if (herr.usos <= 0) { p.inv[casilla] = null; client.send('roto', { item: herr.item }); }
+      client.send('inventario', p.inv);
+    }
+
     const def = RECURSOS[rec.tipo];
-    const faltan = (this.golpes.get(rec.id) ?? def.vida) - 1;
-    this.broadcast('golpe', { id: rec.id, quien: client.sessionId });
+    const faltan = Math.max(0, (this.golpes.get(rec.id) ?? def.vida) - (hdef?.dano ?? 1));
+    this.broadcast('golpe', { id: rec.id, quien: client.sessionId, vida: faltan, max: def.vida, herramienta: herr?.item ?? null });
     if (faltan > 0) { this.golpes.set(rec.id, faltan); return; }
 
     this.golpes.delete(rec.id);
     this.state.agotados.set(rec.id, 1);
     this.reaparecen.set(rec.id, ahora + def.reaparece * 1000);
     const [item, min, max] = def.suelta;
-    const total = min + Math.floor(Math.random() * (max - min + 1));
+    const total = min + Math.floor(Math.random() * (max - min + 1)) + (hdef?.extra ?? 0);
     for (let i = 0; i < total; i++) {
       let x = rec.x, y = rec.y + 6;
       for (let intento = 0; intento < 6; intento++) {   // que no caiga en el agua
@@ -206,7 +220,7 @@ export class SalaMundo extends Room {
   }
 
   agregar(inv, item, n) {
-    const pila = ITEMS[item].pila;
+    const def = ITEMS[item], pila = def.pila;
     for (const c of inv) {
       if (c && c.item === item && c.n < pila) {
         const cabe = Math.min(n, pila - c.n); c.n += cabe; n -= cabe;
@@ -214,9 +228,43 @@ export class SalaMundo extends Room {
       }
     }
     for (let i = 0; i < inv.length && n; i++) {
-      if (!inv[i]) { const cabe = Math.min(n, pila); inv[i] = { item, n: cabe }; n -= cabe; }
+      if (!inv[i]) {
+        const cabe = Math.min(n, pila);
+        inv[i] = { item, n: cabe };
+        if (def.usos) inv[i].usos = def.usos;
+        n -= cabe;
+      }
     }
     return n; // lo que no cupo
+  }
+
+  contar(inv, item) {
+    return inv.reduce((t, c) => t + (c && c.item === item ? c.n : 0), 0);
+  }
+
+  quitar(inv, item, n) {
+    for (let i = inv.length - 1; i >= 0 && n > 0; i--) {
+      const c = inv[i];
+      if (!c || c.item !== item) continue;
+      const q = Math.min(n, c.n); c.n -= q; n -= q;
+      if (c.n <= 0) inv[i] = null;
+    }
+  }
+
+  alCraftear(client, m) {
+    const p = this.privado.get(client.sessionId);
+    const receta = RECETAS.find((r) => r.id === m?.receta);
+    if (!p || !receta) return;
+    for (const [item, n] of Object.entries(receta.pide)) {
+      if (this.contar(p.inv, item) < n) return client.send('aviso', { texto: 'Te faltan materiales' });
+    }
+    // probar en una copia que el resultado quepa
+    const prueba = p.inv.map((c) => (c ? { ...c } : null));
+    for (const [item, n] of Object.entries(receta.pide)) this.quitar(prueba, item, n);
+    if (this.agregar(prueba, receta.da, receta.n) > 0) return client.send('aviso', { texto: 'No te cabe en el inventario' });
+    p.inv.splice(0, p.inv.length, ...prueba);
+    client.send('inventario', p.inv);
+    client.send('crafteado', { item: receta.da, n: receta.n });
   }
 
   tick(dt) {

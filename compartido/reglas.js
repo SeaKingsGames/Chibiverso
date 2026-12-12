@@ -20,17 +20,28 @@ export const CLASES = {
   cientifica: { nombre: 'Científica', fuerte: 'Crafteo y naves' },
 };
 
+// herramienta: tipo de recurso donde sirve · dano: golpes que quita · extra: material de más
+// usos: golpes antes de romperse
 export const ITEMS = {
   madera: { nombre: 'Madera', pila: 64 },
   piedra: { nombre: 'Piedra', pila: 64 },
   baya:   { nombre: 'Baya',   pila: 64, comida: 12, agua: 3 },
+  jugo:   { nombre: 'Jugo de bayas', pila: 16, comida: 6, agua: 18 },
+  hacha:  { nombre: 'Hacha de piedra', pila: 1, herramienta: 'arbol', dano: 2, extra: 1, usos: 40 },
+  pico:   { nombre: 'Pico de piedra',  pila: 1, herramienta: 'roca',  dano: 2, extra: 1, usos: 40 },
 };
+
+export const RECETAS = [
+  { id: 'hacha', da: 'hacha', n: 1, pide: { madera: 3, piedra: 2 } },
+  { id: 'pico',  da: 'pico',  n: 1, pide: { madera: 3, piedra: 3 } },
+  { id: 'jugo',  da: 'jugo',  n: 1, pide: { baya: 4 } },
+];
 
 // Recursos del mundo: vida = golpes, radio = colisión en la base,
 // reaparece = segundos para volver a salir.
 export const RECURSOS = {
-  arbol:   { vida: 3, radio: 13, suelta: ['madera', 2, 3], reaparece: 60 },
-  roca:    { vida: 4, radio: 14, suelta: ['piedra', 2, 3], reaparece: 90 },
+  arbol:   { vida: 4, radio: 13, suelta: ['madera', 2, 3], reaparece: 60 },
+  roca:    { vida: 6, radio: 14, suelta: ['piedra', 2, 3], reaparece: 90 },
   arbusto: { vida: 1, radio: 11, suelta: ['baya', 2, 4], reaparece: 45 },
 };
 

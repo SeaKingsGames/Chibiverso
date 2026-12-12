@@ -17,7 +17,9 @@ export class Personaje {
 
     const img = (parte) => escena.add.image(0, 0, `${clase}-${parte}`).setOrigin(0.5, ORIGEN_Y).setScale(ESCALA);
     this.partes = Object.fromEntries(PARTES.map((p) => [p, img(p)]));
-    this.cuerpo = escena.add.container(0, 0, PARTES.map((p) => this.partes[p]));
+    // herramienta que aparece en la mano derecha solo mientras golpea
+    this.herramienta = escena.add.image(0, 0, 'item-hacha').setOrigin(0.28, 0.85).setScale(0.42).setVisible(false);
+    this.cuerpo = escena.add.container(0, 0, [...PARTES.map((p) => this.partes[p]), this.herramienta]);
     this.sombra = escena.add.ellipse(0, -1, 32, 9, 0x000000, 0.16);
     this.etiqueta = escena.add.text(0, -78, nombre, {
       fontFamily: 'Fredoka, Nunito, sans-serif', fontSize: '13px', fontStyle: '600',
@@ -26,7 +28,11 @@ export class Personaje {
     this.raiz = escena.add.container(x, y, [this.sombra, this.cuerpo, this.etiqueta]);
   }
 
-  golpear() { this.golpe = 1; }
+  golpear(herramienta = null) {
+    this.golpe = 1;
+    if (herramienta) this.herramienta.setTexture(`item-${herramienta}`).setVisible(true);
+    else this.herramienta.setVisible(false);
+  }
 
   actualizar(dt) {
     const p = this.partes;
@@ -49,6 +55,9 @@ export class Personaje {
       const k = Math.sin(Math.PI * (1 - this.golpe));
       manoDx += 7 * k; manoDy -= 7 * k;
       this.golpe = Math.max(0, this.golpe - dt / 160);
+      // la mano está en (138, 168) del dibujo: (10.6, -10.9) px desde los pies
+      this.herramienta.setPosition(10.6 + manoDx, -10.9 + manoDy).setRotation(-1.2 + 1.7 * (1 - this.golpe));
+      if (this.golpe === 0) this.herramienta.setVisible(false);
     }
     p['pie-i'].setPosition(pieIx, pieIy); p['pie-d'].setPosition(pieDx, pieDy);
     p.tronco.setPosition(0, tronco);
