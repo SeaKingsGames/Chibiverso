@@ -1,6 +1,8 @@
 import { ITEMS, RECETAS, CASILLAS_INVENTARIO } from '../../compartido/reglas.js';
 
 const DESCRIPCION = {
+  cofre: 'Guarda 15 cosas. Solo tú lo puedes abrir. Ponlo afuera o dentro de tu casa.',
+  casa: 'Tu casa con interior propio. Entra por la puerta y pon cofres adentro.',
   hacha: 'Tala árboles en la mitad de golpes y suelta 1 madera extra.',
   pico: 'Pica rocas en la mitad de golpes y suelta 1 piedra extra.',
   jugo: 'Quita mucha sed y un poco de hambre. Para cuando no hay agua cerca.',
@@ -8,7 +10,7 @@ const DESCRIPCION = {
 
 const $ = (s) => document.querySelector(s);
 
-export function crearHud({ alUsar, alCraftear }) {
+export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alCerrarCofre }) {
   const hud = $('#hud');
   const inv = $('#inventario');
   const jugadores = $('#jugadores');
@@ -54,6 +56,38 @@ export function crearHud({ alUsar, alCraftear }) {
     panel.hidden = !abrir;
     if (abrir) pintarRecetas();
   }
+  // ---------- cofre ----------
+  const panelCofre = $('#cofre');
+  let itemsCofre = null;
+  function casillaHtml(c) {
+    if (!c) return '';
+    const def = ITEMS[c.item];
+    if (def.usos) {
+      const pct = Math.round((c.usos / def.usos) * 100);
+      return `<img src="/arte/items/${c.item}.svg" alt=""><span class="usos"><i style="width:${pct}%;background:${pct > 50 ? '#4fb874' : pct > 20 ? '#e8b13f' : '#e2483d'}"></i></span>`;
+    }
+    return `<img src="/arte/items/${c.item}.svg" alt=""><span class="n">${c.n}</span>`;
+  }
+  function pintarRejilla(contenedor, lista, alTocar) {
+    contenedor.innerHTML = '';
+    lista.forEach((c, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'casilla';
+      b.innerHTML = casillaHtml(c);
+      b.disabled = !c;
+      b.setAttribute('aria-label', c ? `${ITEMS[c.item].nombre}${ITEMS[c.item].usos ? '' : ': ' + c.n}` : 'Vacía');
+      b.addEventListener('click', () => alTocar(i));
+      contenedor.appendChild(b);
+    });
+  }
+  function pintarCofre() {
+    if (!itemsCofre) return;
+    pintarRejilla($('#cofre-casillas'), itemsCofre, alSacarCofre);
+    pintarRejilla($('#cofre-inventario'), ultimoInv, alGuardarCofre);
+  }
+  $('#cerrar-cofre').addEventListener('click', () => alCerrarCofre());
+
   $('#boton-craftear').addEventListener('click', () => alternarCrafteo());
   $('#cerrar-crafteo').addEventListener('click', () => alternarCrafteo(false));
 
@@ -68,9 +102,13 @@ export function crearHud({ alUsar, alCraftear }) {
 
   return {
     mostrar() { hud.hidden = false; },
-    ocultar() { hud.hidden = true; panel.hidden = true; },
+    ocultar() { hud.hidden = true; panel.hidden = true; panelCofre.hidden = true; },
     alternarCrafteo,
     get inventarioActual() { return ultimoInv; },
+    get crafteoAbierto() { return !panel.hidden; },
+    mostrarCofre(items) { itemsCofre = items; panel.hidden = true; panelCofre.hidden = false; pintarCofre(); },
+    ocultarCofre() { itemsCofre = null; panelCofre.hidden = true; },
+    get cofreAbierto() { return !panelCofre.hidden; },
     stats(s) {
       for (const k of ['vida', 'comida', 'agua']) {
         const el = hud.querySelector(`[data-stat="${k}"]`);
@@ -82,13 +120,15 @@ export function crearHud({ alUsar, alCraftear }) {
     inventario(inv) {
       ultimoInv = inv;
       if (!panel.hidden) pintarRecetas();
+      if (!panelCofre.hidden) pintarCofre();
       inv.forEach((c, i) => {
         const b = casillas[i];
         const k = `<span class="k">${(i + 1) % 10}</span>`;
-        if (!c) { b.innerHTML = k; b.disabled = true; b.classList.remove('comible'); b.setAttribute('aria-label', `Casilla ${i + 1} vacía`); return; }
+        if (!c) { b.innerHTML = k; b.disabled = true; b.classList.remove('comible', 'colocable'); b.setAttribute('aria-label', `Casilla ${i + 1} vacía`); return; }
         const def = ITEMS[c.item];
-        b.disabled = !def.comida;
+        b.disabled = !(def.comida || def.coloca);
         b.classList.toggle('comible', !!def.comida);
+        b.classList.toggle('colocable', !!def.coloca);
         if (def.usos) {
           const pct = Math.round((c.usos / def.usos) * 100);
           const color = pct > 50 ? '#4fb874' : pct > 20 ? '#e8b13f' : '#e2483d';
@@ -96,7 +136,7 @@ export function crearHud({ alUsar, alCraftear }) {
           b.setAttribute('aria-label', `${def.nombre}: le quedan ${c.usos} usos`);
         } else {
           b.innerHTML = `${k}<img src="/arte/items/${c.item}.svg" alt=""><span class="n">${c.n}</span>`;
-          b.setAttribute('aria-label', `${def.nombre}: ${c.n}${def.comida ? '. Toca para comer' : ''}`);
+          b.setAttribute('aria-label', `${def.nombre}: ${c.n}${def.comida ? '. Toca para comer' : def.coloca ? '. Toca para colocar' : ''}`);
         }
       });
     },

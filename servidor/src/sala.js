@@ -1,12 +1,13 @@
 // Una sala = un mundo. El servidor decide todo lo importante:
 // qué se puede golpear, qué cae, quién lo recoge y cómo van los stats.
 import { Room } from 'colyseus';
-import { EstadoMundo, Jugador, Drop } from './estado.js';
-import { crearMundo } from '../../compartido/mundo.js';
-import { nuevaIdentidad, verificar, cargar, guardar } from './guardado.js';
+import { randomUUID } from 'node:crypto';
+import { EstadoMundo, Jugador, Drop, Estructura } from './estado.js';
+import { crearMundo, casillasDe, puertaCasa, puertaInterior, enInterior } from '../../compartido/mundo.js';
+import { nuevaIdentidad, verificar, cargar, guardar, cargarEstructuras, guardarEstructura } from './guardado.js';
 import {
   TILE, VELOCIDAD, ALCANCE, ALCANCE_RECOGER, ESPERA_GOLPE, CASILLAS_INVENTARIO,
-  CLASES, ITEMS, RECURSOS, RECETAS, STATS, SEMILLA_POR_DEFECTO,
+  CLASES, ITEMS, RECURSOS, RECETAS, STATS, SEMILLA_POR_DEFECTO, ESTRUCTURAS, RADIO_JUGADOR,
 } from '../../compartido/reglas.js';
 
 const limpiarNombre = (n) => String(n ?? '').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 16) || 'Viajero';
@@ -42,6 +43,16 @@ export class SalaMundo extends Room {
     this.caducan = new Map();     // id drop -> timestamp (se borran a los 3 min)
     this.siguienteDrop = 1;
 
+    // construcciones guardadas
+    this.estructuras = new Map();   // id -> { id, tipo, tx, ty, duenoId, duenoNombre, lugar, datos }
+    this.bloqueadas = new Set();    // casillas ocupadas "tx,ty"
+    this.siguienteLugar = 0;
+    for (const e of cargarEstructuras()) {
+      if (!ESTRUCTURAS[e.tipo]) continue;
+      this.agregarEstructura(e);
+      if (e.lugar >= this.siguienteLugar) this.siguienteLugar = e.lugar + 1;
+    }
+
     this.setPatchRate(50);
     this.setSimulationInterval((dt) => this.tick(dt), 100);
 
@@ -50,6 +61,13 @@ export class SalaMundo extends Room {
     this.onMessage('beber', (client) => this.alBeber(client));
     this.onMessage('usar', (client, m) => this.alUsar(client, m));
     this.onMessage('craftear', (client, m) => this.alCraftear(client, m));
+    this.onMessage('colocar', (client, m) => this.alColocar(client, m));
+    this.onMessage('entrar', (client, m) => this.alEntrar(client, m));
+    this.onMessage('salir', (client) => this.alSalir(client));
+    this.onMessage('abrirCofre', (client, m) => this.alAbrirCofre(client, m));
+    this.onMessage('cerrarCofre', (client) => { const p = this.privado.get(client.sessionId); if (p) p.cofre = null; });
+    this.onMessage('guardarCofre', (client, m) => this.alMoverCofre(client, m, true));
+    this.onMessage('sacarCofre', (client, m) => this.alMoverCofre(client, m, false));
 
     this.clock.setInterval(() => this.guardarTodos(), 30000);
   }
@@ -66,7 +84,9 @@ export class SalaMundo extends Room {
     j.nombre = limpiarNombre(opciones.nombre);
     j.clase = CLASES[opciones.clase] ? opciones.clase : 'guerrero';
     j.dir = 1; j.mov = false;
-    if (g && Number.isFinite(g.x) && Number.isFinite(g.y) && this.mundo.posicionLibre(g.x, g.y, this.state.agotados)) {
+    const interiorGuardado = g && Number.isFinite(g.x) ? enInterior(g.x, g.y) : null;
+    const interiorExiste = !interiorGuardado || [...this.estructuras.values()].some((e) => e.tipo === 'casa' && e.lugar === interiorGuardado.lugar);
+    if (g && Number.isFinite(g.x) && Number.isFinite(g.y) && interiorExiste && this.mundo.posicionLibre(g.x, g.y, this.state.agotados, this.bloqueadas)) {
       j.x = g.x; j.y = g.y;
     } else {
       const s = this.puntoDeAparicion();
@@ -118,7 +138,7 @@ export class SalaMundo extends Room {
     const { spawn } = this.mundo;
     for (let i = 0; i < 20; i++) {
       const x = spawn.x + (Math.random() - 0.5) * 48, y = spawn.y + (Math.random() - 0.5) * 48;
-      if (this.mundo.posicionLibre(x, y, this.state.agotados)) return { x, y };
+      if (this.mundo.posicionLibre(x, y, this.state.agotados, this.bloqueadas)) return { x, y };
     }
     return { x: spawn.x, y: spawn.y };
   }
@@ -130,7 +150,7 @@ export class SalaMundo extends Room {
     const p = this.privado.get(client.sessionId);
     if (!j || !p || !m || !Number.isFinite(m.x) || !Number.isFinite(m.y)) return;
     const dist = Math.hypot(m.x - j.x, m.y - j.y);
-    if (dist <= p.presupuesto + 2 && this.mundo.posicionLibre(m.x, m.y, this.state.agotados)) {
+    if (dist <= p.presupuesto + 2 && this.mundo.posicionLibre(m.x, m.y, this.state.agotados, this.bloqueadas)) {
       p.presupuesto -= dist;
       j.x = m.x; j.y = m.y;
     } else if (dist > 0.5) {
@@ -267,6 +287,122 @@ export class SalaMundo extends Room {
     client.send('crafteado', { item: receta.da, n: receta.n });
   }
 
+  // ---------- construcción ----------
+  agregarEstructura(e) {
+    const s = new Estructura();
+    s.tipo = e.tipo; s.tx = e.tx; s.ty = e.ty; s.dueno = e.duenoNombre; s.lugar = e.lugar;
+    this.state.estructuras.set(e.id, s);
+    this.estructuras.set(e.id, e);
+    for (const [cx, cy] of casillasDe(e.tipo, e.tx, e.ty)) this.bloqueadas.add(cx + ',' + cy);
+  }
+
+  teletransportar(client, x, y) {
+    const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
+    if (!j || !p) return;
+    j.x = x; j.y = y; j.mov = false;
+    p.presupuesto = VELOCIDAD * 0.5;
+    p.cofre = null;
+    client.send('corregir', { x, y, teleport: true });
+  }
+
+  alColocar(client, m) {
+    const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
+    if (!j || !p || !m || !Number.isInteger(m.casilla) || !Number.isInteger(m.tx) || !Number.isInteger(m.ty)) return;
+    const c = p.inv[m.casilla];
+    const tipo = c && ITEMS[c.item].coloca;
+    if (!tipo) return;
+    const ed = ESTRUCTURAS[tipo];
+    const aviso = (texto) => client.send('aviso', { texto });
+    const cx = (m.tx + ed.ancho / 2) * TILE, cy = (m.ty + ed.alto / 2) * TILE;
+    if (Math.hypot(cx - j.x, cy - j.y) > 4 * TILE) return aviso('Acércate más a donde quieres construir');
+    if (!this.mundo.sePuedeConstruir(tipo, m.tx, m.ty, this.bloqueadas)) return aviso('Aquí no se puede construir');
+    const x0 = m.tx * TILE, y0 = m.ty * TILE, x1 = x0 + ed.ancho * TILE, y1 = y0 + ed.alto * TILE;
+    let estorba = false;
+    this.state.jugadores.forEach((o) => {
+      if (o.x + RADIO_JUGADOR > x0 && o.x - RADIO_JUGADOR < x1 && o.y + RADIO_JUGADOR > y0 && o.y - RADIO_JUGADOR < y1) estorba = true;
+    });
+    if (estorba) return aviso('Hay alguien parado ahí');
+    const dentro = enInterior(cx, cy);
+    if (dentro) {
+      const casa = [...this.estructuras.values()].find((e) => e.tipo === 'casa' && e.lugar === dentro.lugar);
+      if (!casa || casa.duenoId !== p.id) return aviso('Solo puedes poner cosas dentro de tu casa');
+    }
+    if (ed.maximoPorJugador) {
+      const tiene = [...this.estructuras.values()].filter((e) => e.tipo === tipo && e.duenoId === p.id).length;
+      if (tiene >= ed.maximoPorJugador) return aviso('Por ahora solo puedes tener una casa');
+    }
+    c.n -= 1;
+    if (c.n <= 0) p.inv[m.casilla] = null;
+    client.send('inventario', p.inv);
+    const e = {
+      id: randomUUID().slice(0, 12), tipo, tx: m.tx, ty: m.ty, duenoId: p.id, duenoNombre: j.nombre,
+      lugar: tipo === 'casa' ? this.siguienteLugar++ : -1,
+      datos: tipo === 'cofre' ? { items: Array(ed.casillas).fill(null) } : {},
+    };
+    this.agregarEstructura(e);
+    guardarEstructura(e);
+    client.send('colocado', { tipo });
+  }
+
+  alEntrar(client, m) {
+    const j = this.state.jugadores.get(client.sessionId);
+    const e = this.estructuras.get(m?.id);
+    if (!j || !e || e.tipo !== 'casa') return;
+    const puerta = puertaCasa(e.tx, e.ty);
+    if (Math.hypot(j.x - puerta.x, j.y - puerta.y) > 60) return;
+    const pi = puertaInterior(e.lugar);
+    this.teletransportar(client, pi.x, pi.y - 38);   // un paso adentro, para no salir sin querer
+  }
+
+  alSalir(client) {
+    const j = this.state.jugadores.get(client.sessionId);
+    const d = j && enInterior(j.x, j.y);
+    if (!d) return;
+    const pi = puertaInterior(d.lugar);
+    if (Math.hypot(j.x - pi.x, j.y - pi.y) > 60) return;
+    const casa = [...this.estructuras.values()].find((e) => e.tipo === 'casa' && e.lugar === d.lugar);
+    if (!casa) { const s = this.puntoDeAparicion(); return this.teletransportar(client, s.x, s.y); }
+    const puerta = puertaCasa(casa.tx, casa.ty);
+    this.teletransportar(client, puerta.x, puerta.y + 16);
+  }
+
+  centroCofre(e) { return { x: e.tx * TILE + TILE / 2, y: e.ty * TILE + TILE * 0.8 }; }
+
+  alAbrirCofre(client, m) {
+    const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
+    const e = this.estructuras.get(m?.id);
+    if (!j || !p || !e || e.tipo !== 'cofre') return;
+    const c = this.centroCofre(e);
+    if (Math.hypot(j.x - c.x, j.y - c.y) > ALCANCE + 20) return;
+    if (e.duenoId !== p.id) return client.send('aviso', { texto: `Este cofre es de ${e.duenoNombre}` });
+    p.cofre = e.id;
+    client.send('cofre', { id: e.id, items: e.datos.items });
+  }
+
+  // Pasa una pila completa entre el inventario y el cofre abierto.
+  alMoverCofre(client, m, guardarEnCofre) {
+    const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
+    const e = p && this.estructuras.get(p.cofre);
+    if (!j || !e || !Number.isInteger(m?.casilla)) return;
+    const c0 = this.centroCofre(e);
+    if (Math.hypot(j.x - c0.x, j.y - c0.y) > ALCANCE + 40) { p.cofre = null; return client.send('cofreCerrado'); }
+    const desde = guardarEnCofre ? p.inv : e.datos.items, hacia = guardarEnCofre ? e.datos.items : p.inv;
+    const c = desde[m.casilla];
+    if (!c) return;
+    if (ITEMS[c.item].usos) {   // herramientas: se mueven tal cual, con sus usos
+      const libre = hacia.findIndex((x) => !x);
+      if (libre < 0) return client.send('aviso', { texto: 'No hay espacio' });
+      hacia[libre] = c; desde[m.casilla] = null;
+    } else {
+      const sobra = this.agregar(hacia, c.item, c.n);
+      if (sobra === c.n) return client.send('aviso', { texto: 'No hay espacio' });
+      if (sobra) c.n = sobra; else desde[m.casilla] = null;
+    }
+    guardarEstructura(e);
+    client.send('inventario', p.inv);
+    client.send('cofre', { id: e.id, items: e.datos.items });
+  }
+
   tick(dt) {
     const seg = dt / 1000;
     const ahora = Date.now();
@@ -291,6 +427,11 @@ export class SalaMundo extends Room {
       const p = this.privado.get(sid);
       if (!p) return;
       p.presupuesto = Math.min(VELOCIDAD * 0.5, p.presupuesto + VELOCIDAD * seg * 1.25);
+      if (p.cofre) {
+        const e = this.estructuras.get(p.cofre);
+        const c = e && this.centroCofre(e);
+        if (!c || Math.hypot(j.x - c.x, j.y - c.y) > ALCANCE + 40) { p.cofre = null; this.clients.getById(sid)?.send('cofreCerrado'); }
+      }
 
       // recoger lo que está en el suelo
       const cambios = [];

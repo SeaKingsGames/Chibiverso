@@ -88,6 +88,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 .receta button { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 16px; padding: 8px 14px; min-height: 44px; border: 3px solid var(--tinta); border-radius: 12px; background: var(--boton); color: var(--tinta); cursor: pointer; }
 .receta button:disabled { background: #e8dccb; opacity: .7; cursor: default; }
 
+.cofre-ayuda { margin: 6px 0 8px; font-size: 13px; color: #4a3550; }
+.cofre-sub { margin: 10px 0 6px; font-family: Fredoka, sans-serif; font-size: 17px; }
+.rejilla { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.rejilla .casilla { --t: 100%; width: 100%; height: auto; aspect-ratio: 1; }
+.rejilla-cofre { background: #f1e2c6; border: 3px solid var(--tinta); border-radius: 14px; padding: 6px; }
+.casilla.colocable { background: #e3f2ff; }
+.cancelar-colocar { position: absolute; right: 130px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 86px); min-height: 44px; padding: 8px 14px; border: 3px solid var(--tinta); border-radius: 14px; background: #fff; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 16px; color: var(--tinta); pointer-events: auto; }
+
 /* ---------- controles táctiles ---------- */
 #tactil { position: fixed; inset: 0; pointer-events: none; }
 .joystick { position: absolute; left: 22px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 62px); width: 128px; height: 128px; border-radius: 50%; background: rgba(255, 248, 236, .35); border: 3px solid rgba(43, 29, 46, .55); pointer-events: auto; touch-action: none; }
@@ -122,4 +130,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
   .stat img { width: 18px; height: 18px; }
   .stat .barra { height: 10px; width: clamp(70px, 14vw, 120px); }
   .casilla { --t: min(40px, calc((100vw - 340px) / 10)); }
+  .cancelar-colocar { right: 116px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 30px); }
+  .crafteo-caja { max-height: calc(100vh - 16px); padding: 8px 12px 10px; }
+  .rejilla { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+  .rejilla-cofre { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }

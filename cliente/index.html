@@ -33,9 +33,23 @@
   <div id="tactil" hidden>
     <div class="joystick" id="joystick"><div class="palanca"></div></div>
     <button class="accion" id="accion" type="button">Golpear</button>
+    <button class="cancelar-colocar" id="cancelar-colocar" type="button" hidden>Cancelar</button>
   </div>
 
   <div id="aviso" role="status" aria-live="polite"></div>
+
+  <div id="cofre" class="crafteo" hidden role="dialog" aria-modal="false" aria-labelledby="titulo-cofre">
+    <div class="crafteo-caja">
+      <div class="crafteo-cabeza">
+        <h2 id="titulo-cofre">Cofre</h2>
+        <button id="cerrar-cofre" class="cerrar" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <p class="cofre-ayuda">Toca algo para pasarlo entre el cofre y tu inventario.</p>
+      <div id="cofre-casillas" class="rejilla rejilla-cofre"></div>
+      <h3 class="cofre-sub">Tu inventario</h3>
+      <div id="cofre-inventario" class="rejilla"></div>
+    </div>
+  </div>
 
   <div id="crafteo" class="crafteo" hidden role="dialog" aria-modal="false" aria-labelledby="titulo-crafteo">
     <div class="crafteo-caja">

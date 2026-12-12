@@ -20,9 +20,18 @@ export const Drop = schema({
   y: t.number(),
 }, 'Drop');
 
+export const Estructura = schema({
+  tipo: t.string(),
+  tx: t.int32(),
+  ty: t.int32(),
+  dueno: t.string(),   // nombre del dueño, para mostrarlo
+  lugar: t.int16(),    // casa: qué interior le toca
+}, 'Estructura');
+
 export const EstadoMundo = schema({
   semilla: t.uint32(),
   jugadores: t.map(Jugador),
   drops: t.map(Drop),
   agotados: t.map('uint8'),   // id del recurso -> 1 mientras no reaparece
+  estructuras: t.map(Estructura),
 }, 'EstadoMundo');

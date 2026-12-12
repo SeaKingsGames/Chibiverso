@@ -43,11 +43,14 @@ const escena = () => juego?.scene.getScene('juego');
 const hud = crearHud({
   alUsar: (i) => escena()?.usar(i),
   alCraftear: (receta) => escena()?.craftear(receta),
+  alGuardarCofre: (i) => escena()?.moverCofre('guardarCofre', i),
+  alSacarCofre: (i) => escena()?.moverCofre('sacarCofre', i),
+  alCerrarCofre: () => escena()?.cerrarCofre(),
 });
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || !juego) return;
   if (e.key.toLowerCase() === 'c' && !e.repeat) hud.alternarCrafteo();
-  if (e.key === 'Escape') hud.alternarCrafteo(false);
+  if (e.key === 'Escape') { hud.alternarCrafteo(false); escena()?.cancelarColocar(); escena()?.cerrarCofre(); }
 });
 const controles = crearControles({
   alAccion: () => escena()?.accion(),
@@ -128,27 +131,41 @@ addEventListener('resize', () => {
 });
 
 // ---------- instalar como app ----------
+// Chrome solo avisa que se puede instalar después de que tocas la página un rato,
+// y nunca si ya está instalada; por eso el botón se muestra siempre y, si Chrome
+// todavía no está listo, explica cómo instalar desde su menú.
 const botonInstalar = $('#instalar');
+const ayudaInstalar = $('#instalar-ios');
 const estaInstalada = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+const esIphone = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const esChromium = 'onbeforeinstallprompt' in window || /chrome|chromium|crios|edg|samsungbrowser/i.test(navigator.userAgent);
 let avisoInstalar = null;
+if (!estaInstalada()) {
+  if (esIphone) ayudaInstalar.hidden = false;   // Safari no tiene botón: se explica cómo
+  else if (esChromium) botonInstalar.hidden = false;
+}
 addEventListener('beforeinstallprompt', (e) => {   // Chrome, Edge y Android
   e.preventDefault();
   avisoInstalar = e;
-  if (!estaInstalada()) botonInstalar.hidden = false;
+  if (!estaInstalada()) { botonInstalar.hidden = false; ayudaInstalar.hidden = true; }
 });
 botonInstalar.addEventListener('click', async () => {
-  if (!avisoInstalar) return;
-  avisoInstalar.prompt();
-  await avisoInstalar.userChoice.catch(() => {});
-  avisoInstalar = null;
-  botonInstalar.hidden = true;
+  if (avisoInstalar) {
+    avisoInstalar.prompt();
+    await avisoInstalar.userChoice.catch(() => {});
+    avisoInstalar = null;
+    return;
+  }
+  ayudaInstalar.innerHTML = controles.esTactil
+    ? 'Abre el menú <b>⋮</b> de Chrome y toca <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>. Si ya la instalaste, búscala en tus apps.'
+    : 'En la barra de direcciones toca el ícono de <b>instalar</b>, o abre el menú <b>⋮</b> › <b>Transmitir, guardar y compartir</b> › <b>Instalar</b>. Si ya la instalaste, búscala en tus apps.';
+  ayudaInstalar.hidden = false;
 });
-addEventListener('appinstalled', () => { botonInstalar.hidden = true; });
-const esIphone = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-if (esIphone && !estaInstalada()) $('#instalar-ios').hidden = false;   // Safari no tiene botón: se explica cómo
+addEventListener('appinstalled', () => { botonInstalar.hidden = true; ayudaInstalar.hidden = true; });
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 }
 
+document.getElementById('cancelar-colocar').addEventListener('click', () => escena()?.cancelarColocar());
 botonJugar.addEventListener('click', jugar);
 inputNombre.addEventListener('keydown', (e) => { if (e.key === 'Enter') jugar(); });

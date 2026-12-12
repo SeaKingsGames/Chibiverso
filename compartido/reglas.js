@@ -29,12 +29,25 @@ export const ITEMS = {
   jugo:   { nombre: 'Jugo de bayas', pila: 16, comida: 6, agua: 18 },
   hacha:  { nombre: 'Hacha de piedra', pila: 1, herramienta: 'arbol', dano: 2, extra: 1, usos: 40 },
   pico:   { nombre: 'Pico de piedra',  pila: 1, herramienta: 'roca',  dano: 2, extra: 1, usos: 40 },
+  casa:   { nombre: 'Casa de madera', pila: 1, coloca: 'casa' },
+  cofre:  { nombre: 'Cofre', pila: 5, coloca: 'cofre' },
 };
+
+// Lo que se construye sobre la grilla. ancho/alto en casillas.
+// La casa tiene la puerta en la casilla del centro de abajo y un interior propio.
+export const ESTRUCTURAS = {
+  casa:  { nombre: 'Casa de madera', ancho: 3, alto: 2, puerta: 1, maximoPorJugador: 1 },
+  cofre: { nombre: 'Cofre', ancho: 1, alto: 1, casillas: 15 },
+};
+export const INTERIOR = { ancho: 9, alto: 7, puerta: 4 };   // casillas; la puerta va en la pared de abajo
+export const ZONA_SIN_CONSTRUIR = 4;                       // casillas alrededor del punto de aparición
 
 export const RECETAS = [
   { id: 'hacha', da: 'hacha', n: 1, pide: { madera: 3, piedra: 2 } },
   { id: 'pico',  da: 'pico',  n: 1, pide: { madera: 3, piedra: 3 } },
   { id: 'jugo',  da: 'jugo',  n: 1, pide: { baya: 4 } },
+  { id: 'cofre', da: 'cofre', n: 1, pide: { madera: 8, piedra: 2 } },
+  { id: 'casa',  da: 'casa',  n: 1, pide: { madera: 20, piedra: 10 } },
 ];
 
 // Recursos del mundo: vida = golpes, radio = colisión en la base,

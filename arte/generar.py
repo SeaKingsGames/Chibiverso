@@ -367,6 +367,45 @@ def iconos():
     write("iconos/agua.svg", wrap(VC, agua))
 
 
+VCASA = "0 0 120 140"   # casa: 3x2 casillas, la base del dibujo queda en y=136
+VCOFRE = "0 0 64 64"    # cofre: 1 casilla, base en y=60
+
+
+def dibujo_casa(sombra=True):
+    tablas = "".join(f'<path d="M16,{y} L104,{y}" stroke="#a8693a" stroke-width="2.5"/>' for y in (76, 88, 100, 112, 124))
+    ventana = lambda x: (f'<rect x="{x}" y="80" width="20" height="18" rx="3" fill="#bfe6ff" stroke="{OL}" stroke-width="4"/>'
+                         f'<path d="M{x + 10},80 L{x + 10},98 M{x},89 L{x + 20},89" stroke="{OL}" stroke-width="3"/>'
+                         f'<path d="M{x + 3},84 L{x + 7},84" stroke="#fff" stroke-width="2.5"/>')
+    tejas = "".join(f'<path d="M{60 - w},{y} L{60 + w},{y}" stroke="#b83c2b" stroke-width="2.5"/>' for y, w in ((36, 22), (48, 34), (60, 46)))
+    return ((f'<ellipse cx="60" cy="135" rx="58" ry="6" fill="#000" opacity=".15"/>' if sombra else "") +
+            f'<rect x="84" y="16" width="13" height="30" fill="#aab4c0" stroke="{OL}" stroke-width="4"/>' +
+            f'<rect x="81" y="12" width="19" height="7" rx="2" fill="#8e9bab" stroke="{OL}" stroke-width="3.5"/>' +
+            f'<rect x="12" y="62" width="96" height="72" rx="5" fill="#c98a4b" stroke="{OL}" stroke-width="5"/>' + tablas +
+            ventana(20) + ventana(80) +
+            pa("M48,134 L48,104 Q60,94 72,104 L72,134 Z", "#7a4a25", 4) +
+            ci(67, 120, 2.6, "#f2c14e", 2) +
+            el(60, 136, 15, 3.5, "#aab4c0", 3) +
+            pa("M2,70 L60,12 L118,70 Q60,78 2,70 Z", "#e2563f", 5) + tejas +
+            f'<path d="M20,64 L60,24" stroke="#fff" stroke-width="3" opacity=".35"/>')
+
+
+def dibujo_cofre(sombra=True):
+    return ((f'<ellipse cx="32" cy="59" rx="26" ry="4" fill="#000" opacity=".16"/>' if sombra else "") +
+            f'<rect x="8" y="28" width="48" height="30" rx="4" fill="#b0743f" stroke="{OL}" stroke-width="4"/>' +
+            f'<path d="M12,44 L52,44" stroke="#8a5530" stroke-width="2.5"/>' +
+            pa("M8,30 L8,22 Q32,8 56,22 L56,30 Z", "#c98a4b", 4) +
+            f'<rect x="14" y="16" width="5" height="42" fill="#8e9bab" stroke="{OL}" stroke-width="2.5"/>' +
+            f'<rect x="45" y="16" width="5" height="42" fill="#8e9bab" stroke="{OL}" stroke-width="2.5"/>' +
+            f'<rect x="27" y="26" width="10" height="11" rx="2" fill="#f2c14e" stroke="{OL}" stroke-width="3"/>')
+
+
+def construcciones():
+    write("objetos/casa.svg", wrap(VCASA, dibujo_casa()))
+    write("objetos/cofre.svg", wrap(VCOFRE, dibujo_cofre()))
+    write("items/casa.svg", f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 0 132 140"><g stroke-linejoin="round" stroke-linecap="round">{dibujo_casa(False)}</g></svg>')
+    write("items/cofre.svg", wrap("2 6 60 56", dibujo_cofre(False)))
+
+
 def icono_app(personaje):
     """Ícono de la app instalable: el Guerrero sobre pasto. Saca PNG si hay rsvg-convert."""
     import shutil, subprocess
@@ -387,7 +426,7 @@ def icono_app(personaje):
 
 if __name__ == "__main__":
     pieces = [guerrero(), sanadora(), mago(), arquero(), cientifica(), arbol()]
-    objetos(); items(); iconos(); icono_app(pieces[0])
+    objetos(); items(); iconos(); construcciones(); icono_app(pieces[0])
     # hoja de prueba con todo junto (no se publica)
     inner = ""
     for i, p in enumerate(pieces):
@@ -396,6 +435,10 @@ if __name__ == "__main__":
     for i, rel in enumerate(["objetos/roca.svg", "objetos/arbusto.svg", "objetos/tocon.svg"]):
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="120" height="110" ', 1)
         extra += f'<g transform="translate({i * 130},270)">{c}</g>'
+    c = open(os.path.join(OUT, "objetos/casa.svg")).read().replace("<svg ", '<svg width="150" height="175" ', 1)
+    extra += f'<g transform="translate(1290,215)">{c}</g>'
+    c = open(os.path.join(OUT, "objetos/cofre.svg")).read().replace("<svg ", '<svg width="80" height="80" ', 1)
+    extra += f'<g transform="translate(1180,300)">{c}</g>'
     for i, rel in enumerate(["items/madera.svg", "items/piedra.svg", "items/baya.svg", "items/hacha.svg", "items/pico.svg", "items/jugo.svg", "iconos/vida.svg", "iconos/comida.svg", "iconos/agua.svg"]):
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="64" height="64" ', 1)
         extra += f'<g transform="translate({420 + i * 80},290)">{c}</g>'

@@ -26,6 +26,16 @@ db.exec(`
     datos TEXT NOT NULL,
     actualizado INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS estructuras (
+    id TEXT PRIMARY KEY,
+    tipo TEXT NOT NULL,
+    tx INTEGER NOT NULL,
+    ty INTEGER NOT NULL,
+    dueno_id TEXT NOT NULL,
+    dueno_nombre TEXT NOT NULL,
+    lugar INTEGER NOT NULL DEFAULT -1,
+    datos TEXT NOT NULL DEFAULT '{}'
+  );
 `);
 const leer = db.prepare('SELECT datos FROM jugadores WHERE id = ?');
 const escribir = db.prepare(`
@@ -58,4 +68,22 @@ export function cargar(id) {
 
 export function guardar(id, datos) {
   escribir.run(id, JSON.stringify(datos), Date.now());
+}
+
+const todasEstructuras = db.prepare('SELECT * FROM estructuras');
+const escribirEstructura = db.prepare(`
+  INSERT INTO estructuras (id, tipo, tx, ty, dueno_id, dueno_nombre, lugar, datos) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  ON CONFLICT(id) DO UPDATE SET dueno_nombre = excluded.dueno_nombre, datos = excluded.datos
+`);
+
+export function cargarEstructuras() {
+  return todasEstructuras.all().map((f) => {
+    let datos = {};
+    try { datos = JSON.parse(f.datos); } catch { /* datos dañados: se ignoran */ }
+    return { id: f.id, tipo: f.tipo, tx: f.tx, ty: f.ty, duenoId: f.dueno_id, duenoNombre: f.dueno_nombre, lugar: f.lugar, datos };
+  });
+}
+
+export function guardarEstructura(e) {
+  escribirEstructura.run(e.id, e.tipo, e.tx, e.ty, e.duenoId, e.duenoNombre, e.lugar, JSON.stringify(e.datos ?? {}));
 }

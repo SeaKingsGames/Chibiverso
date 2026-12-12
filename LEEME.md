@@ -3,12 +3,13 @@
 Juego multijugador 2D top-down de mundo abierto y supervivencia, con personajes chibi.
 Se juega en el navegador (PC y celular).
 
-**Versión 0.3:** una isla generada con semilla, 5 clases para elegir, movimiento libre en
+**Versión 0.4:** una isla generada con semilla, 5 clases para elegir, movimiento libre en
 2 direcciones, multijugador en tiempo real, recolección (árboles, rocas, arbustos),
 objetos que caen al suelo, inventario de 10 casillas, comer, beber y stats de vida, comida y agua.
 El progreso se guarda en el servidor, se puede instalar como app y en celular se juega en horizontal.
-Crafteo (tecla C): hacha y pico de piedra con durabilidad, y jugo de bayas. Los recursos muestran una
-barra con lo que les falta al golpearlos.
+Crafteo (tecla C): hacha y pico de piedra con durabilidad, jugo de bayas, cofre y casa. Los recursos
+muestran una barra con lo que les falta al golpearlos. Construcción sobre la grilla: casa con interior
+propio (estilo Pokémon) y cofres que solo abre su dueño.
 
 En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss://chibiverso.duckdns.org`.
 
@@ -45,6 +46,11 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
 - **Crafteo y herramientas.** Las recetas están en `compartido/reglas.js` (`RECETAS`); el servidor revisa
   materiales y espacio. Las herramientas se usan solas al golpear su recurso: quitan 2 de vida en vez de 1,
   sueltan 1 material extra y se gastan (40 usos). Árbol: 4 de vida; roca: 6; arbusto: 1.
+- **Construcción.** La casa (3×2 casillas) y el cofre (1×1) se colocan sobre la grilla con un fantasma
+  verde o rojo; `compartido/mundo.js` (`sePuedeConstruir`) decide dónde se puede, igual en cliente y
+  servidor. Cada casa tiene su interior en una zona aparte del mapa (`origenInterior`): entrar es
+  moverse ahí. Cualquiera puede entrar a una casa; los cofres solo los abre su dueño. Por ahora una casa
+  por jugador. Todo se guarda en la tabla `estructuras` de SQLite.
 - **Terreno suave.** Cada chunk (16×16 casillas) se pinta en un web worker con bordes redondeados
   y outline donde la tierra toca el agua, para que combine con los personajes.
 
@@ -69,8 +75,10 @@ Para probar el multijugador abre dos pestañas. Desde el celular en la misma red
 
 ## Controles
 
-- **PC:** WASD o flechas para moverte · Espacio (o E) para golpear o beber · 1–0 para comer lo de esa casilla.
-- **Celular:** joystick a la izquierda, botón de acción a la derecha, toca una baya para comerla.
+- **PC:** WASD o flechas para moverte · Espacio (o E) para golpear, beber, entrar, salir o abrir ·
+  1–0 para comer o colocar lo de esa casilla · C para craftear · Esc para cancelar.
+- **Celular:** joystick a la izquierda, botón de acción a la derecha; toca una baya para comerla o una
+  casa o cofre para colocarlo.
 
 ## Publicar
 
@@ -136,8 +144,7 @@ la app en `cliente/public/iconos/` (los PNG necesitan `rsvg-convert`) y una hoja
 
 ## Siguientes pasos
 
-- Construcción: casas con interior propio (estilo Pokémon) y cofres, sobre la grilla.
-- Crafteo con madera, piedra y bayas.
+- Construcción: recoger o mover lo construido, permisos para amigos, más muebles.
 - Cuentas SeaKings ligadas al guardado.
 - Habilidades desbloqueables, más fuertes según la clase.
 - Universos privados para invitar amigos, naves para viajar entre mundos.

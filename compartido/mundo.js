@@ -1,7 +1,43 @@
 // Mundo generado a partir de una semilla: el servidor y el cliente lo
 // calculan igual, así que el terreno nunca viaja por la red. Solo viajan
 // los cambios (recursos agotados, objetos en el suelo, jugadores).
-import { TILE, MUNDO, TERRENO, RECURSOS, RADIO_JUGADOR } from './reglas.js';
+import { TILE, MUNDO, TERRENO, RECURSOS, RADIO_JUGADOR, ESTRUCTURAS, INTERIOR, ZONA_SIN_CONSTRUIR } from './reglas.js';
+
+// Los interiores de las casas viven fuera de la isla, en una cuadrícula aparte:
+// entrar a una casa es moverse a su interior (como en Pokémon).
+const INT = { x: (MUNDO + 48) * TILE, y: 8 * TILE, columnas: 16, pasoX: (INTERIOR.ancho + 3) * TILE, pasoY: (INTERIOR.alto + 3) * TILE };
+
+export function origenInterior(lugar) {
+  return { x: INT.x + (lugar % INT.columnas) * INT.pasoX, y: INT.y + Math.floor(lugar / INT.columnas) * INT.pasoY };
+}
+
+// Si (x, y) está en algún interior, devuelve en cuál y en qué casilla local.
+export function enInterior(x, y) {
+  if (x < INT.x - TILE) return null;
+  const cx = Math.floor((x - INT.x + TILE) / INT.pasoX), cy = Math.floor((y - INT.y + TILE) / INT.pasoY);
+  if (cx < 0 || cy < 0 || cx >= INT.columnas) return null;
+  const lugar = cy * INT.columnas + cx, o = origenInterior(lugar);
+  return { lugar, lx: (x - o.x) / TILE, ly: (y - o.y) / TILE, o };
+}
+
+// Casillas que ocupa una estructura con su esquina superior izquierda en (tx, ty).
+export function casillasDe(tipo, tx, ty) {
+  const d = ESTRUCTURAS[tipo], lista = [];
+  for (let j = 0; j < d.alto; j++) for (let i = 0; i < d.ancho; i++) lista.push([tx + i, ty + j]);
+  return lista;
+}
+
+// Punto de la puerta de una casa (orilla de abajo) y dónde se para uno afuera.
+export function puertaCasa(tx, ty) {
+  const d = ESTRUCTURAS.casa;
+  return { x: (tx + d.puerta) * TILE + TILE / 2, y: (ty + d.alto) * TILE };
+}
+
+// Puerta del interior (pared de abajo) y dónde aparece uno al entrar.
+export function puertaInterior(lugar) {
+  const o = origenInterior(lugar);
+  return { x: o.x + INTERIOR.puerta * TILE + TILE / 2, y: o.y + (INTERIOR.alto - 1) * TILE };
+}
 
 export function hash2(semilla, x, y) {
   let h = (semilla ^ Math.imul(x, 374761393) ^ Math.imul(y, 668265263)) | 0;
@@ -114,12 +150,25 @@ export function crearMundo(semilla) {
     return { tx: c, ty: c, x: c * TILE, y: c * TILE };
   }
 
-  // ¿Cabe el jugador en (x, y)? agotados: Set/Map con ids de recursos quitados.
-  function posicionLibre(x, y, agotados) {
+  // ¿Cabe el jugador en (x, y)? agotados: ids de recursos quitados.
+  // bloqueadas: casillas ocupadas por construcciones ("tx,ty").
+  function posicionLibre(x, y, agotados, bloqueadas) {
     const r = RADIO_JUGADOR;
     const puntos = [[x - r, y - r * 0.6], [x + r, y - r * 0.6], [x - r, y + r * 0.6], [x + r, y + r * 0.6]];
+    const dentro = enInterior(x, y);
+    if (dentro) {
+      // dentro de una casa: solo el piso (sin paredes) y sin chocar con muebles
+      for (const [px, py] of puntos) {
+        const lx = (px - dentro.o.x) / TILE, ly = (py - dentro.o.y) / TILE;
+        if (lx < 1 || lx >= INTERIOR.ancho - 1 || ly < 1.7 || ly >= INTERIOR.alto - 1) return false;
+        if (bloqueadas && bloqueadas.has(Math.floor(px / TILE) + ',' + Math.floor(py / TILE))) return false;
+      }
+      return true;
+    }
     for (const [px, py] of puntos) {
-      if (esAgua(tile(Math.floor(px / TILE), Math.floor(py / TILE)))) return false;
+      const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
+      if (esAgua(tile(tx, ty))) return false;
+      if (bloqueadas && bloqueadas.has(tx + ',' + ty)) return false;
     }
     const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
     for (let j = -1; j <= 1; j++) {
@@ -135,11 +184,40 @@ export function crearMundo(semilla) {
   }
 
   // Mueve con deslizamiento: si no cabe en diagonal, prueba cada eje.
-  function mover(x, y, dx, dy, agotados) {
-    if (posicionLibre(x + dx, y + dy, agotados)) return [x + dx, y + dy];
-    if (dx && posicionLibre(x + dx, y, agotados)) return [x + dx, y];
-    if (dy && posicionLibre(x, y + dy, agotados)) return [x, y + dy];
+  function mover(x, y, dx, dy, agotados, bloqueadas) {
+    if (posicionLibre(x + dx, y + dy, agotados, bloqueadas)) return [x + dx, y + dy];
+    if (dx && posicionLibre(x + dx, y, agotados, bloqueadas)) return [x + dx, y];
+    if (dy && posicionLibre(x, y + dy, agotados, bloqueadas)) return [x, y + dy];
     return [x, y];
+  }
+
+  // ¿Se puede construir este tipo con la esquina en (tx, ty)? Revisa terreno, recursos,
+  // otras construcciones y el punto de aparición. En interiores solo se ponen cofres.
+  function sePuedeConstruir(tipo, tx, ty, bloqueadas) {
+    const casillas = casillasDe(tipo, tx, ty);
+    const dentro = enInterior(tx * TILE + TILE / 2, ty * TILE + TILE / 2);
+    for (const [cx, cy] of casillas) {
+      if (bloqueadas && bloqueadas.has(cx + ',' + cy)) return false;
+      if (dentro) {
+        if (tipo !== 'cofre') return false;
+        const d = enInterior(cx * TILE + TILE / 2, cy * TILE + TILE / 2);
+        if (!d || d.lugar !== dentro.lugar) return false;
+        const lx = Math.floor(d.lx), ly = Math.floor(d.ly);
+        if (lx < 1 || lx > INTERIOR.ancho - 2 || ly < 2 || ly > INTERIOR.alto - 2) return false;
+        if (lx === INTERIOR.puerta && ly === INTERIOR.alto - 2) return false;   // no tapar la puerta
+        continue;
+      }
+      const t = tile(cx, cy);
+      if (esAgua(t) || cx < 0 || cy < 0 || cx >= MUNDO || cy >= MUNDO) return false;
+      if (recurso(cx, cy)) return false;
+      if (Math.abs(cx - spawn.tx) <= ZONA_SIN_CONSTRUIR && Math.abs(cy - spawn.ty) <= ZONA_SIN_CONSTRUIR) return false;
+    }
+    if (tipo === 'casa') {   // que se pueda llegar a la puerta
+      const p = puertaCasa(tx, ty);
+      const fx = Math.floor(p.x / TILE), fy = Math.floor(p.y / TILE);
+      if (esAgua(tile(fx, fy)) || (bloqueadas && bloqueadas.has(fx + ',' + fy))) return false;
+    }
+    return true;
   }
 
   function aguaCerca(x, y, distancia) {
@@ -151,5 +229,5 @@ export function crearMundo(semilla) {
     return false;
   }
 
-  return { semilla, tile, esAgua, recurso, spawn, posicionLibre, mover, aguaCerca };
+  return { semilla, tile, esAgua, recurso, spawn, posicionLibre, mover, aguaCerca, sePuedeConstruir };
 }
