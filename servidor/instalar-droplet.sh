@@ -20,7 +20,8 @@ node -v
 
 echo "== Dependencias del servidor"
 cd "$DIR"
-npm install --omit=dev
+# npm ci instala exactamente lo del package-lock.json sin reescribirlo (así git pull nunca choca)
+npm ci --omit=dev || npm install --omit=dev --no-save
 
 echo "== pm2 (mantiene el servidor prendido y lo reinicia si el droplet se reinicia)"
 command -v pm2 >/dev/null || npm install -g pm2

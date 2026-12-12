@@ -17,7 +17,8 @@ touch "$AUTORIZADAS" && chmod 600 "$AUTORIZADAS"
 
 ssh-keygen -q -t ed25519 -N "" -C "github-chibiverso" -f "$LLAVE"
 sed -i '/github-chibiverso/d' "$AUTORIZADAS"   # quita una llave anterior de este mismo uso
-echo "command=\"cd $REPO && git pull --ff-only && bash servidor/instalar-droplet.sh $DOMINIO\",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty $(cat "$LLAVE.pub")" >> "$AUTORIZADAS"
+# deja el código igual que en GitHub (servidor/datos no se toca: no está en git)
+echo "command=\"cd $REPO && git fetch -q origin main && git reset -q --hard origin/main && bash servidor/instalar-droplet.sh $DOMINIO\",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty $(cat "$LLAVE.pub")" >> "$AUTORIZADAS"
 
 echo
 echo "================ COPIA DESDE AQUÍ ================"
