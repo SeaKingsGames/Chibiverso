@@ -83,7 +83,7 @@ Para probar el multijugador abre dos pestañas. Desde el celular en la misma red
 
 ### 2. Cliente en Vercel
 
-1. Importa el repo en Vercel (la raíz del repo; `vercel.json` ya dice cómo compilar).
+1. Importa el repo en Vercel. *Root Directory* puede quedar vacío o en `cliente`: `vercel.json` compila igual en los dos casos.
 2. En *Settings › Environment Variables* agrega `VITE_SERVIDOR` = `wss://juego.seakingsstudios.com`.
 3. Asigna el dominio, por ejemplo `chibiverso.seakingsstudios.com`, y despliega.
 
