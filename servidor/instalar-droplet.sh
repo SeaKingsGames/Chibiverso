@@ -11,8 +11,8 @@ DOMINIO="${1:?Escribe el dominio, por ejemplo: sudo bash instalar-droplet.sh jue
 PUERTO="${PORT:-2567}"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 
-echo "== Node.js"
-if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then
+echo "== Node.js (22.13 o más nuevo, trae SQLite incluido)"
+if ! command -v node >/dev/null || [ "$(node -p 'const [a,b]=process.versions.node.split(".").map(Number); (a>22||(a===22&&b>=13))?1:0')" != 1 ]; then
   curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
   apt-get install -y nodejs
 fi
@@ -24,11 +24,10 @@ npm install --omit=dev
 
 echo "== pm2 (mantiene el servidor prendido y lo reinicia si el droplet se reinicia)"
 command -v pm2 >/dev/null || npm install -g pm2
-if pm2 describe chibiverso >/dev/null 2>&1; then
-  PORT="$PUERTO" pm2 restart chibiverso --update-env
-else
-  PORT="$PUERTO" pm2 start src/index.js --name chibiverso
-fi
+# se vuelve a crear para que tome siempre las opciones actuales; el progreso
+# de los jugadores vive en servidor/datos y no se toca
+pm2 delete chibiverso >/dev/null 2>&1 || true
+PORT="$PUERTO" pm2 start src/index.js --name chibiverso --node-args="--disable-warning=ExperimentalWarning" --kill-timeout 8000
 pm2 save
 pm2 startup systemd -u "$(whoami)" --hp "$HOME" >/dev/null 2>&1 || true
 

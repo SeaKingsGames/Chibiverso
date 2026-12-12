@@ -7,6 +7,8 @@ const URL_SERVIDOR = import.meta.env.VITE_SERVIDOR
 
 export async function entrar(nombre, clase) {
   const client = new Client(URL_SERVIDOR);
-  const sala = await client.joinOrCreate('mundo', { nombre, clase });
+  // El token identifica tu partida guardada en el servidor (no es contraseña).
+  const token = localStorage.getItem('chibi-token') || undefined;
+  const sala = await client.joinOrCreate('mundo', { nombre, clase, token });
   return { sala, callbacks: Callbacks.get(sala) };
 }

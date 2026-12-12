@@ -47,7 +47,20 @@ const controles = crearControles({
 });
 const dpr = Math.min(2, window.devicePixelRatio || 1);
 
+// En celular: pantalla completa y horizontal (Android lo permite; en iPhone se
+// muestra el aviso de girar). Tiene que llamarse justo al tocar Jugar.
+function ponerHorizontal() {
+  if (!controles.esTactil) return;
+  const raiz = document.documentElement;
+  const yaInstalada = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  const pedir = !yaInstalada && raiz.requestFullscreen && !document.fullscreenElement
+    ? raiz.requestFullscreen({ navigationUI: 'hide' })
+    : Promise.resolve();
+  pedir.catch(() => {}).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+}
+
 async function jugar() {
+  ponerHorizontal();
   const nombre = inputNombre.value.trim();
   localStorage.setItem('chibi-nombre', nombre);
   localStorage.setItem('chibi-clase', clase);
@@ -57,10 +70,15 @@ async function jugar() {
     await document.fonts?.load('600 13px Fredoka').catch(() => {});
     const { sala, callbacks } = await entrar(nombre, clase);
     sala.onMessage('inventario', (inv) => hud.inventario(inv));
+    sala.onMessage('identidad', ({ token, nuevo }) => {
+      localStorage.setItem('chibi-token', token);
+      if (!nuevo) setTimeout(() => hud.aviso('¡Bienvenido de vuelta! Tu progreso sigue aquí'), 600);
+    });
     if (!sala.state?.semilla) await new Promise((ok) => sala.onStateChange.once(ok));
     sala.onLeave(() => {
       juego?.destroy(true);
       juego = null;
+      document.body.classList.remove('jugando');
       hud.ocultar();
       document.getElementById('tactil').hidden = true;
       inicio.hidden = false;
@@ -68,13 +86,16 @@ async function jugar() {
       estado.textContent = 'Se perdió la conexión con el servidor. Vuelve a entrar.';
     });
     inicio.hidden = true;
+    document.body.classList.add('jugando');
     hud.mostrar();
     if (controles.esTactil) document.getElementById('tactil').hidden = false;
     iniciarPhaser({ sala, callbacks });
     estado.textContent = '';
   } catch (e) {
     console.error(e);
-    estado.textContent = 'No se pudo conectar al servidor. Intenta de nuevo en un momento.';
+    estado.textContent = String(e?.message).includes('ya-conectado')
+      ? 'Ya estás jugando en otra pestaña o ventana. Ciérrala para entrar aquí.'
+      : 'No se pudo conectar al servidor. Intenta de nuevo en un momento.';
     botonJugar.disabled = false;
   }
 }
@@ -97,6 +118,29 @@ addEventListener('resize', () => {
   juego.scale.resize(innerWidth * dpr, innerHeight * dpr);
   escena()?.ajustarZoom?.();
 });
+
+// ---------- instalar como app ----------
+const botonInstalar = $('#instalar');
+const estaInstalada = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+let avisoInstalar = null;
+addEventListener('beforeinstallprompt', (e) => {   // Chrome, Edge y Android
+  e.preventDefault();
+  avisoInstalar = e;
+  if (!estaInstalada()) botonInstalar.hidden = false;
+});
+botonInstalar.addEventListener('click', async () => {
+  if (!avisoInstalar) return;
+  avisoInstalar.prompt();
+  await avisoInstalar.userChoice.catch(() => {});
+  avisoInstalar = null;
+  botonInstalar.hidden = true;
+});
+addEventListener('appinstalled', () => { botonInstalar.hidden = true; });
+const esIphone = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (esIphone && !estaInstalada()) $('#instalar-ios').hidden = false;   // Safari no tiene botón: se explica cómo
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
 
 botonJugar.addEventListener('click', jugar);
 inputNombre.addEventListener('keydown', (e) => { if (e.key === 'Enter') jugar(); });

@@ -1,0 +1,20 @@
+{
+  "name": "Chibiverso",
+  "short_name": "Chibiverso",
+  "description": "Juego multijugador de supervivencia en una isla, con personajes chibi.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#9fdc86",
+  "theme_color": "#7ccb69",
+  "lang": "es",
+  "categories": ["games"],
+  "icons": [
+    { "src": "/iconos/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/iconos/icono-mascara-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

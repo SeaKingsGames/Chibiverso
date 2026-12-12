@@ -6,3 +6,4 @@ dist/
 arte/hoja.svg
 __pycache__/
 .DS_Store
+servidor/datos/

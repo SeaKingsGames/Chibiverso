@@ -23,7 +23,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 .clase small { font-size: 12px; line-height: 1.2; color: #4a3550; }
 .clase[aria-pressed="true"] { background: var(--boton); transform: translateY(-4px); box-shadow: 0 4px 0 var(--tinta); }
 .clase:focus-visible, .jugar:focus-visible, .nombre input:focus-visible { outline: 3px solid #1d6fd1; outline-offset: 2px; }
-.nombre { display: flex; flex-direction: column; gap: 4px; margin: 18px auto 0; max-width: 320px; text-align: left; font-weight: 800; }
+.fila-jugar { display: flex; flex-direction: column; align-items: center; }
+.nombre { display: flex; flex-direction: column; gap: 4px; margin: 18px auto 0; width: 100%; max-width: 320px; text-align: left; font-weight: 800; }
 .nombre input { font: inherit; font-size: 18px; padding: 10px 14px; border: var(--borde); border-radius: 14px; background: #fff; color: var(--tinta); }
 .jugar { margin-top: 16px; font-family: Fredoka, sans-serif; font-size: 24px; font-weight: 700; padding: 12px 48px; border: var(--borde); border-radius: 18px; background: var(--boton); color: var(--tinta); cursor: pointer; box-shadow: 0 5px 0 var(--tinta); min-height: 52px; }
 .jugar:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--tinta); }
@@ -34,6 +35,16 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
   .clases { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #inicio .caja { padding: 18px 14px; }
 }
+.instalar { margin-top: 4px; font-family: Fredoka, sans-serif; font-size: 17px; font-weight: 600; padding: 8px 20px; border: 3px solid var(--tinta); border-radius: 14px; background: #fff; color: var(--tinta); cursor: pointer; min-height: 44px; }
+.instalar-ios { margin: 4px 0 0; font-size: 14px; }
+@media (pointer: coarse) { .ayuda { display: none; } }
+
+/* aviso para girar el celular mientras se juega */
+#girar { position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #9fdc86; text-align: center; font-family: Fredoka, sans-serif; font-size: 22px; font-weight: 600; padding: 24px; }
+#girar .telefono { width: 120px; height: 120px; animation: girar 2.4s ease-in-out infinite; }
+@keyframes girar { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (orientation: portrait) and (pointer: coarse) { body.jugando #girar { display: flex; } }
+@media (prefers-reduced-motion: reduce) { #girar .telefono { animation: none; transform: rotate(-90deg); } }
 
 /* ---------- HUD ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; }
@@ -67,3 +78,27 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 /* ---------- avisos ---------- */
 #aviso { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); pointer-events: none; font-family: Fredoka, sans-serif; font-size: 20px; font-weight: 600; background: var(--crema); border: 3px solid var(--tinta); border-radius: 14px; padding: 8px 16px; opacity: 0; transition: opacity .25s; text-align: center; max-width: 90vw; }
 #aviso.ver { opacity: 1; }
+
+/* celular acostado: pantalla baja, todo más compacto */
+@media (orientation: landscape) and (max-height: 520px) {
+  #inicio { place-items: start center; padding: 8px; }
+  #inicio .caja { padding: 10px 16px 12px; border-radius: 20px; }
+  #inicio h1 { font-size: 30px; }
+  #inicio .sub { margin: 2px 0 8px; font-size: 14px; }
+  .clases { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .clase { padding: 4px 2px 6px; border-radius: 14px; }
+  .clase img { max-width: 62px; }
+  .clase b { font-size: 15px; }
+  .clase small { font-size: 11px; }
+  .fila-jugar { flex-direction: row; justify-content: center; align-items: flex-end; gap: 12px; margin-top: 8px; }
+  .nombre { margin: 0; max-width: 260px; }
+  .nombre input { padding: 7px 12px; font-size: 16px; }
+  .jugar { margin-top: 0; font-size: 20px; padding: 7px 34px; min-height: 44px; }
+  .estado { margin-top: 4px; min-height: 18px; }
+  .joystick { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 6px); left: max(18px, env(safe-area-inset-left)); width: 116px; height: 116px; }
+  .accion { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 10px); right: max(18px, env(safe-area-inset-right)); width: 88px; height: 88px; }
+  .stats { padding: 5px 8px; gap: 3px; left: max(10px, env(safe-area-inset-left)); }
+  .stat img { width: 18px; height: 18px; }
+  .stat .barra { height: 10px; width: clamp(70px, 14vw, 120px); }
+  .casilla { --t: min(40px, calc((100vw - 340px) / 10)); }
+}

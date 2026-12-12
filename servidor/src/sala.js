@@ -3,12 +3,25 @@
 import { Room } from 'colyseus';
 import { EstadoMundo, Jugador, Drop } from './estado.js';
 import { crearMundo } from '../../compartido/mundo.js';
+import { nuevaIdentidad, verificar, cargar, guardar } from './guardado.js';
 import {
   TILE, VELOCIDAD, ALCANCE, ALCANCE_RECOGER, ESPERA_GOLPE, CASILLAS_INVENTARIO,
   CLASES, ITEMS, RECURSOS, STATS, SEMILLA_POR_DEFECTO,
 } from '../../compartido/reglas.js';
 
 const limpiarNombre = (n) => String(n ?? '').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 16) || 'Viajero';
+const limitar = (v, min, max) => (Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : max);
+
+// Revisa un inventario guardado antes de usarlo.
+function inventarioValido(inv) {
+  const limpio = Array(CASILLAS_INVENTARIO).fill(null);
+  if (!Array.isArray(inv)) return limpio;
+  for (let i = 0; i < CASILLAS_INVENTARIO; i++) {
+    const c = inv[i];
+    if (c && ITEMS[c.item] && Number.isInteger(c.n) && c.n > 0) limpio[i] = { item: c.item, n: Math.min(c.n, ITEMS[c.item].pila) };
+  }
+  return limpio;
+}
 
 export class SalaMundo extends Room {
   maxClients = 30;
@@ -33,28 +46,68 @@ export class SalaMundo extends Room {
     this.onMessage('golpear', (client, m) => this.alGolpear(client, m));
     this.onMessage('beber', (client) => this.alBeber(client));
     this.onMessage('usar', (client, m) => this.alUsar(client, m));
+
+    this.clock.setInterval(() => this.guardarTodos(), 30000);
   }
 
   onJoin(client, opciones = {}) {
+    // ¿Ya jugó antes? El token firmado dice quién es.
+    let id = verificar(opciones.token);
+    if (id && [...this.privado.values()].some((p) => p.id === id)) throw new Error('ya-conectado');
+    let token = opciones.token;
+    if (!id) ({ id, token } = nuevaIdentidad());
+    const g = cargar(id);
+
     const j = new Jugador();
     j.nombre = limpiarNombre(opciones.nombre);
     j.clase = CLASES[opciones.clase] ? opciones.clase : 'guerrero';
-    const s = this.puntoDeAparicion();
-    j.x = s.x; j.y = s.y; j.dir = 1; j.mov = false;
-    j.vida = STATS.max; j.comida = STATS.max; j.agua = STATS.max;
-    this.state.jugadores.set(client.sessionId, j);
-    this.privado.set(client.sessionId, {
-      inv: Array(CASILLAS_INVENTARIO).fill(null),
+    j.dir = 1; j.mov = false;
+    if (g && Number.isFinite(g.x) && Number.isFinite(g.y) && this.mundo.posicionLibre(g.x, g.y, this.state.agotados)) {
+      j.x = g.x; j.y = g.y;
+    } else {
+      const s = this.puntoDeAparicion();
+      j.x = s.x; j.y = s.y;
+    }
+    const p = {
+      id,
+      inv: inventarioValido(g?.inv),
       presupuesto: VELOCIDAD * 0.5,   // px que puede avanzar (anti velocidad)
       ultimoGolpe: 0, ultimoBeber: 0,
-      vida: STATS.max, comida: STATS.max, agua: STATS.max,
-    });
-    client.send('inventario', this.privado.get(client.sessionId).inv);
+      vida: limitar(g?.vida, 1, STATS.max), comida: limitar(g?.comida, 0, STATS.max), agua: limitar(g?.agua, 0, STATS.max),
+    };
+    j.vida = Math.ceil(p.vida); j.comida = Math.ceil(p.comida); j.agua = Math.ceil(p.agua);
+    this.state.jugadores.set(client.sessionId, j);
+    this.privado.set(client.sessionId, p);
+    client.send('identidad', { token, nuevo: !g });
+    client.send('inventario', p.inv);
+    if (!g) this.guardarJugador(client.sessionId);
   }
 
   onLeave(client) {
+    this.guardarJugador(client.sessionId);
     this.state.jugadores.delete(client.sessionId);
     this.privado.delete(client.sessionId);
+  }
+
+  onDispose() {
+    this.guardarTodos();
+  }
+
+  guardarJugador(sid) {
+    const j = this.state.jugadores.get(sid), p = this.privado.get(sid);
+    if (!j || !p) return;
+    try {
+      guardar(p.id, {
+        v: 1, nombre: j.nombre, clase: j.clase, x: j.x, y: j.y,
+        vida: p.vida, comida: p.comida, agua: p.agua, inv: p.inv,
+      });
+    } catch (e) {
+      console.error('No se pudo guardar', p.id, e);
+    }
+  }
+
+  guardarTodos() {
+    for (const sid of this.privado.keys()) this.guardarJugador(sid);
   }
 
   puntoDeAparicion() {

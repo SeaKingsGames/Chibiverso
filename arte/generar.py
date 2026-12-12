@@ -350,9 +350,27 @@ def iconos():
     write("iconos/agua.svg", wrap(VC, agua))
 
 
+def icono_app(personaje):
+    """Ícono de la app instalable: el Guerrero sobre pasto. Saca PNG si hay rsvg-convert."""
+    import shutil, subprocess
+    pj = lambda x, y, w, h: personaje.replace("<svg ", f'<svg x="{x}" y="{y}" width="{w}" height="{h}" ', 1)
+    normal = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
+              f'<rect x="10" y="10" width="492" height="492" rx="110" fill="#8fd46f" stroke="{OL}" stroke-width="20"/>'
+              f'<ellipse cx="256" cy="430" rx="150" ry="26" fill="#7cc35e"/>{pj(90, 36, 332, 422)}</svg>')
+    mascara = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
+               f'<rect width="512" height="512" fill="#8fd46f"/>{pj(131, 82, 250, 318)}</svg>')
+    write("../iconos/icono.svg", normal)
+    write("../iconos/icono-mascara.svg", mascara)
+    if shutil.which("rsvg-convert"):
+        base = os.path.join(OUT, "..", "iconos")
+        for nombre, tam, fuente in (("icono-192.png", 192, "icono.svg"), ("icono-512.png", 512, "icono.svg"),
+                                    ("icono-mascara-512.png", 512, "icono-mascara.svg"), ("apple-touch-icon.png", 180, "icono-mascara.svg")):
+            subprocess.run(["rsvg-convert", "-w", str(tam), "-h", str(tam), os.path.join(base, fuente), "-o", os.path.join(base, nombre)], check=True)
+
+
 if __name__ == "__main__":
     pieces = [guerrero(), sanadora(), mago(), arquero(), cientifica(), arbol()]
-    objetos(); items(); iconos()
+    objetos(); items(); iconos(); icono_app(pieces[0])
     # hoja de prueba con todo junto (no se publica)
     inner = ""
     for i, p in enumerate(pieces):

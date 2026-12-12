@@ -3,9 +3,12 @@
 Juego multijugador 2D top-down de mundo abierto y supervivencia, con personajes chibi.
 Se juega en el navegador (PC y celular).
 
-**Versión 0.1:** una isla generada con semilla, 5 clases para elegir, movimiento libre en
+**Versión 0.2:** una isla generada con semilla, 5 clases para elegir, movimiento libre en
 2 direcciones, multijugador en tiempo real, recolección (árboles, rocas, arbustos),
 objetos que caen al suelo, inventario de 10 casillas, comer, beber y stats de vida, comida y agua.
+El progreso se guarda en el servidor, se puede instalar como app y en celular se juega en horizontal.
+
+En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss://chibiverso.duckdns.org`.
 
 ## Cómo está armado
 
@@ -29,6 +32,14 @@ objetos que caen al suelo, inventario de 10 casillas, comer, beber y stats de vi
   caminar mueve las capas; lo que llevan en la mano se mueve con la mano. Esto deja listo el camino
   para un creador de personajes y para cambiar equipo.
 - **2 direcciones.** El personaje se voltea en espejo según hacia dónde camina.
+- **Guardado en el servidor.** Cada navegador recibe un identificador firmado con una llave que solo
+  tiene el servidor (nadie puede inventarse el de otro). Inventario, stats y posición se guardan en
+  SQLite al salir, cada 30 segundos y al reiniciar. No hay que crear cuenta; después se podrá ligar a
+  una cuenta SeaKings. Una misma partida no puede estar abierta en dos pestañas a la vez.
+- **App instalable.** Manifest, íconos y service worker. En Chrome/Android/PC aparece el botón
+  *Instalar app*; en iPhone se explica cómo agregarlo a inicio. Instalada abre en pantalla completa y horizontal.
+- **Horizontal en celular.** En el navegador pide pantalla completa y gira a horizontal donde se puede
+  (Android); si el celular está vertical se muestra un aviso para girarlo.
 - **Terreno suave.** Cada chunk (16×16 casillas) se pinta en un web worker con bordes redondeados
   y outline donde la tierra toca el agua, para que combine con los personajes.
 
@@ -60,13 +71,13 @@ Para probar el multijugador abre dos pestañas. Desde el celular en la misma red
 
 ### 1. Servidor en el droplet
 
-1. En donde administras el dominio, crea un registro **A** `juego.seakingsstudios.com` que apunte a la IP del droplet.
-2. Entra al droplet por SSH y ejecuta:
+1. El dominio del servidor es `chibiverso.duckdns.org` (DuckDNS), apuntando a la IP del droplet.
+2. En la consola del droplet:
 
    ```bash
    git clone https://github.com/SeaKingsGames/Chibiverso.git
    cd Chibiverso/servidor
-   sudo bash instalar-droplet.sh juego.seakingsstudios.com
+   sudo bash instalar-droplet.sh chibiverso.duckdns.org
    ```
 
    El script instala Node, deja el servidor corriendo con **pm2** (se reinicia solo) y pone **Caddy**
@@ -77,15 +88,23 @@ Para probar el multijugador abre dos pestañas. Desde el celular en la misma red
    `proxy_pass http://localhost:2567;`, `proxy_http_version 1.1;`,
    `proxy_set_header Upgrade $http_upgrade;` y `proxy_set_header Connection "upgrade";`.
 
-   **Actualizar** después de cambios: `cd Chibiverso && git pull && cd servidor && sudo bash instalar-droplet.sh juego.seakingsstudios.com`.
+   **Actualizar** después de cambios en `servidor/` o `compartido/`:
+
+   ```bash
+   cd ~/Chibiverso && git pull && cd servidor && sudo bash instalar-droplet.sh chibiverso.duckdns.org
+   ```
+
+   **Datos de los jugadores:** viven en `servidor/datos/` del droplet (`chibiverso.db` y `secreto.txt`).
+   `git pull` no los toca. No borres `secreto.txt`: sin él, nadie podría recuperar su partida.
+   Activa los respaldos semanales del droplet en DigitalOcean para no perderlos.
 
    El servidor usa poca memoria; convive con el relay de Pañalazo sin problema mientras no usen el mismo puerto.
 
 ### 2. Cliente en Vercel
 
 1. Importa el repo en Vercel. *Root Directory* puede quedar vacío o en `cliente`: `vercel.json` compila igual en los dos casos.
-2. En *Settings › Environment Variables* agrega `VITE_SERVIDOR` = `wss://juego.seakingsstudios.com`.
-3. Asigna el dominio, por ejemplo `chibiverso.seakingsstudios.com`, y despliega.
+2. En *Settings › Environment Variables* está `VITE_SERVIDOR` = `wss://chibiverso.duckdns.org`.
+3. Dominio: `chibiverso.seakingsstudios.com`. Los cambios del cliente se publican solos al subir a `main`.
 
 ## Arte
 
@@ -95,14 +114,14 @@ Todo el arte se genera con código para que sea consistente:
 python3 arte/generar.py
 ```
 
-Escribe los SVG en `cliente/public/arte/` (personajes por capas, objetos, ítems e íconos) y una hoja de
-revisión `arte/hoja.svg`. Estilo: outline grueso `#2b1d2e`, cabeza grande, cuerpo chico, manos de bola.
+Escribe los SVG en `cliente/public/arte/` (personajes por capas, objetos, ítems e íconos), los íconos de
+la app en `cliente/public/iconos/` (los PNG necesitan `rsvg-convert`) y una hoja de revisión `arte/hoja.svg`. Estilo: outline grueso `#2b1d2e`, cabeza grande, cuerpo chico, manos de bola.
 
 ## Siguientes pasos
 
 - Construcción: casas con interior propio (estilo Pokémon) y cofres, sobre la grilla.
 - Crafteo con madera, piedra y bayas.
-- Cuentas y guardado (Supabase).
+- Cuentas SeaKings ligadas al guardado.
 - Habilidades desbloqueables, más fuertes según la clase.
 - Universos privados para invitar amigos, naves para viajar entre mundos.
 - Oxígeno y zonas de buceo.
