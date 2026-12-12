@@ -93,6 +93,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 .receta .pide span { display: inline-flex; align-items: center; gap: 2px; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 14px; background: #eef8e6; border-radius: 8px; padding: 1px 6px 1px 2px; }
 .receta .pide span.falta { background: #ffe1e1; color: #b3203a; }
 .receta .pide img { width: 20px; height: 20px; }
+.horno-estado { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.horno-estado .vacio { margin: 0; font-size: 14px; color: #4a3550; }
+.fila-horno { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fila-horno span { display: inline-flex; align-items: center; gap: 4px; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 14px; background: #fff3dc; border: 2px solid var(--tinta); border-radius: 10px; padding: 2px 8px 2px 3px; }
+.fila-horno img { width: 24px; height: 24px; }
+.fila-horno.listos span { background: #e7f8dd; }
+.fila-horno span.titulo { border: none; background: none; padding: 0; }
+.fila-horno button { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 15px; padding: 6px 14px; min-height: 40px; border: 3px solid var(--tinta); border-radius: 12px; background: var(--boton); color: var(--tinta); cursor: pointer; }
 .receta button { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 16px; padding: 8px 14px; min-height: 44px; border: 3px solid var(--tinta); border-radius: 12px; background: var(--boton); color: var(--tinta); cursor: pointer; }
 .receta button:disabled { background: #e8dccb; opacity: .7; cursor: default; }
 

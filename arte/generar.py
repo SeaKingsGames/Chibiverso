@@ -494,6 +494,118 @@ def construcciones():
     write("items/cofre.svg", wrap("2 6 60 56", dibujo_cofre(False)))
 
 
+VCUEVA = "0 0 120 110"   # entrada de cueva: 3x2 casillas, base en y=104
+
+
+def dibujo_horno(sombra=True):
+    return ((f'<ellipse cx="32" cy="59" rx="26" ry="4" fill="#000" opacity=".16"/>' if sombra else "") +
+            f'<rect x="38" y="4" width="10" height="16" fill="#8e9bab" stroke="{OL}" stroke-width="3.5"/>' +
+            pa("M8,58 L8,32 Q8,10 32,10 Q56,10 56,32 L56,58 Z", "#aab4c0", 4) +
+            f'<path d="M12,30 L24,30 M30,22 L44,22 M40,40 L52,40 M12,46 L18,46" stroke="#8e9bab" stroke-width="2.5"/>' +
+            pa("M20,58 L20,46 Q32,32 44,46 L44,58 Z", "#2b1d2e", 3.5) +
+            pa("M25,58 C22,52 27,46 30,42 C31,47 35,46 36,42 C40,47 42,53 39,58 Z", "#ff8a2a", 0) +
+            pa("M29,58 C28,54 31,51 32,48 C33,51 36,53 35,58 Z", "#ffe066", 0) +
+            '<path d="M14,26 C16,18 22,14 28,13" stroke="#fff" stroke-width="2.5" fill="none" opacity=".6"/>')
+
+
+def dibujo_cofre_viejo(abierto):
+    cuerpo = (f'<ellipse cx="32" cy="59" rx="26" ry="4" fill="#000" opacity=".16"/>' +
+              f'<rect x="8" y="28" width="48" height="30" rx="4" fill="#8d7a68" stroke="{OL}" stroke-width="4"/>' +
+              f'<path d="M12,44 L52,44" stroke="#6e5d4e" stroke-width="2.5"/>' +
+              f'<rect x="14" y="28" width="5" height="30" fill="#7d8794" stroke="{OL}" stroke-width="2.5"/>' +
+              f'<rect x="45" y="28" width="5" height="30" fill="#7d8794" stroke="{OL}" stroke-width="2.5"/>' +
+              el(48, 54, 6, 3, "#6fbf5f", 0) + el(16, 33, 5, 2.5, "#6fbf5f", 0))
+    if abierto:
+        return (cuerpo + pa("M8,30 Q32,24 56,30 L56,34 Q32,28 8,34 Z", "#2b1d2e", 3) +
+                pa("M10,28 L4,8 Q30,-2 58,8 L54,28 Z", "#a08c78", 4) +
+                f'<path d="M30,6 L32,26" stroke="#7d8794" stroke-width="4"/>')
+    return (cuerpo + pa("M8,30 L8,22 Q32,8 56,22 L56,30 Z", "#a08c78", 4) +
+            f'<rect x="27" y="24" width="10" height="11" rx="2" fill="#c9a24a" stroke="{OL}" stroke-width="3"/>' +
+            el(24, 18, 7, 3, "#6fbf5f", 0) +
+            '<path d="M44,16 L56,24 M50,16 L50,26" stroke="#fff" stroke-width="1.2" opacity=".6"/>')
+
+
+def minerales_y_cuevas():
+    sombra = lambda rx: f'<ellipse cx="60" cy="93" rx="{rx}" ry="7" fill="#000" opacity=".14"/>'
+    base = "M16,90 C6,66 20,36 50,30 C80,24 108,42 106,70 C105,84 98,92 84,92 L28,92 Z"
+    def veta(mancha, brillo):
+        manchas = "".join(ci(x, y, r, mancha, 3) + ci(x - r * 0.35, y - r * 0.35, r * 0.3, brillo, 0)
+                          for x, y, r in ((42, 62, 7.5), (70, 50, 6.5), (80, 76, 6), (56, 80, 5)))
+        return wrap(VO, sombra(46) + pa(base, "#8f99a6") +
+                    '<path d="M28,64 C28,48 42,38 58,38 C48,46 42,56 40,72 Z" fill="#a9b3bf"/>' + manchas)
+    write("objetos/veta-carbon.svg", veta("#2b2b33", "#6b6b78"))
+    write("objetos/veta-hierro.svg", veta("#d98b4a", "#ffd2a8"))
+
+    write("objetos/horno.svg", wrap(VCOFRE, dibujo_horno()))
+    write("items/horno.svg", wrap("2 2 60 60", dibujo_horno(False)))
+    write("objetos/cofre-viejo.svg", wrap(VCOFRE, dibujo_cofre_viejo(False)))
+    write("objetos/cofre-viejo-abierto.svg", wrap(VCOFRE, dibujo_cofre_viejo(True)))
+
+    cueva = ('<ellipse cx="60" cy="104" rx="58" ry="6" fill="#000" opacity=".16"/>' +
+             pa("M4,104 C0,70 14,34 44,22 C64,12 92,18 106,40 C118,58 120,86 116,104 Z", "#9aa3ae", 5) +
+             '<path d="M22,56 C28,38 44,28 60,26 C48,36 38,46 34,62 Z" fill="#bcc4cd"/>' +
+             el(78, 24, 16, 7, "#6fbf5f", 0) + el(30, 40, 10, 5, "#6fbf5f", 0) +
+             f'<path d="M92,48 L98,60 L92,70" stroke="{OL}" stroke-width="3" fill="none"/>' +
+             pa("M36,104 L36,78 Q60,50 84,78 L84,104 Z", "#2b1d2e", 4) +
+             '<path d="M44,104 L44,84 Q60,66 76,84 L76,104 Z" fill="#1a1220"/>' +
+             f'<rect x="32" y="74" width="7" height="30" fill="#a8693a" stroke="{OL}" stroke-width="3.5"/>' +
+             f'<rect x="81" y="74" width="7" height="30" fill="#a8693a" stroke="{OL}" stroke-width="3.5"/>' +
+             f'<rect x="27" y="68" width="66" height="9" rx="2" fill="#8b5a34" stroke="{OL}" stroke-width="3.5"/>' +
+             el(14, 100, 9, 5, "#8e9bab", SW2) + el(106, 99, 8, 5, "#8e9bab", SW2))
+    write("objetos/cueva.svg", wrap(VCUEVA, cueva))
+
+    # ítems
+    write("items/arena.svg", wrap(VI, pa("M6,52 C10,34 22,22 32,22 C42,22 54,34 58,52 Z", "#f1d899", 4) +
+                                  ci(24, 40, 1.8, "#d9bd7c", 0) + ci(36, 34, 1.6, "#d9bd7c", 0) + ci(42, 46, 1.8, "#d9bd7c", 0) +
+                                  '<path d="M18,38 C22,30 26,27 30,26" stroke="#fff" stroke-width="2.5" fill="none" opacity=".7"/>'))
+    write("items/tierra.svg", wrap(VI, pa("M10,48 C6,34 20,18 34,22 C48,18 60,34 54,48 C50,56 18,56 10,48 Z", "#a5744a", 4) +
+                                   ci(24, 38, 2.2, "#7d5333", 0) + ci(40, 32, 2, "#7d5333", 0) + ci(44, 44, 2.4, "#7d5333", 0) +
+                                   pa("M30,20 L28,10 L34,18 L38,8 L38,20", "#5daf4f", 2.5)))
+    write("items/carbon.svg", wrap(VI, pa("M12,46 L16,26 L32,14 L50,22 L56,42 L40,54 L22,54 Z", "#3a3a44", 4) +
+                                   '<path d="M32,14 L30,34 L16,26 M30,34 L50,22 M30,34 L40,54" stroke="#5b5b68" stroke-width="2.5" fill="none"/>' +
+                                   ci(24, 30, 2, "#9a9aa8", 0)))
+    write("items/hierro.svg", wrap(VI, pa("M10,48 C6,32 18,16 34,16 C52,16 60,30 56,44 C54,52 46,54 38,54 L16,54 Z", "#aab4c0", 4) +
+                                   ci(24, 34, 5, "#d98b4a", 3) + ci(40, 28, 4, "#d98b4a", 3) + ci(42, 44, 4.5, "#d98b4a", 3)))
+    write("items/lingote.svg", wrap(VI, pa("M6,46 L16,28 L48,28 L58,46 Z", "#c3ccd6", 4) +
+                                    pa("M16,28 L48,28 L44,22 L20,22 Z", "#e1e7ee", 3) +
+                                    '<path d="M14,40 L26,30" stroke="#fff" stroke-width="3" opacity=".8"/>'))
+    write("items/vidrio.svg", wrap(VI, f'<rect x="12" y="10" width="40" height="44" rx="4" fill="#d6f1ff" stroke="{OL}" stroke-width="4"/>' +
+                                   '<path d="M20,30 L32,18 M22,42 L42,22" stroke="#fff" stroke-width="3.5" opacity=".9"/>'))
+    cuerpo = "M24,6 L40,6 L40,18 C50,22 52,30 52,38 L52,52 Q52,58 46,58 L18,58 Q12,58 12,52 L12,38 C12,30 14,22 24,18 Z"
+    liquido = "M14,34 L50,34 L50,52 Q50,56 46,56 L18,56 Q14,56 14,52 Z"
+    def botella(color, extra=""):
+        return wrap(VI, pa(cuerpo, "#e9f6ff", 0) + (f'<path d="{liquido}" fill="{color}"/>' if color else "") + extra +
+                    f'<path d="{cuerpo}" fill="none" stroke="{OL}" stroke-width="4"/>' +
+                    f'<rect x="22" y="2" width="20" height="8" rx="2.5" fill="#a8693a" stroke="{OL}" stroke-width="3.5"/>' +
+                    '<path d="M18,30 C18,26 20,23 24,22" stroke="#fff" stroke-width="3" fill="none" opacity=".85"/>')
+    write("items/botella.svg", botella(None))
+    write("items/botella-agua.svg", botella("#63b5ea", '<path d="M18,40 L24,40" stroke="#fff" stroke-width="2.5" opacity=".7"/>'))
+    write("items/botella-salada.svg", botella("#3fb3a5", ci(22, 46, 1.8, "#fff", 0) + ci(34, 42, 1.6, "#fff", 0) + ci(42, 50, 1.8, "#fff", 0)))
+    write("items/cloro.svg", wrap(VI, pa("M14,22 L44,22 Q52,22 52,30 L52,54 Q52,58 48,58 L18,58 Q14,58 14,54 Z", "#ffffff", 4) +
+                                  f'<rect x="20" y="10" width="14" height="12" rx="2" fill="#3d8fd8" stroke="{OL}" stroke-width="3.5"/>' +
+                                  f'<rect x="20" y="32" width="26" height="18" rx="3" fill="#63b5ea" stroke="{OL}" stroke-width="2.5"/>' +
+                                  pa("M33,35 C30,40 28,42 28,44 C28,47 30,48 33,48 C36,48 38,47 38,44 C38,42 36,40 33,35 Z", "#fff", 0)))
+    write("items/carne-asada.svg", wrap(VI, line_ol("M38,38 L51,51", "#fff6e8", 7) + ci(54, 48, 5, "#fff6e8", 3) + ci(48, 55, 5, "#fff6e8", 3) +
+                                        el(27, 27, 18, 14, "#8b4a26", 4, 'transform="rotate(-45 27 27)"') +
+                                        '<path d="M16,26 L26,16 M20,32 L32,20 M26,36 L36,26" stroke="#5e2f16" stroke-width="3"/>'))
+    write("items/antorcha.svg", wrap(VI, line_ol("M28,60 L34,26", "#a8693a", 6) +
+                                     f'<rect x="27" y="24" width="12" height="8" rx="2" fill="#8b5a34" stroke="{OL}" stroke-width="3" transform="rotate(10 33 28)"/>' +
+                                     pa("M35,26 C22,18 28,6 35,1 C37,9 48,11 44,21 C42,25 40,27 35,26 Z", "#ffb030", 3) +
+                                     pa("M35,23 C30,19 32,13 35,9 C37,14 41,16 39,20 C38,22 37,23 35,23 Z", "#ffe066", 0)))
+    write("items/pala.svg", wrap(VI, line_ol("M44,8 L26,40", "#a8693a", 5) +
+                                 f'<path d="M38,6 L50,12" stroke="{OL}" stroke-width="8"/><path d="M38,6 L50,12" stroke="#a8693a" stroke-width="4"/>' +
+                                 pa("M18,36 L34,45 L25,60 Q8,62 9,48 Z", "#b9c3cf", 4) +
+                                 '<path d="M14,48 C15,44 17,42 20,41" stroke="#fff" stroke-width="2.5" fill="none" opacity=".8"/>'))
+    mango = line_ol("M18,52 L44,14", "#a8693a", 6)
+    hierro_c = "#8fa3bf"
+    write("items/pico-hierro.svg", wrap(VI, mango + pa("M8,26 C18,4 46,0 62,14 C52,12 46,16 42,22 C34,14 20,16 8,26 Z", hierro_c, 4) +
+                                        '<path d="M24,14 C32,10 42,9 50,10" stroke="#fff" stroke-width="2.5" fill="none" opacity=".8"/>' +
+                                        ci(41, 14, 3, "#5f708a", 0)))
+    write("items/hacha-hierro.svg", wrap(VI, mango + pa("M33,13 L42,6 C54,2 64,12 61,25 C59,34 50,38 43,33 L37,24 Z", hierro_c, 4) +
+                                         pa("M36,10 L30,6 L26,12 L32,16 Z", "#5f708a", 3) +
+                                         '<path d="M54,10 C59,14 60,20 58,26" stroke="#fff" stroke-width="2.5" fill="none" opacity=".8"/>'))
+
+
 def icono_app(personaje):
     """Ícono de la app instalable: el Guerrero sobre pasto. Saca PNG si hay rsvg-convert."""
     import shutil, subprocess
@@ -514,7 +626,7 @@ def icono_app(personaje):
 
 if __name__ == "__main__":
     pieces = [guerrero(), sanadora(), mago(), arquero(), cientifica(), arbol()]
-    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); icono_app(pieces[0])
+    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); icono_app(pieces[0])
     # hoja de prueba con todo junto (no se publica)
     inner = ""
     for i, p in enumerate(pieces):
@@ -533,10 +645,16 @@ if __name__ == "__main__":
     for i, rel in enumerate(["criaturas/conejo.svg", "criaturas/gelatina.svg", "criaturas/hongo.svg", "criaturas/murcielago.svg", "criaturas/murcielago-2.svg"]):
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="120" height="110" ', 1)
         extra += f'<g transform="translate({i * 130},400)">{c}</g>'
+    for i, rel in enumerate(["objetos/cueva.svg", "objetos/horno.svg", "objetos/cofre-viejo.svg", "objetos/cofre-viejo-abierto.svg", "objetos/veta-carbon.svg", "objetos/veta-hierro.svg"]):
+        c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="120" height="110" ', 1)
+        extra += f'<g transform="translate({i * 130},530)">{c}</g>'
+    for i, rel in enumerate(["arena", "tierra", "carbon", "hierro", "lingote", "vidrio", "botella", "botella-agua", "botella-salada", "cloro", "carne-asada", "antorcha", "pala", "pico-hierro", "hacha-hierro", "horno"]):
+        c = open(os.path.join(OUT, f"items/{i if False else rel}.svg")).read().replace("<svg ", '<svg width="64" height="64" ', 1)
+        extra += f'<g transform="translate({i * 72},660)">{c}</g>'
     for i, rel in enumerate(["items/gel.svg", "items/carne.svg", "items/seta.svg", "items/pocion.svg", "efectos/flecha.svg", "efectos/magia.svg", "efectos/frasco.svg"]):
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="64" height="64" ', 1)
         extra += f'<g transform="translate({680 + i * 80},430)">{c}</g>'
     with open(os.path.join(os.path.dirname(__file__), "hoja.svg"), "w") as f:
-        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{len(pieces) * 210}" height="520">'
+        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{len(pieces) * 210}" height="740">'
                 f'<rect width="100%" height="100%" fill="#bfe6a0"/>{inner}{extra}</svg>')
     print("ok")

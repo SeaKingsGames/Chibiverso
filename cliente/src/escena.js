@@ -1,19 +1,21 @@
 import Phaser from 'phaser';
-import { crearMundo, enInterior, origenInterior, puertaCasa, puertaInterior, casillasDe } from '../../compartido/mundo.js';
+import { crearMundo, enInterior, origenInterior, puertaCasa, puertaInterior, casillasDe, enCueva, puertaCueva } from '../../compartido/mundo.js';
 import {
   TILE, CHUNK, MUNDO, VELOCIDAD, ALCANCE, ESPERA_GOLPE, CLASES, ITEMS, ESTRUCTURAS, INTERIOR,
-  CRIATURAS, VELOCIDAD_PROYECTIL, esDeNoche, oscuridad,
+  CRIATURAS, VELOCIDAD_PROYECTIL, esDeNoche, oscuridad, RECURSOS, TERRENO,
 } from '../../compartido/reglas.js';
 import { pintarChunk, LADO_CHUNK } from './terreno.js';
 import { dibujarInterior } from './interior.js';
 import { Personaje, PARTES, ORIGEN_Y, ESCALA, textoFlotante } from './personaje.js';
 import { Bicho } from './criatura.js';
+import { dibujarCueva } from './cueva.js';
 
 const ORIGEN_OBJ = 92 / 110;      // base de rocas, arbustos y tocones
 const CHUNKS_POR_LADO = MUNDO / CHUNK;
-const ALTO_RECURSO = { arbol: 118, roca: 46, arbusto: 48 };
-const ORIGEN_ESTRUCTURA = { casa: 136 / 140, cofre: 60 / 64 };   // base de cada dibujo
-const ETIQUETA = { beber: 'Beber', entrar: 'Entrar', salir: 'Salir', abrir: 'Abrir', atacar: 'Atacar' };
+const ALTO_RECURSO = { arbol: 118, roca: 46, arbusto: 48, 'veta-carbon': 46, 'veta-hierro': 46 };
+const ORIGEN_ESTRUCTURA = { casa: 136 / 140, cofre: 60 / 64, horno: 60 / 64 };   // base de cada dibujo
+const ETIQUETA = { beber: 'Beber', entrar: 'Entrar', salir: 'Salir', abrir: 'Abrir', atacar: 'Atacar', excavar: 'Excavar', mar: 'Agua salada', olvidado: 'Abrir' };
+const POLVO = { [TERRENO.ARENA]: 0xf1d899, [TERRENO.ROCA]: 0xb4aca4, [TERRENO.TIERRA]: 0xc9925e, [TERRENO.PASTO]: 0x7ccb69, [TERRENO.BOSQUE]: 0x68b95b };
 const estiloLetrero = { fontFamily: 'Fredoka, Nunito, sans-serif', fontSize: '11px', fontStyle: '600', color: '#fff8ec', stroke: '#2b1d2e', strokeThickness: 4 };
 
 export class Juego extends Phaser.Scene {
@@ -25,6 +27,7 @@ export class Juego extends Phaser.Scene {
     this.hud = datos.hud;
     this.controles = datos.controles;
     this.dpr = datos.dpr;
+    this.saqueados = datos.saqueados ?? new Set();   // cofres de cueva que ya vaciaste
   }
 
   preload() {
@@ -34,7 +37,9 @@ export class Juego extends Phaser.Scene {
     for (const b of [...Object.keys(CRIATURAS), 'murcielago-2']) this.load.svg(`bicho-${b}`, `/arte/criaturas/${b}.svg`, { width: 180, height: 165 });
     for (const e of ['flecha', 'magia', 'frasco']) this.load.svg(`efecto-${e}`, `/arte/efectos/${e}.svg`, { width: 48, height: 48 });
     this.load.svg('arbol', '/arte/objetos/arbol.svg', { width: 288, height: 366 });
-    for (const o of ['roca', 'arbusto', 'tocon']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 180, height: 165 });
+    for (const o of ['roca', 'arbusto', 'tocon', 'veta-carbon', 'veta-hierro']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 180, height: 165 });
+    for (const o of ['horno', 'cofre-viejo', 'cofre-viejo-abierto']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 96 });
+    this.load.svg('cueva', '/arte/objetos/cueva.svg', { width: 288, height: 264 });
     for (const i of Object.keys(ITEMS)) this.load.svg(`item-${i}`, `/arte/items/${i}.svg`, { width: 64, height: 64 });
     this.load.svg('casa', '/arte/objetos/casa.svg', { width: 288, height: 336 });
     this.load.svg('cofre', '/arte/objetos/cofre.svg', { width: 96, height: 96 });
@@ -61,6 +66,10 @@ export class Juego extends Phaser.Scene {
     this.capaNoche = document.getElementById('noche');
     this.estiloNoche = '';
     this.horaVista = -1;
+    this.cambiosSuelo = new Map();  // casillas excavadas "tx,ty" -> [tx, ty, tipo]
+    this.danoSuelo = new Map();     // golpes a medias en el piso, para dibujar grietas
+    this.cuevaVista = null;         // lo que se dibujó de la cueva en la que estás
+    this.versionChunk = 0;
     this.textures.addCanvas('interior', dibujarInterior());
 
     const cam = this.cameras.main;
@@ -74,6 +83,13 @@ export class Juego extends Phaser.Scene {
       fontFamily: 'Fredoka, Nunito, sans-serif', fontSize: '12px', fontStyle: '600', color: '#ffffff', stroke: '#2b1d2e', strokeThickness: 4,
     }).setOrigin(0.5, 1).setResolution(2).setDepth(1e6).setVisible(false);
 
+    // marco de la casilla que vas a excavar
+    this.marco = this.add.graphics().setDepth(-1e5);
+    // entradas de las cuevas (salen de la semilla, como el terreno)
+    for (const c of this.mundo.cuevas) {
+      this.add.image((c.tx + 1.5) * TILE, (c.ty + 2) * TILE, 'cueva').setOrigin(0.5, 104 / 110).setScale(ESCALA).setDepth((c.ty + 2) * TILE);
+    }
+
     this.iniciarTrabajador();
     this.conectarEstado();
     this.conectarMensajes();
@@ -86,6 +102,7 @@ export class Juego extends Phaser.Scene {
     try {
       this.trabajador = new Worker(new URL('./trabajador-terreno.js', import.meta.url), { type: 'module' });
       this.trabajador.postMessage({ tipo: 'semilla', semilla: this.mundo.semilla });
+      if (this.cambiosSuelo.size) this.trabajador.postMessage({ tipo: 'suelo', cambios: [...this.cambiosSuelo.values()] });
       this.trabajador.onmessage = ({ data }) => this.chunkListo(data.cx, data.cy, data.bmp);
       this.trabajador.onerror = () => {   // si falla, se pintan aquí los que quedaron pendientes
         this.trabajador = null;
@@ -99,7 +116,7 @@ export class Juego extends Phaser.Scene {
   ajustarZoom() {
     const cam = this.cameras.main;
     cam.setViewport(0, 0, this.scale.width, this.scale.height);   // que cubra todo, también tras girar el celular
-    if (this.dentro != null) {   // adentro de una casa: el cuarto llena la pantalla
+    if (typeof this.dentro === 'number') {   // adentro de una casa: el cuarto llena la pantalla
       const z = Math.min(innerWidth / (INTERIOR.ancho * TILE + 120), innerHeight / (INTERIOR.alto * TILE + 150));
       cam.setZoom(Phaser.Math.Clamp(z, 1, 2.6) * this.dpr);
       return;
@@ -134,6 +151,8 @@ export class Juego extends Phaser.Scene {
       this.tweens.killTweensOf(s);
       this.tweens.add({ targets: s, scale: 0, alpha: 0, duration: 140, onComplete: () => s.destroy() });
     });
+
+    cb.onAdd('suelo', (t, llave) => this.cambioSuelo(llave, t));
 
     cb.onAdd('criaturas', (c, id) => {
       const b = new Bicho(this, id, c);
@@ -187,6 +206,26 @@ export class Juego extends Phaser.Scene {
     sala.onMessage('colocado', ({ tipo }) => this.hud.aviso(`¡${ESTRUCTURAS[tipo].nombre} lista!`));
     sala.onMessage('cofre', ({ items }) => this.hud.mostrarCofre(items));
     sala.onMessage('cofreCerrado', () => this.hud.ocultarCofre());
+    sala.onMessage('horno', (estado) => this.hud.mostrarHorno(estado));
+    sala.onMessage('hornoCerrado', () => this.hud.ocultarHorno());
+    sala.onMessage('suelo', ({ tx, ty, t }) => this.cambioSuelo(`${tx},${ty}`, t));
+    sala.onMessage('excavado', ({ tx, ty, vida, max, quien }) => {
+      const llave = `${tx},${ty}`;
+      if (vida > 0) this.danoSuelo.set(llave, { frac: 1 - vida / max, t: performance.now() });
+      else this.danoSuelo.delete(llave);
+      if (quien !== sala.sessionId) this.jugadores.get(quien)?.golpear();
+      const color = POLVO[this.mundo.tile(tx, ty)] ?? 0xc9925e;
+      for (let i = 0; i < 4; i++) {
+        const c = this.add.circle((tx + 0.5) * TILE + (Math.random() - 0.5) * 16, (ty + 0.6) * TILE, 3 + Math.random() * 3, color).setStrokeStyle(2, 0x2b1d2e).setDepth((ty + 1) * TILE);
+        this.tweens.add({ targets: c, y: c.y - 10 - Math.random() * 10, x: c.x + (Math.random() - 0.5) * 14, alpha: 0, scale: 0.4, duration: 380, onComplete: () => c.destroy() });
+      }
+    });
+    sala.onMessage('botin', ({ id, items }) => {
+      this.saqueados.add(id);
+      this.cuevaVista?.cofres.get(id)?.setTexture('cofre-viejo-abierto');
+      const texto = items.length ? items.map(([it, n]) => `${n} ${ITEMS[it].nombre.toLowerCase()}`).join(', ') : 'nada… alguien llegó antes';
+      this.hud.aviso(`Encontraste: ${texto}`, 4200);
+    });
     sala.onMessage('golpe', ({ id, quien, vida, max, herramienta }) => {
       const r = this.recursos.get(id);
       if (r) { this.sacudir(r); this.barraVida(r, vida, max); }
@@ -281,16 +320,21 @@ export class Juego extends Phaser.Scene {
   pintarNoche() {
     const hora = this.sala.state.hora ?? 720;
     if (hora !== this.horaVista) { this.horaVista = hora; this.hud.reloj(hora, esDeNoche(hora)); }
-    const osc = this.dentro !== null || !this.local ? 0 : oscuridad(hora) * 0.8;
+    // en las cuevas siempre está oscuro; en las casas nunca. Con antorcha ves más lejos.
+    const enCasa = typeof this.dentro === 'number', enLaCueva = typeof this.dentro === 'string';
+    const luz = !!(this.local && ITEMS[this.local.equipo]?.luz);
+    let osc = 0, r1 = 45, r2 = 170;
+    if (enLaCueva) { osc = 0.9; r1 = luz ? 80 : 26; r2 = luz ? 290 : 115; }
+    else if (!enCasa && this.local) { osc = oscuridad(hora) * 0.8; if (luz) { r1 = 90; r2 = 300; } }
     let estilo = 'o0';
     if (osc > 0.01) {
       const cam = this.cameras.main, z = cam.zoom / this.dpr;
       const x = Math.round((this.local.x - cam.worldView.x) * z), y = Math.round((this.local.y - 24 - cam.worldView.y) * z);
-      estilo = `${x}|${y}|${Math.round(z * 45)}|${Math.round(z * 170)}|${osc.toFixed(2)}`;
+      estilo = `${x}|${y}|${Math.round(z * r1)}|${Math.round(z * r2)}|${osc.toFixed(2)}`;
       if (estilo !== this.estiloNoche) {
         const st = this.capaNoche.style;
         st.setProperty('--x', `${x}px`); st.setProperty('--y', `${y}px`);
-        st.setProperty('--r1', `${Math.round(z * 45)}px`); st.setProperty('--r2', `${Math.round(z * 170)}px`);
+        st.setProperty('--r1', `${Math.round(z * r1)}px`); st.setProperty('--r2', `${Math.round(z * r2)}px`);
         st.opacity = osc.toFixed(2);
       }
     } else if (estilo !== this.estiloNoche) {
@@ -326,13 +370,24 @@ export class Juego extends Phaser.Scene {
 
   // Al entrar o salir de una casa la cámara cambia: adentro se queda fija en el cuarto.
   revisarInterior(forzar = false) {
-    const d = enInterior(this.local.x, this.local.y);
-    const lugar = d ? d.lugar : null;
+    const cv = enCueva(this.local.x, this.local.y);
+    const d = cv ? null : enInterior(this.local.x, this.local.y);
+    const lugar = cv ? `c${cv.i}` : d ? d.lugar : null;   // número: casa · texto: cueva
     if (lugar === this.dentro && !forzar) return;
+    if (this.cuevaVista && (!cv || this.cuevaVista.i !== cv.i)) this.salirDeCueva();
     this.dentro = lugar;
     const cam = this.cameras.main;
     this.hud.ocultarCofre();
-    if (lugar !== null) {
+    this.hud.ocultarHorno();
+    if (cv) {
+      if (!this.cuevaVista) this.verCueva(cv.i);
+      const c = this.mundo.cueva(cv.i);
+      this.ajustarZoom();
+      cam.setBounds(c.o.x - 96, c.o.y - 96, c.W * TILE + 192, c.H * TILE + 192);
+      cam.setBackgroundColor('#1d1420');
+      cam.startFollow(this.local.raiz, false, 0.18, 0.18);
+      cam.centerOn(this.local.x, this.local.y);
+    } else if (d) {
       const o = origenInterior(lugar);
       cam.stopFollow();
       cam.removeBounds();
@@ -347,6 +402,62 @@ export class Juego extends Phaser.Scene {
       cam.centerOn(this.local.x, this.local.y);
       this.actualizarChunks(true);
     }
+  }
+
+  // ---------- cuevas ----------
+  // Al entrar se dibuja la cueva, sus vetas y sus cofres; al salir se borra todo.
+  verCueva(i) {
+    const c = this.mundo.cueva(i);
+    const clave = `cueva-${i}`;
+    if (!this.textures.exists(clave)) this.textures.addCanvas(clave, dibujarCueva(c, this.mundo.semilla));
+    const img = this.add.image(c.o.x, c.o.y, clave).setOrigin(0).setDepth(-1e6);
+    const ids = [];
+    const otx = c.o.x / TILE, oty = c.o.y / TILE;
+    for (const llave of c.vetas.keys()) {
+      const [lx, ly] = llave.split(',').map(Number);
+      const rec = this.mundo.recurso(otx + lx, oty + ly);
+      if (rec && !this.recursos.has(rec.id)) { this.crearRecurso(rec); ids.push(rec.id); }
+    }
+    const cofres = new Map();
+    for (const k of c.cofres) {
+      const y = (oty + k.ly + 1) * TILE;
+      cofres.set(k.id, this.add.image(k.x, y, this.saqueados.has(k.id) ? 'cofre-viejo-abierto' : 'cofre-viejo').setOrigin(0.5, 60 / 64).setScale(ESCALA).setDepth(y - 2));
+    }
+    this.cuevaVista = { i, img, ids, cofres };
+  }
+
+  salirDeCueva() {
+    const v = this.cuevaVista;
+    this.cuevaVista = null;
+    v.img.destroy();
+    for (const img of v.cofres.values()) img.destroy();
+    for (const id of v.ids) {
+      const r = this.recursos.get(id);
+      if (!r) continue;
+      this.quitarBarra(r);
+      r.img.destroy(); r.tocon?.destroy();
+      this.recursos.delete(id);
+    }
+  }
+
+  // ---------- piso excavado ----------
+  cambioSuelo(llave, t) {
+    const [tx, ty] = llave.split(',').map(Number);
+    if (this.mundo.tile(tx, ty) === t) return;
+    this.mundo.cambiarSuelo(tx, ty, t);
+    this.cambiosSuelo.set(llave, [tx, ty, t]);
+    this.trabajador?.postMessage({ tipo: 'suelo', cambios: [[tx, ty, t]] });
+    // se repintan los chunks que toca (los bordes suaves alcanzan 2 casillas)
+    for (let cy = Math.floor((ty - 2) / CHUNK); cy <= Math.floor((ty + 2) / CHUNK); cy++)
+      for (let cx = Math.floor((tx - 2) / CHUNK); cx <= Math.floor((tx + 2) / CHUNK); cx++) this.repintarChunk(cx, cy);
+  }
+
+  repintarChunk(cx, cy) {
+    const c = this.chunks.get(`${cx},${cy}`);
+    if (!c || c.pendiente) return;
+    c.repintar = true;
+    if (this.trabajador) this.trabajador.postMessage({ tipo: 'chunk', cx, cy });
+    else this.chunkListo(cx, cy, pintarChunk(this.mundo, cx, cy, (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h })));
   }
 
   // Modo colocar: un fantasma verde (se puede) o rojo (no se puede) sobre la grilla.
@@ -462,12 +573,21 @@ export class Juego extends Phaser.Scene {
   chunkListo(cx, cy, fuente) {
     const llave = `${cx},${cy}`;
     const c = this.chunks.get(llave);
-    if (!c || !c.pendiente) { fuente.close?.(); return; }   // ya no hace falta
+    if (!c || (!c.pendiente && !c.repintar)) { fuente.close?.(); return; }   // ya no hace falta
     let canvas = fuente;
     if (!(fuente instanceof HTMLCanvasElement)) {
       canvas = Object.assign(document.createElement('canvas'), { width: fuente.width, height: fuente.height });
       canvas.getContext('2d').drawImage(fuente, 0, 0);
       fuente.close?.();
+    }
+    if (c.repintar) {   // repintado tras excavar: solo cambia la imagen
+      const nueva = `chunk-${cx}-${cy}-${++this.versionChunk}`;
+      this.textures.addCanvas(nueva, canvas);
+      c.img.setTexture(nueva);
+      this.textures.remove(c.clave);
+      c.clave = nueva;
+      c.repintar = false;
+      return;
     }
     const clave = `chunk-${cx}-${cy}`;
     if (this.textures.exists(clave)) this.textures.remove(clave);
@@ -520,7 +640,8 @@ export class Juego extends Phaser.Scene {
   // ---------- acciones ----------
   buscarObjetivo() {
     const { x, y } = this.local;
-    const dentro = enInterior(x, y);
+    const cv = enCueva(x, y);
+    const dentro = cv ? null : enInterior(x, y);
     // puertas y cofres: gana el más cercano
     let cerca = null, cercaD = Infinity;
     const probar = (o, d) => { if (d < cercaD) { cerca = o; cercaD = d; } };
@@ -528,6 +649,15 @@ export class Juego extends Phaser.Scene {
       const pi = puertaInterior(dentro.lugar);
       const d = Math.hypot(x - pi.x, y - pi.y);
       if (d < 32) probar({ tipo: 'salir', x: pi.x, y: pi.y, alto: 14 }, d);
+    } else if (cv) {
+      const pc = puertaCueva(cv.i);
+      const d = Math.hypot(x - pc.x, y - pc.y);
+      if (d < 34) probar({ tipo: 'salir', x: pc.x, y: pc.y, alto: 14 }, d);
+      for (const k of this.mundo.cueva(cv.i).cofres) {
+        if (this.saqueados.has(k.id)) continue;
+        const dk = Math.hypot(x - k.x, y - k.y);
+        if (dk < ALCANCE + 4) probar({ tipo: 'olvidado', id: k.id, x: k.x, y: k.y + 6, alto: 40 }, dk);
+      }
     } else {
       for (const [id, s] of this.estructuras) {
         if (s.tipo !== 'casa') continue;
@@ -535,12 +665,16 @@ export class Juego extends Phaser.Scene {
         const d = Math.hypot(x - p.x, y - p.y);
         if (d < 40 && y >= p.y - 4) probar({ tipo: 'entrar', id, x: p.x, y: p.y, alto: 44 }, d);
       }
+      for (const c of this.mundo.cuevas) {
+        const d = Math.hypot(x - c.puerta.x, y - c.puerta.y);
+        if (d < 40 && y >= c.puerta.y - 4) probar({ tipo: 'entrar', cueva: c.i, x: c.puerta.x, y: c.puerta.y, alto: 64 }, d);
+      }
     }
     for (const [id, s] of this.estructuras) {
-      if (s.tipo !== 'cofre') continue;
+      if (s.tipo !== 'cofre' && s.tipo !== 'horno') continue;
       const cx = (s.tx + 0.5) * TILE, cy = (s.ty + 0.8) * TILE;
       const d = Math.hypot(x - cx, y - cy);
-      if (d < ALCANCE + 4) probar({ tipo: 'abrir', id, x: cx, y: (s.ty + 1) * TILE, alto: 40 }, d);
+      if (d < ALCANCE + 4) probar({ tipo: 'abrir', estructura: s.tipo, id, x: cx, y: (s.ty + 1) * TILE, alto: 40 }, d);
     }
     if (cerca) return cerca;
     if (dentro) return null;
@@ -570,7 +704,14 @@ export class Juego extends Phaser.Scene {
     }
     if (mejor) return { tipo: 'golpear', rec: mejor, x: mejor.x, y: mejor.y, alto: ALTO_RECURSO[mejor.tipo] };
     if (lejana) return apuntar(lejana);
-    if (this.mundo.aguaCerca(x, y, ALCANCE - 8)) return { tipo: 'beber' };
+    if (cv) return null;
+    // agua y piso: si tienes sed, primero beber del lago; si no, excavar donde estás parado
+    const agua = this.mundo.aguaDe(x, y, ALCANCE - 8);
+    const yo = this.sala.state.jugadores.get(this.sala.sessionId);
+    if (agua === 'dulce' && yo && yo.agua < 90) return { tipo: 'beber' };
+    if (this.mundo.excavable(tx, ty, this.bloqueadas)) return { tipo: 'excavar', tx, ty };
+    if (agua === 'dulce') return { tipo: 'beber' };
+    if (agua === 'salada') return { tipo: 'mar' };
     return null;
   }
 
@@ -599,20 +740,32 @@ export class Juego extends Phaser.Scene {
     } else if (o.tipo === 'beber') {
       this.local.golpear();
       this.sala.send('beber');
+    } else if (o.tipo === 'excavar') {
+      this.local.golpear();
+      this.sala.send('excavar');
+    } else if (o.tipo === 'mar') {
+      this.hud.aviso('El agua de mar es salada: llena una botella y ponle cloro');
     } else if (o.tipo === 'entrar') {
-      this.sala.send('entrar', { id: o.id });
+      this.sala.send('entrar', o.cueva !== undefined ? { cueva: o.cueva } : { id: o.id });
     } else if (o.tipo === 'salir') {
       this.sala.send('salir');
     } else if (o.tipo === 'abrir') {
-      this.sala.send('abrirCofre', { id: o.id });
+      this.sala.send(o.estructura === 'horno' ? 'abrirHorno' : 'abrirCofre', { id: o.id });
+    } else if (o.tipo === 'olvidado') {
+      this.sala.send('abrirOlvidado', { id: o.id });
     }
   }
 
   // la herramienta que traes en la mano, si sirve para este recurso
   herramientaPara(tipo) {
     const c = this.hud.inventarioActual[this.hud.equipado];
-    return c && ITEMS[c.item].herramienta === tipo ? c.item : null;
+    return c && ITEMS[c.item].herramienta === RECURSOS[tipo]?.herramienta ? c.item : null;
   }
+
+  hornear(receta) { this.sala.send('hornear', { receta }); }
+  sacarHorno() { this.sala.send('sacarHorno'); }
+  cerrarHorno() { this.sala.send('cerrarHorno'); this.hud.ocultarHorno(); }
+  refrescarHorno() { const id = this.hud.hornoAbierto; if (id) this.sala.send('abrirHorno', { id }); }
 
   usar(casilla) {
     const c = this.hud.inventarioActual[casilla];
@@ -625,6 +778,26 @@ export class Juego extends Phaser.Scene {
     this.sala.send('usar', { casilla });
   }
   craftear(receta) { this.sala.send('craftear', { receta }); }
+
+  // Marco y grietas en la casilla que vas a excavar.
+  pintarMarco(o) {
+    const g = this.marco;
+    g.clear();
+    if (o?.tipo !== 'excavar') return;
+    const x0 = o.tx * TILE, y0 = o.ty * TILE;
+    g.lineStyle(3, 0xffffff, 0.8).strokeRoundedRect(x0 + 2, y0 + 2, TILE - 4, TILE - 4, 7);
+    const d = this.danoSuelo.get(`${o.tx},${o.ty}`);
+    if (!d || performance.now() - d.t > 60000) return;
+    g.lineStyle(2.5, 0x2b1d2e, 0.65);
+    const cx = x0 + TILE / 2, cy = y0 + TILE / 2;
+    const grietas = [[[-9, -6], [-3, -1], [2, -4]], [[1, 2], [6, 7], [10, 5]], [[-2, 3], [-7, 9]]];
+    for (let i = 0; i < Math.ceil(d.frac * grietas.length); i++) {
+      const pts = grietas[i];
+      g.beginPath(); g.moveTo(cx, cy);
+      for (const [a, b] of pts) g.lineTo(cx + a, cy + b);
+      g.strokePath();
+    }
+  }
 
   update(_t, dtReal) {
     const dt = Math.min(dtReal, 50);
@@ -658,8 +831,9 @@ export class Juego extends Phaser.Scene {
       } else {
         this.indicador.setVisible(false);
       }
+      this.pintarMarco(o);
       const herr = o?.tipo === 'golpear' ? this.herramientaPara(o.rec.tipo) : null;
-      let etiqueta = o ? (o.tipo === 'golpear' ? (herr ? (herr === 'hacha' ? 'Talar' : 'Picar') : 'Golpear') : ETIQUETA[o.tipo]) : '';
+      let etiqueta = o ? (o.tipo === 'golpear' ? (herr ? (ITEMS[herr].herramienta === 'arbol' ? 'Talar' : 'Picar') : 'Golpear') : ETIQUETA[o.tipo]) : '';
       if (this.colocando) etiqueta = 'Colocar';
       if (this.controles.esTactil) {
         this.controles.etiquetaAccion(etiqueta);

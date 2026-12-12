@@ -2,7 +2,7 @@
 // pantalla), pasean, persiguen o huyen, y sueltan cosas al morir. Se van cuando nadie
 // está cerca, así el mundo se siente vivo donde hay gente sin gastar de más.
 import { Criatura } from './estado.js';
-import { enInterior } from '../../compartido/mundo.js';
+import { enInterior, enCueva } from '../../compartido/mundo.js';
 import { TILE, TERRENO, CRIATURAS, POBLACION, RADIO_JUGADOR, esDeNoche } from '../../compartido/reglas.js';
 
 const T = TILE;
@@ -19,17 +19,18 @@ export class Fauna {
 
   agresiva(b) {
     const def = CRIATURAS[b.tipo];
-    return def.agresivo === 'siempre' || (def.agresivo === 'noche' && this.noche) || b.enojada > Date.now();
+    // en las cuevas todas atacan
+    return b.cueva !== null || def.agresivo === 'siempre' || (def.agresivo === 'noche' && this.noche) || b.enojada > Date.now();
   }
 
-  crear(tipo, x, y) {
+  crear(tipo, x, y, cueva = null) {
     const id = 'c' + this.siguiente++;
     const def = CRIATURAS[tipo];
     const s = new Criatura();
     s.tipo = tipo; s.x = Math.round(x); s.y = Math.round(y); s.dir = Math.random() < 0.5 ? -1 : 1; s.vida = def.vida;
     this.sala.state.criaturas.set(id, s);
     this.bichos.set(id, {
-      id, tipo, x, y, vida: def.vida, s, destino: null, objetivo: null,
+      id, tipo, x, y, vida: def.vida, s, destino: null, objetivo: null, cueva,
       quieta: Date.now() + Math.random() * 2000, enojada: 0, proximoAtaque: 0,
     });
     return id;
@@ -56,11 +57,12 @@ export class Fauna {
   }
 
   elegirTipo(terreno) {
-    if (terreno !== TERRENO.PASTO && terreno !== TERRENO.BOSQUE && terreno !== TERRENO.ARENA) return null;
+    if (terreno === TERRENO.HONDA || terreno === TERRENO.BAJA) return null;
     if (this.noche && Math.random() < 0.35) return 'murcielago';
     const r = Math.random();
     if (terreno === TERRENO.BOSQUE) return r < 0.75 ? 'hongo' : 'conejo';
     if (terreno === TERRENO.ARENA) return 'gelatina';
+    if (terreno === TERRENO.ROCA) return r < 0.4 ? 'hongo' : 'gelatina';
     return r < 0.55 ? 'conejo' : 'gelatina';
   }
 
@@ -80,21 +82,30 @@ export class Fauna {
     return null;
   }
 
+  // En las cuevas salen murciélagos y gelatinas, en la oscuridad cerca de ti.
+  aparecerEnCueva(i, cerca, afuera) {
+    const pos = this.sala.mundo.pisoCueva(i, cerca, 7, 14);
+    if (!pos || afuera.some(({ j }) => Math.hypot(j.x - pos.x, j.y - pos.y) < 6 * T)) return null;
+    return this.crear(Math.random() < 0.5 ? 'murcielago' : 'gelatina', pos.x, pos.y, i);
+  }
+
   revisarPoblacion() {
     const afuera = this.jugadoresAfuera();
     const lejos = POBLACION.lejos * T;
     // se van las que quedaron lejos de todos, y los murciélagos al amanecer
     for (const b of [...this.bichos.values()]) {
       const alguien = afuera.some(({ j }) => Math.hypot(j.x - b.x, j.y - b.y) < lejos);
-      if (!alguien || (CRIATURAS[b.tipo].noche && !this.noche && Math.random() < 0.3)) this.quitar(b.id);
+      if (!alguien || (CRIATURAS[b.tipo].noche && b.cueva === null && !this.noche && Math.random() < 0.3)) this.quitar(b.id);
     }
     const tope = this.noche ? POBLACION.noche : POBLACION.dia;
     const radio = POBLACION.radio * T;
     for (const { j } of afuera) {
       if (this.bichos.size >= POBLACION.maximo) break;
+      const cv = enCueva(j.x, j.y);
       let n = 0;
       for (const b of this.bichos.values()) if (Math.hypot(j.x - b.x, j.y - b.y) < radio) n++;
-      if (n < tope) this.intentarAparecer(j, afuera);
+      if (cv) { if (n < POBLACION.cueva) this.aparecerEnCueva(cv.i, j, afuera); }
+      else if (n < tope) this.intentarAparecer(j, afuera);
     }
   }
 

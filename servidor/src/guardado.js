@@ -36,7 +36,22 @@ db.exec(`
     lugar INTEGER NOT NULL DEFAULT -1,
     datos TEXT NOT NULL DEFAULT '{}'
   );
+  CREATE TABLE IF NOT EXISTS suelo (
+    tx INTEGER NOT NULL,
+    ty INTEGER NOT NULL,
+    tipo INTEGER NOT NULL,
+    PRIMARY KEY (tx, ty)
+  );
 `);
+const todoSuelo = db.prepare('SELECT tx, ty, tipo FROM suelo');
+const escribirSuelo = db.prepare(`
+  INSERT INTO suelo (tx, ty, tipo) VALUES (?, ?, ?)
+  ON CONFLICT(tx, ty) DO UPDATE SET tipo = excluded.tipo
+`);
+
+// Casillas del piso que los jugadores han excavado.
+export function cargarSuelo() { return todoSuelo.all(); }
+export function guardarSuelo(tx, ty, tipo) { escribirSuelo.run(tx, ty, tipo); }
 const leer = db.prepare('SELECT datos FROM jugadores WHERE id = ?');
 const escribir = db.prepare(`
   INSERT INTO jugadores (id, datos, actualizado) VALUES (?, ?, ?)

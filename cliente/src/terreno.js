@@ -15,6 +15,8 @@ const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), pa
 const C = {
   baja: rgb('#63b5ea'), honda: rgb('#3d8fd8'), tinta: rgb('#2b1d2e'), arena: rgb('#f1d899'),
   orilla: rgb('#58a64c'), pasto: rgb('#7ccb69'), bosque: rgb('#68b95b'),
+  tierraBorde: rgb('#a8743f'), tierra: rgb('#c9925e'), rocaBorde: rgb('#8f877f'), roca: rgb('#b4aca4'),
+  lago: rgb('#5ccbd6'), lagoHondo: rgb('#3aa9c6'),
 };
 
 const esTierra = (t) => t >= TERRENO.ARENA;
@@ -25,7 +27,8 @@ function campo(mundo, ox, oy, prueba) {
   const a = new Float32Array(NQ * NQ), b = new Float32Array(NQ * NQ);
   for (let ty = 0; ty < CHUNK + MARGEN * 2; ty++) {
     for (let tx = 0; tx < CHUNK + MARGEN * 2; tx++) {
-      if (!prueba(mundo.tile(ox + tx - MARGEN, oy + ty - MARGEN))) continue;
+      const gx = ox + tx - MARGEN, gy = oy + ty - MARGEN;
+      if (!prueba(mundo.tile(gx, gy), gx, gy)) continue;
       for (let j = 0; j < celdas; j++) a.fill(1, (ty * celdas + j) * NQ + tx * celdas, (ty * celdas + j) * NQ + (tx + 1) * celdas);
     }
   }
@@ -66,6 +69,9 @@ export function pintarChunk(mundo, cx, cy, crearCanvas) {
   const pasto = campo(mundo, ox, oy, esPasto);
   const honda = campo(mundo, ox, oy, (t) => t === TERRENO.HONDA);
   const bosque = campo(mundo, ox, oy, (t) => t === TERRENO.BOSQUE);
+  const suelo = campo(mundo, ox, oy, (t) => t === TERRENO.TIERRA);
+  const piedra = campo(mundo, ox, oy, (t) => t === TERRENO.ROCA);
+  const lago = campo(mundo, ox, oy, (t, x, y) => mundo.esAgua(t) && !mundo.esMar(x, y));   // agua dulce: otro color
 
   const canvas = crearCanvas(W, W);
   const ctx = canvas.getContext('2d');
@@ -86,6 +92,11 @@ export function pintarChunk(mundo, cx, cy, crearCanvas) {
       let r = C.baja[0], g = C.baja[1], b = C.baja[2];
       const hd = honda[i00] * w00 + honda[i10] * w10 + honda[i01] * w01 + honda[i11] * w11;
       if (hd > 0.47) { const t = corte(0.5, hd); r += (C.honda[0] - r) * t; g += (C.honda[1] - g) * t; b += (C.honda[2] - b) * t; }
+      const lg = lago[i00] * w00 + lago[i10] * w10 + lago[i01] * w01 + lago[i11] * w11;
+      if (lg > 0.2) {
+        const t = Math.min(1, (lg - 0.2) / 0.4), col = hd > 0.5 ? C.lagoHondo : C.lago;
+        r += (col[0] - r) * t; g += (col[1] - g) * t; b += (col[2] - b) * t;
+      }
       if (lt > 0.33) {
         let t = corte(0.363, lt);   // outline de unos 3.5 px
         r += (C.tinta[0] - r) * t; g += (C.tinta[1] - g) * t; b += (C.tinta[2] - b) * t;
@@ -103,6 +114,15 @@ export function pintarChunk(mundo, cx, cy, crearCanvas) {
               t = corte(0.5, bs) * L;
               r += (C.bosque[0] - r) * t; g += (C.bosque[1] - g) * t; b += (C.bosque[2] - b) * t;
             }
+          }
+          // tierra excavada y pedregales, encima del pasto y la arena
+          for (const [f, borde, color] of [[suelo, C.tierraBorde, C.tierra], [piedra, C.rocaBorde, C.roca]]) {
+            const v2 = f[i00] * w00 + f[i10] * w10 + f[i01] * w01 + f[i11] * w11;
+            if (v2 <= 0.37) continue;
+            t = corte(0.4, v2) * L;
+            r += (borde[0] - r) * t; g += (borde[1] - g) * t; b += (borde[2] - b) * t;
+            t = corte(0.5, v2) * L;
+            r += (color[0] - r) * t; g += (color[1] - g) * t; b += (color[2] - b) * t;
           }
         }
       }
@@ -150,6 +170,12 @@ function detalles(ctx, mundo, ox, oy) {
           ctx.fillStyle = blanca ? '#ffc23a' : '#e2702e';
           ctx.beginPath(); ctx.arc(px, py, 1.8, 0, Math.PI * 2); ctx.fill();
         }
+      } else if (v === TERRENO.ROCA && h < 0.3 && !mundo.recurso(gx, gy) && rodeado(x, y, (w) => w === TERRENO.ROCA)) {
+        ctx.strokeStyle = '#8f877f';
+        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + 5, py + 3); ctx.lineTo(px + 8, py + 1); ctx.lineTo(px + 13, py + 5); ctx.stroke();
+      } else if (v === TERRENO.TIERRA && h < 0.3 && rodeado(x, y, (w) => w === TERRENO.TIERRA)) {
+        ctx.fillStyle = '#a8743f';
+        ctx.beginPath(); ctx.arc(px, py, 1.8, 0, Math.PI * 2); ctx.arc(px + 7, py + 4, 1.4, 0, Math.PI * 2); ctx.fill();
       } else if (v === TERRENO.ARENA && h < 0.18 && rodeado(x, y, esTierra)) {
         ctx.fillStyle = '#d9bd7c';
         ctx.beginPath(); ctx.arc(px, py, 1.8, 0, Math.PI * 2); ctx.arc(px + 6, py + 3, 1.3, 0, Math.PI * 2); ctx.fill();

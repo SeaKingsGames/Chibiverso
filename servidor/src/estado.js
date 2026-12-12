@@ -44,5 +44,6 @@ export const EstadoMundo = schema({
   agotados: t.map('uint8'),   // id del recurso -> 1 mientras no reaparece
   estructuras: t.map(Estructura),
   criaturas: t.map(Criatura),
+  suelo: t.map('uint8'),      // casillas excavadas "tx,ty" -> tipo de terreno
   hora: t.uint16(),           // minutos del día del juego (0–1439)
 }, 'EstadoMundo');

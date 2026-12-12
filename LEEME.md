@@ -3,7 +3,7 @@
 Juego multijugador 2D top-down de mundo abierto y supervivencia, con personajes chibi.
 Se juega en el navegador (PC y celular).
 
-**Versión 0.5:** una isla generada con semilla, 5 clases para elegir, movimiento libre en
+**Versión 0.6:** una isla generada con semilla, 5 clases para elegir, movimiento libre en
 2 direcciones, multijugador en tiempo real, recolección (árboles, rocas, arbustos),
 objetos que caen al suelo, inventario de 10 casillas, comer, beber y stats de vida, comida y agua.
 El progreso se guarda en el servidor, se puede instalar como app y en celular se juega en horizontal.
@@ -12,6 +12,9 @@ muestran una barra con lo que les falta al golpearlos. Construcción sobre la gr
 propio (estilo Pokémon) y cofres que solo abre su dueño. Criaturas y combate: cada clase pelea
 con su arma (espada, arco, magia, frascos, báculo) y es fuerte en lo suyo. Día y noche de 20 minutos:
 de noche oscurece y salen criaturas más peligrosas. Las herramientas se equipan tocándolas.
+Excavar el piso (arena, tierra y roca), horno para vidrio, lingotes y carne asada, botellas que se
+llenan en lagos (agua dulce) o en el mar (salada, se potabiliza con cloro), antorchas, herramientas de
+hierro y 10 cuevas con interior generado, minerales, criaturas y cofres olvidados con botín.
 
 En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss://chibiverso.duckdns.org`.
 
@@ -57,6 +60,20 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
 - **Combate por clase.** `CLASES[...].ataque`: guerrero golpea fuerte y recibe menos daño, arquero dispara
   lejos, mago lanza magia que pega en área, científica lanza frascos en área y la sanadora cura el doble
   con pociones (y también a quien esté cerca). El daño lo decide el servidor.
+- **Excavar.** Te paras en una casilla y la excavas (con la pala, más rápido). La arena da arena, el pasto
+  y la tierra dan tierra, la roca da piedra y a veces carbón o hierro. Al acabarse, la casilla se vuelve del
+  tipo que más abunde alrededor (`vecinoMasComun` en `compartido/mundo.js`), nunca agua. Los cambios se
+  guardan en la tabla `suelo` y viajan en `state.suelo`; el cliente repinta solo los chunks que tocan.
+- **Agua.** El mar es el agua que toca la orilla del mapa (salada); lo demás son lagos (dulces, de otro
+  color). Directo solo se toma de los lagos. Las botellas se llenan en cualquiera; el agua de mar se
+  vuelve potable con cloro en Craftear.
+- **Horno.** Se coloca como el cofre (también dentro de la casa) y solo lo usa su dueño. Cada horneada
+  gasta 1 de fuego (madera rinde 1, carbón 2) y tarda unos segundos; lo listo se queda en el horno hasta
+  que lo sacas. Recetas en `HORNO` de `compartido/reglas.js`.
+- **Cuevas.** 10 entradas fijas que salen de la semilla (primero en los pedregales). El interior es un
+  autómata celular con la misma semilla, así que es igual para todos y no se guarda. Adentro siempre está
+  oscuro (la antorcha alumbra más), hay vetas de carbón y hierro, criaturas que siempre atacan y 3 cofres
+  olvidados por cueva: cada jugador vacía cada cofre una vez (`saqueados` en su guardado).
 - **Día y noche.** La hora sale del reloj del servidor (`horaDelJuego`), así es la misma para todos y no
   hay que guardarla. De noche una capa oscurece la pantalla y deja luz alrededor de tu personaje.
 - **Construcción.** La casa (3×2 casillas) y el cofre (1×1) se colocan sobre la grilla con un fantasma
@@ -167,7 +184,8 @@ la app en `cliente/public/iconos/` (los PNG necesitan `rsvg-convert`) y una hoja
 - Construcción: recoger o mover lo construido, permisos para amigos, más muebles.
 - Cuentas SeaKings ligadas al guardado.
 - Habilidades desbloqueables, más fuertes según la clase. Armas y armaduras.
-- Fogata para cocinar la carne, antorchas para la noche.
+- Poner bloques de tierra, arena o roca, y cultivos.
+- Más cuevas y biomas, jefes en lo más hondo.
 - Universos privados para invitar amigos, naves para viajar entre mundos.
 - Oxígeno y zonas de buceo.
 - Creador de personajes.

@@ -46,11 +46,15 @@ const hud = crearHud({
   alGuardarCofre: (i) => escena()?.moverCofre('guardarCofre', i),
   alSacarCofre: (i) => escena()?.moverCofre('sacarCofre', i),
   alCerrarCofre: () => escena()?.cerrarCofre(),
+  alHornear: (receta) => escena()?.hornear(receta),
+  alSacarHorno: () => escena()?.sacarHorno(),
+  alCerrarHorno: () => escena()?.cerrarHorno(),
+  alRefrescarHorno: () => escena()?.refrescarHorno(),
 });
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || !juego) return;
   if (e.key.toLowerCase() === 'c' && !e.repeat) hud.alternarCrafteo();
-  if (e.key === 'Escape') { hud.alternarCrafteo(false); escena()?.cancelarColocar(); escena()?.cerrarCofre(); }
+  if (e.key === 'Escape') { hud.alternarCrafteo(false); escena()?.cancelarColocar(); escena()?.cerrarCofre(); escena()?.cerrarHorno(); }
 });
 const controles = crearControles({
   alAccion: () => escena()?.accion(),
@@ -85,6 +89,9 @@ async function jugar() {
       localStorage.setItem('chibi-token', token);
       if (!nuevo) setTimeout(() => hud.aviso('¡Bienvenido de vuelta! Tu progreso sigue aquí'), 600);
     });
+    // los cofres de cueva que ya vaciaste llegan al entrar, antes de que exista la escena
+    const saqueados = new Set();
+    sala.onMessage('saqueados', (lista) => { for (const id of lista) saqueados.add(id); });
     if (!sala.state?.semilla) await new Promise((ok) => sala.onStateChange.once(ok));
     sala.onLeave(() => {
       juego?.destroy(true);
@@ -101,7 +108,7 @@ async function jugar() {
     document.body.classList.add('jugando');
     hud.mostrar();
     if (controles.esTactil) document.getElementById('tactil').hidden = false;
-    iniciarPhaser({ sala, callbacks });
+    iniciarPhaser({ sala, callbacks, saqueados });
     estado.textContent = '';
   } catch (e) {
     console.error(e);

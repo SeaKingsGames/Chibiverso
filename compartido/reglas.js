@@ -10,7 +10,7 @@ export const ALCANCE_RECOGER = 26;
 export const ESPERA_GOLPE = 350; // ms entre golpes
 export const CASILLAS_INVENTARIO = 10;
 
-export const TERRENO = { HONDA: 0, BAJA: 1, ARENA: 2, PASTO: 3, BOSQUE: 4 };
+export const TERRENO = { HONDA: 0, BAJA: 1, ARENA: 2, PASTO: 3, BOSQUE: 4, TIERRA: 5, ROCA: 6 };
 
 // Cada clase pelea con lo que trae en el dibujo.
 // ataque.tipo: 'cerca' (golpe) o 'lejos' (lanza algo) · dano: vida que quita · alcance en px
@@ -32,6 +32,22 @@ export const ITEMS = {
   piedra: { nombre: 'Piedra', pila: 64 },
   baya:   { nombre: 'Baya',   pila: 64, comida: 12, agua: 3 },
   jugo:   { nombre: 'Jugo de bayas', pila: 16, comida: 6, agua: 18 },
+  arena:  { nombre: 'Arena', pila: 64 },
+  tierra: { nombre: 'Tierra', pila: 64 },
+  carbon: { nombre: 'Carbón', pila: 64 },
+  hierro: { nombre: 'Hierro', pila: 64 },
+  lingote: { nombre: 'Lingote de hierro', pila: 32 },
+  vidrio: { nombre: 'Vidrio', pila: 32 },
+  botella: { nombre: 'Botella vacía', pila: 10, llenar: true },
+  'botella-agua': { nombre: 'Botella de agua', pila: 10, agua: 35, vacia: 'botella' },
+  'botella-salada': { nombre: 'Agua de mar', pila: 10, salada: true },
+  cloro:  { nombre: 'Cloro', pila: 20 },
+  'carne-asada': { nombre: 'Carne asada', pila: 32, comida: 40 },
+  antorcha: { nombre: 'Antorcha', pila: 10, herramienta: 'luz', luz: true },
+  pala:   { nombre: 'Pala de piedra', pila: 1, herramienta: 'suelo', dano: 2, extra: 1, usos: 50 },
+  'pico-hierro': { nombre: 'Pico de hierro', pila: 1, herramienta: 'roca', dano: 3, extra: 1, usos: 120 },
+  'hacha-hierro': { nombre: 'Hacha de hierro', pila: 1, herramienta: 'arbol', dano: 3, extra: 1, usos: 120 },
+  horno:  { nombre: 'Horno', pila: 2, coloca: 'horno' },
   carne:  { nombre: 'Carne', pila: 32, comida: 22 },
   seta:   { nombre: 'Seta', pila: 32, comida: 9, agua: 4 },
   gel:    { nombre: 'Gel', pila: 64 },
@@ -46,7 +62,8 @@ export const ITEMS = {
 // La casa tiene la puerta en la casilla del centro de abajo y un interior propio.
 export const ESTRUCTURAS = {
   casa:  { nombre: 'Casa de madera', ancho: 3, alto: 2, puerta: 1, maximoPorJugador: 1 },
-  cofre: { nombre: 'Cofre', ancho: 1, alto: 1, casillas: 15 },
+  cofre: { nombre: 'Cofre', ancho: 1, alto: 1, casillas: 15, interior: true },
+  horno: { nombre: 'Horno', ancho: 1, alto: 1, interior: true },
 };
 export const INTERIOR = { ancho: 9, alto: 7, puerta: 4 };   // casillas; la puerta va en la pared de abajo
 export const ZONA_SIN_CONSTRUIR = 4;                       // casillas alrededor del punto de aparición
@@ -56,6 +73,15 @@ export const RECETAS = [
   { id: 'pico',  da: 'pico',  n: 1, pide: { madera: 3, piedra: 3 } },
   { id: 'jugo',  da: 'jugo',  n: 1, pide: { baya: 4 } },
   { id: 'pocion', da: 'pocion', n: 1, pide: { gel: 2, baya: 2 } },
+  { id: 'pala',  da: 'pala',  n: 1, pide: { madera: 3, piedra: 2 } },
+  { id: 'horno', da: 'horno', n: 1, pide: { piedra: 12, tierra: 6 } },
+  { id: 'botella', da: 'botella', n: 1, pide: { vidrio: 1 } },
+  { id: 'cloro', da: 'cloro', n: 2, pide: { gel: 1, arena: 2 } },
+  { id: 'potable', da: 'botella-agua', n: 1, pide: { 'botella-salada': 1, cloro: 1 } },
+  { id: 'antorcha', da: 'antorcha', n: 3, pide: { madera: 1, carbon: 1 } },
+  { id: 'antorcha-gel', da: 'antorcha', n: 2, pide: { madera: 1, gel: 1 } },
+  { id: 'pico-hierro', da: 'pico-hierro', n: 1, pide: { madera: 2, lingote: 3 } },
+  { id: 'hacha-hierro', da: 'hacha-hierro', n: 1, pide: { madera: 2, lingote: 3 } },
   { id: 'cofre', da: 'cofre', n: 1, pide: { madera: 8, piedra: 2 } },
   { id: 'casa',  da: 'casa',  n: 1, pide: { madera: 20, piedra: 10 } },
 ];
@@ -63,8 +89,10 @@ export const RECETAS = [
 // Recursos del mundo: vida = golpes, radio = colisión en la base,
 // reaparece = segundos para volver a salir.
 export const RECURSOS = {
-  arbol:   { vida: 4, radio: 13, suelta: ['madera', 2, 3], reaparece: 60 },
-  roca:    { vida: 6, radio: 14, suelta: ['piedra', 2, 3], reaparece: 90 },
+  arbol:   { vida: 4, radio: 13, suelta: ['madera', 2, 3], reaparece: 60, herramienta: 'arbol' },
+  roca:    { vida: 6, radio: 14, suelta: ['piedra', 2, 3], reaparece: 90, herramienta: 'roca' },
+  'veta-carbon': { vida: 6, radio: 13, suelta: ['carbon', 2, 3], reaparece: 240, herramienta: 'roca' },
+  'veta-hierro': { vida: 8, radio: 13, suelta: ['hierro', 1, 2], reaparece: 300, herramienta: 'roca' },
   arbusto: { vida: 1, radio: 11, suelta: ['baya', 2, 4], reaparece: 45 },
 };
 
@@ -89,7 +117,35 @@ export const CRIATURAS = {
 };
 // Aparecen alrededor de cada jugador, fuera de la pantalla, y se van cuando nadie está cerca.
 // En casillas. zonaSegura: alrededor del punto de aparición no entran las agresivas.
-export const POBLACION = { radio: 24, cercaMin: 15, cercaMax: 22, lejos: 38, dia: 6, noche: 10, zonaSegura: 10, maximo: 140 };
+export const POBLACION = { radio: 24, cercaMin: 15, cercaMax: 22, lejos: 38, dia: 6, noche: 10, zonaSegura: 10, maximo: 140, cueva: 5 };
+
+// Excavar el piso donde estás parado. vida: golpes con la mano · suelta: [item, mín, máx]
+// extra: minerales que a veces salen. Al acabarse, la casilla se vuelve del tipo que más
+// abunde alrededor (tierra, roca o arena), nunca agua.
+export const EXCAVAR = {
+  [TERRENO.ARENA]:  { vida: 3, suelta: ['arena', 1, 2] },
+  [TERRENO.PASTO]:  { vida: 3, suelta: ['tierra', 1, 2] },
+  [TERRENO.BOSQUE]: { vida: 3, suelta: ['tierra', 1, 2] },
+  [TERRENO.TIERRA]: { vida: 3, suelta: ['tierra', 1, 2] },
+  [TERRENO.ROCA]:   { vida: 5, suelta: ['piedra', 1, 2], extra: [['carbon', 0.18], ['hierro', 0.08]] },
+};
+
+// Horno: cada horneada usa 1 de fuego (la madera da 1, el carbón da 2). segundos: lo que tarda.
+export const HORNO = {
+  vidrio:  { da: 'vidrio', n: 1, pide: { arena: 2 }, segundos: 4 },
+  lingote: { da: 'lingote', n: 1, pide: { hierro: 2 }, segundos: 6 },
+  carne:   { da: 'carne-asada', n: 1, pide: { carne: 1 }, segundos: 3 },
+};
+export const COMBUSTIBLE = { carbon: 2, madera: 1 };
+export const COLA_HORNO = 8;
+
+// Cuevas: entradas fijas en la isla y el interior generado al azar (igual para todos).
+// botin: [item, mínimo, máximo, probabilidad] · cada jugador vacía cada cofre una vez.
+export const CUEVAS = {
+  cantidad: 10, ancho: 44, alto: 34, cofres: 3,
+  botin: [['carbon', 2, 5, 1], ['hierro', 1, 3, 0.9], ['lingote', 1, 2, 0.45], ['pocion', 1, 2, 0.6],
+    ['vidrio', 1, 3, 0.45], ['botella-agua', 1, 2, 0.5], ['antorcha', 2, 4, 0.6], ['cloro', 1, 3, 0.4]],
+};
 
 // Un día del juego dura 20 minutos reales. Horas del juego.
 export const DIA = { minutosReales: 20, anochece: 19.5, amanece: 5.5 };
