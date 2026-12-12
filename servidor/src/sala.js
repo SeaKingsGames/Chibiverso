@@ -7,26 +7,42 @@ import { Fauna } from './criaturas.js';
 import { crearMundo, casillasDe, puertaCasa, puertaInterior, enInterior, enCueva, puertaCueva } from '../../compartido/mundo.js';
 import { nuevaIdentidad, verificar, cargar, guardar, cargarEstructuras, guardarEstructura, cargarSuelo, guardarSuelo } from './guardado.js';
 import {
-  TILE, VELOCIDAD, ALCANCE, ALCANCE_RECOGER, ESPERA_GOLPE, CASILLAS_INVENTARIO,
+  TILE, VELOCIDAD, ALCANCE, ALCANCE_RECOGER, ESPERA_GOLPE, CASILLAS_INVENTARIO, CASILLAS_TOTALES, vaEnBarra,
+  COLORES_PUNTO, MAX_PUNTOS, MUNDO,
   CLASES, ITEMS, RECURSOS, RECETAS, STATS, SEMILLA_POR_DEFECTO, ESTRUCTURAS, RADIO_JUGADOR,
   VELOCIDAD_PROYECTIL, horaDelJuego, EXCAVAR, HORNO, COMBUSTIBLE, COLA_HORNO, CUEVAS,
 } from '../../compartido/reglas.js';
 
 const limpiarNombre = (n) => String(n ?? '').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 16) || 'Viajero';
+const limpiarPunto = (n) => String(n ?? '').replace(/[^\p{L}\p{N} _.,!¡¿?-]/gu, '').trim().slice(0, 16) || 'Punto';
 const limitar = (v, min, max) => (Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : max);
 
 // Revisa un inventario guardado antes de usarlo.
 function inventarioValido(inv) {
-  const limpio = Array(CASILLAS_INVENTARIO).fill(null);
+  const limpio = Array(CASILLAS_TOTALES).fill(null);
   if (!Array.isArray(inv)) return limpio;
-  for (let i = 0; i < CASILLAS_INVENTARIO; i++) {
+  for (let i = 0; i < Math.min(inv.length, CASILLAS_TOTALES); i++) {
     const c = inv[i];
     const def = c && ITEMS[c.item];
     if (!def || !Number.isInteger(c.n) || c.n <= 0) continue;
     limpio[i] = { item: c.item, n: Math.min(c.n, def.pila) };
     if (def.usos) limpio[i].usos = Number.isInteger(c.usos) && c.usos > 0 ? Math.min(c.usos, def.usos) : def.usos;
   }
+  // guardados de antes de la mochila: los materiales que estaban en la barra se pasan a la mochila
+  for (let i = 0; i < CASILLAS_INVENTARIO; i++) {
+    const c = limpio[i];
+    if (!c || vaEnBarra(c.item)) continue;
+    const libre = limpio.findIndex((x, k) => k >= CASILLAS_INVENTARIO && !x);
+    if (libre < 0) break;
+    limpio[libre] = c; limpio[i] = null;
+  }
   return limpio;
+}
+
+function puntosValidos(lista) {
+  if (!Array.isArray(lista)) return [];
+  return lista.filter((p) => p && typeof p.id === 'string' && COLORES_PUNTO.includes(p.color) && Number.isFinite(p.x) && Number.isFinite(p.y))
+    .slice(0, MAX_PUNTOS).map((p) => ({ id: p.id, nombre: limpiarPunto(p.nombre), color: p.color, x: p.x, y: p.y }));
 }
 
 export class SalaMundo extends Room {
@@ -73,6 +89,9 @@ export class SalaMundo extends Room {
     this.onMessage('sacarHorno', (client) => this.alSacarHorno(client));
     this.onMessage('cerrarHorno', (client) => { const p = this.privado.get(client.sessionId); if (p) p.horno = null; });
     this.onMessage('abrirOlvidado', (client, m) => this.alAbrirOlvidado(client, m));
+    this.onMessage('moverInv', (client, m) => this.alMoverInv(client, m));
+    this.onMessage('crearPunto', (client, m) => this.alCrearPunto(client, m));
+    this.onMessage('borrarPunto', (client, m) => this.alBorrarPunto(client, m));
     this.onMessage('beber', (client) => this.alBeber(client));
     this.onMessage('usar', (client, m) => this.alUsar(client, m));
     this.onMessage('craftear', (client, m) => this.alCraftear(client, m));
@@ -124,6 +143,7 @@ export class SalaMundo extends Room {
       presupuesto: VELOCIDAD * 0.5,   // px que puede avanzar (anti velocidad)
       ultimoGolpe: 0, ultimoBeber: 0, ultimoAtaque: 0,
       equipado: Number.isInteger(g?.equipado) ? g.equipado : -1,   // casilla de la herramienta en la mano
+      puntos: puntosValidos(g?.puntos),   // puntos de referencia del mapa
       saqueados: new Set(Array.isArray(g?.saqueados) ? g.saqueados.filter((x) => typeof x === 'string') : []),   // cofres de cueva ya vaciados
       vida: limitar(g?.vida, 1, STATS.max), comida: limitar(g?.comida, 0, STATS.max), agua: limitar(g?.agua, 0, STATS.max),
     };
@@ -133,6 +153,7 @@ export class SalaMundo extends Room {
     client.send('identidad', { token, nuevo: !g });
     this.enviarInventario(client);
     client.send('saqueados', [...p.saqueados]);
+    client.send('puntos', p.puntos);
     if (!g) this.guardarJugador(client.sessionId);
   }
 
@@ -152,7 +173,7 @@ export class SalaMundo extends Room {
     try {
       guardar(p.id, {
         v: 1, nombre: j.nombre, clase: j.clase, x: j.x, y: j.y,
-        vida: Math.max(1, p.vida), comida: p.comida, agua: p.agua, inv: p.inv, equipado: p.equipado, saqueados: [...p.saqueados],
+        vida: Math.max(1, p.vida), comida: p.comida, agua: p.agua, inv: p.inv, equipado: p.equipado, saqueados: [...p.saqueados], puntos: p.puntos,
       });
     } catch (e) {
       console.error('No se pudo guardar', p.id, e);
@@ -377,16 +398,22 @@ export class SalaMundo extends Room {
     this.enviarInventario(client);
   }
 
+  // En el inventario de un jugador lo que se usa va primero a la barra y los materiales a la
+  // mochila. En un cofre, a cualquier casilla.
   agregar(inv, item, n) {
     const def = ITEMS[item], pila = def.pila;
-    for (const c of inv) {
-      if (c && c.item === item && c.n < pila) {
-        const cabe = Math.min(n, pila - c.n); c.n += cabe; n -= cabe;
-        if (!n) return 0;
+    const rangos = inv.length !== CASILLAS_TOTALES ? [[0, inv.length]]
+      : vaEnBarra(item) ? [[0, CASILLAS_INVENTARIO], [CASILLAS_INVENTARIO, CASILLAS_TOTALES]]
+      : [[CASILLAS_INVENTARIO, CASILLAS_TOTALES]];
+    for (const [a, b] of rangos) {
+      for (let i = a; i < b && n; i++) {
+        const c = inv[i];
+        if (c && c.item === item && c.n < pila) { const cabe = Math.min(n, pila - c.n); c.n += cabe; n -= cabe; }
       }
     }
-    for (let i = 0; i < inv.length && n; i++) {
-      if (!inv[i]) {
+    for (const [a, b] of rangos) {
+      for (let i = a; i < b && n; i++) {
+        if (inv[i]) continue;
         const cabe = Math.min(n, pila);
         inv[i] = { item, n: cabe };
         if (def.usos) inv[i].usos = def.usos;
@@ -394,6 +421,55 @@ export class SalaMundo extends Room {
       }
     }
     return n; // lo que no cupo
+  }
+
+  // Pasa una pila entre la barra y la mochila.
+  alMoverInv(client, m) {
+    const p = this.privado.get(client.sessionId);
+    if (!p || !Number.isInteger(m?.casilla) || m.casilla < 0 || m.casilla >= CASILLAS_TOTALES) return;
+    const c = p.inv[m.casilla];
+    if (!c) return;
+    const aBarra = m.casilla >= CASILLAS_INVENTARIO;
+    if (aBarra && !vaEnBarra(c.item)) return client.send('aviso', { texto: 'En la barra solo va lo que se usa: herramientas, comida, pociones y botellas' });
+    const [a, b] = aBarra ? [0, CASILLAS_INVENTARIO] : [CASILLAS_INVENTARIO, CASILLAS_TOTALES];
+    if (m.casilla === p.equipado) p.equipado = -1;
+    if (!ITEMS[c.item].usos) {   // primero se junta con lo que ya hay
+      const pila = ITEMS[c.item].pila;
+      for (let i = a; i < b && c.n; i++) {
+        const d = p.inv[i];
+        if (d && d.item === c.item && d.n < pila) { const cabe = Math.min(c.n, pila - d.n); d.n += cabe; c.n -= cabe; }
+      }
+    }
+    if (c.n > 0) {
+      let libre = -1;
+      for (let i = a; i < b; i++) if (!p.inv[i]) { libre = i; break; }
+      if (libre < 0) { client.send('aviso', { texto: aBarra ? 'La barra está llena' : 'La mochila está llena' }); }
+      else { p.inv[libre] = c; p.inv[m.casilla] = null; }
+    } else {
+      p.inv[m.casilla] = null;
+    }
+    this.enviarInventario(client);
+  }
+
+  // ---------- puntos de referencia ----------
+  alCrearPunto(client, m) {
+    const p = this.privado.get(client.sessionId);
+    if (!p) return;
+    if (p.puntos.length >= MAX_PUNTOS) return client.send('aviso', { texto: `Puedes tener hasta ${MAX_PUNTOS} puntos` });
+    const lado = MUNDO * TILE;
+    if (!Number.isFinite(m?.x) || !Number.isFinite(m?.y) || m.x < 0 || m.y < 0 || m.x > lado || m.y > lado) return;
+    const color = COLORES_PUNTO.includes(m.color) ? m.color : COLORES_PUNTO[0];
+    p.puntos.push({ id: randomUUID().slice(0, 8), nombre: limpiarPunto(m.nombre), color, x: Math.round(m.x), y: Math.round(m.y) });
+    client.send('puntos', p.puntos);
+    this.guardarJugador(client.sessionId);
+  }
+
+  alBorrarPunto(client, m) {
+    const p = this.privado.get(client.sessionId);
+    if (!p || typeof m?.id !== 'string') return;
+    p.puntos = p.puntos.filter((x) => x.id !== m.id);
+    client.send('puntos', p.puntos);
+    this.guardarJugador(client.sessionId);
   }
 
   contar(inv, item) {

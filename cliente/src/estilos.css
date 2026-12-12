@@ -77,7 +77,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 
 .casilla .usos { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 4px; border-radius: 3px; background: rgba(43, 29, 46, .2); overflow: hidden; }
 .casilla .usos i { display: block; height: 100%; }
-.boton-craftear { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 46px); right: max(10px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 8px; min-height: 44px; border: 3px solid var(--tinta); border-radius: 14px; background: var(--boton); font-family: Fredoka, sans-serif; font-weight: 600; font-size: 16px; color: var(--tinta); cursor: pointer; pointer-events: auto; box-shadow: 0 3px 0 var(--tinta); }
+.botones-hud { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 46px); right: max(10px, env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.boton-craftear { display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 8px; min-height: 44px; border: 3px solid var(--tinta); border-radius: 14px; background: var(--boton); font-family: Fredoka, sans-serif; font-weight: 600; font-size: 16px; color: var(--tinta); cursor: pointer; pointer-events: auto; box-shadow: 0 3px 0 var(--tinta); }
 .boton-craftear svg { width: 26px; height: 26px; }
 .crafteo { position: fixed; inset: 0; display: grid; place-items: center; padding: 12px; pointer-events: none; z-index: 20; }
 .crafteo-caja { pointer-events: auto; width: min(460px, 100%); max-height: calc(100vh - 24px); overflow-y: auto; background: var(--crema); border: 4px solid var(--tinta); border-radius: 22px; box-shadow: 0 6px 0 var(--tinta); padding: 12px 14px 14px; }
@@ -108,6 +109,32 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 .cofre-sub { margin: 10px 0 6px; font-family: Fredoka, sans-serif; font-size: 17px; }
 .rejilla { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .rejilla .casilla { --t: 100%; width: 100%; height: auto; aspect-ratio: 1; }
+.mochila-caja { width: min(600px, 100%); }
+.rejilla.rejilla-mochila { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+.rejilla-mochila .casilla .n { font-size: 11px; }
+.crafteo-caja.mapa-caja { width: min(900px, 100%); }
+.mapa-cuerpo { display: grid; grid-template-columns: auto minmax(190px, 1fr); gap: 12px; align-items: start; margin-top: 6px; }
+#mapa-lienzo { display: block; width: min(64vh, 56vw); height: auto; aspect-ratio: 1; border: 3px solid var(--tinta); border-radius: 14px; background: #3d8fd8; cursor: crosshair; touch-action: manipulation; }
+.mapa-lado h3 { margin: 0 0 4px; font-family: Fredoka, sans-serif; font-size: 17px; }
+.mapa-lado h3 + p { margin-top: 0; }
+.mapa-lado input { width: 100%; box-sizing: border-box; font: 600 16px Nunito, sans-serif; padding: 7px 10px; border: 3px solid var(--tinta); border-radius: 12px; }
+.colores { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.muestra { width: 32px; height: 32px; border: 3px solid var(--tinta); border-radius: 9px; cursor: pointer; padding: 0; }
+.muestra[aria-checked="true"] { box-shadow: 0 0 0 3px var(--crema), 0 0 0 6px var(--tinta); }
+.boton-crear { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 16px; padding: 8px 14px; min-height: 44px; border: 3px solid var(--tinta); border-radius: 12px; background: var(--boton); color: var(--tinta); cursor: pointer; margin-bottom: 10px; }
+.puntos-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.puntos-lista li { display: flex; align-items: center; gap: 8px; background: #fff; border: 2px solid var(--tinta); border-radius: 12px; padding: 4px 6px 4px 10px; }
+.puntos-lista li.vacio { border-style: dashed; color: #4a3550; font-size: 14px; }
+.puntos-lista b { flex: 1; font-family: Fredoka, sans-serif; font-weight: 600; }
+.puntos-lista span { font-size: 13px; color: #4a3550; }
+.rombo { display: inline-block; width: 13px; height: 13px; border: 2.5px solid var(--tinta); border-radius: 2px; transform: rotate(45deg); flex: none; }
+#guias { position: fixed; inset: 0; pointer-events: none; }
+.guia { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 4px; will-change: transform; }
+.guia .rombo { width: 16px; height: 16px; border-width: 3px; margin: -11px 0 0 -11px; }
+.guia b { font: 600 12px Fredoka, sans-serif; background: rgba(255, 248, 236, .94); border: 2px solid var(--tinta); border-radius: 8px; padding: 0 6px; white-space: nowrap; margin-top: -11px; }
+.guia[hidden] { display: none; }
+.guia.izq { flex-direction: row-reverse; }
+.guia.izq .rombo { margin: -11px -11px 0 0; }
 .rejilla-cofre { background: #f1e2c6; border: 3px solid var(--tinta); border-radius: 14px; padding: 6px; }
 .casilla.colocable { background: #e3f2ff; }
 .cancelar-colocar { position: absolute; right: 130px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 86px); min-height: 44px; padding: 8px 14px; border: 3px solid var(--tinta); border-radius: 14px; background: #fff; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 16px; color: var(--tinta); pointer-events: auto; }
@@ -150,4 +177,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
   .crafteo-caja { max-height: calc(100vh - 16px); padding: 8px 12px 10px; }
   .rejilla { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
   .rejilla-cofre { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .rejilla.rejilla-mochila { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  .botones-hud { gap: 4px; }
+  .botones-hud .boton-craftear { min-height: 38px; padding: 3px 10px 3px 6px; font-size: 14px; }
+  .botones-hud .boton-craftear svg { width: 22px; height: 22px; }
+  #mapa-lienzo { width: min(78vh, 52vw); }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  .mapa-cuerpo { grid-template-columns: 1fr; }
+  #mapa-lienzo { width: 100%; }
 }

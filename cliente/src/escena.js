@@ -28,6 +28,7 @@ export class Juego extends Phaser.Scene {
     this.controles = datos.controles;
     this.dpr = datos.dpr;
     this.saqueados = datos.saqueados ?? new Set();   // cofres de cueva que ya vaciaste
+    this.mapa = datos.mapa;
   }
 
   preload() {
@@ -70,6 +71,11 @@ export class Juego extends Phaser.Scene {
     this.danoSuelo = new Map();     // golpes a medias en el piso, para dibujar grietas
     this.cuevaVista = null;         // lo que se dibujó de la cueva en la que estás
     this.versionChunk = 0;
+    this.capaGuias = document.getElementById('guias');
+    this.guias = new Map();         // id de punto -> elemento en la orilla de la pantalla
+    this.marcasPuntos = new Map();  // id de punto -> { c, p } (rombo en el mundo)
+    this.puntosVistos = null;
+    this.relojMapa = 0;
     this.textures.addCanvas('interior', dibujarInterior());
 
     const cam = this.cameras.main;
@@ -355,7 +361,7 @@ export class Juego extends Phaser.Scene {
       const o = origenInterior(e.lugar);
       extras.push(this.add.image(o.x, o.y, 'interior').setOrigin(0).setDepth(-1e6));
     }
-    this.estructuras.set(id, { tipo: e.tipo, tx: e.tx, ty: e.ty, lugar: e.lugar, img, extras });
+    this.estructuras.set(id, { tipo: e.tipo, tx: e.tx, ty: e.ty, lugar: e.lugar, dueno: e.dueno, img, extras });
     if (this.colocando) this.actualizarColocar();
   }
 
@@ -437,6 +443,90 @@ export class Juego extends Phaser.Scene {
       this.quitarBarra(r);
       r.img.destroy(); r.tocon?.destroy();
       this.recursos.delete(id);
+    }
+  }
+
+  // ---------- mapa y puntos de referencia ----------
+  // Dónde estás en la isla (si estás en una casa o cueva, cuenta su puerta).
+  posicionEnIsla() {
+    const { x, y } = this.local;
+    const cv = enCueva(x, y);
+    if (cv) { const c = this.mundo.cuevas[cv.i]; return { x: c.puerta.x, y: c.puerta.y + 8 }; }
+    const d = enInterior(x, y);
+    if (d) {
+      const casa = [...this.estructuras.values()].find((s) => s.tipo === 'casa' && s.lugar === d.lugar);
+      if (casa) { const p = puertaCasa(casa.tx, casa.ty); return { x: p.x, y: p.y + 8 }; }
+    }
+    return { x, y };
+  }
+
+  datosMapa() {
+    const nombre = this.sala.state.jugadores.get(this.sala.sessionId)?.nombre;
+    const casas = [...this.estructuras.values()].filter((s) => s.tipo === 'casa').map((s) => {
+      const p = puertaCasa(s.tx, s.ty);
+      return { x: p.x, y: p.y - 24, mia: s.dueno === nombre };
+    });
+    return { mundo: this.mundo, yo: this.posicionEnIsla(), puntos: this.hud.puntos, cuevas: this.mundo.cuevas, casas };
+  }
+
+  // Un rombo del color elegido flotando en cada punto.
+  sincronizarPuntos() {
+    const lista = this.hud.puntos;
+    if (lista === this.puntosVistos) return;
+    this.puntosVistos = lista;
+    for (const { c } of this.marcasPuntos.values()) c.destroy();
+    this.marcasPuntos.clear();
+    for (const p of lista) {
+      const g = this.add.graphics();
+      g.fillStyle(0x000000, 0.18).fillEllipse(0, 82, 18, 6);
+      g.lineStyle(2, 0x2b1d2e, 0.35).lineBetween(0, 12, 0, 80);
+      const pts = [{ x: 0, y: -11 }, { x: 11, y: 0 }, { x: 0, y: 11 }, { x: -11, y: 0 }];
+      g.fillStyle(Phaser.Display.Color.HexStringToColor(p.color).color, 1).fillPoints(pts, true);
+      g.lineStyle(3, 0x2b1d2e, 1).strokePoints(pts, true);
+      const t = this.add.text(0, -15, p.nombre, estiloLetrero).setOrigin(0.5, 1).setResolution(2);
+      const c = this.add.container(p.x, p.y - 82, [g, t]).setDepth(1e6 - 20);
+      this.marcasPuntos.set(p.id, { c, p });
+    }
+  }
+
+  // Si un punto queda fuera de la pantalla, su rombo aparece en la orilla apuntando hacia él.
+  actualizarGuias() {
+    const lista = this.hud.puntos;
+    for (const [id, el] of this.guias) if (!lista.some((p) => p.id === id)) { el.remove(); this.guias.delete(id); }
+    const afuera = this.dentro === null && this.local;
+    const cam = this.cameras.main, z = cam.zoom / this.dpr;
+    const W = innerWidth, H = innerHeight, mi = 30, md = 30, ma = 70, mb = 86;
+    for (const p of lista) {
+      let el = this.guias.get(p.id);
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'guia';
+        el.innerHTML = '<i class="rombo"></i><b></b>';
+        el.querySelector('.rombo').style.background = p.color;
+        el.hidden = true;
+        this.capaGuias.appendChild(el);
+        this.guias.set(p.id, el);
+        el.dataset.estado = 'oculto';
+      }
+      let estado = 'oculto';
+      if (afuera) {
+        const sx = (p.x - cam.worldView.x) * z, sy = (p.y - 40 - cam.worldView.y) * z;
+        if (!(sx > mi && sx < W - md && sy > ma && sy < H - mb)) {
+          const cx = W / 2, cy = H / 2, dx = sx - cx, dy = sy - cy;
+          const kx = dx > 0 ? (W - md - cx) / dx : dx < 0 ? (mi - cx) / dx : Infinity;
+          const ky = dy > 0 ? (H - mb - cy) / dy : dy < 0 ? (ma - cy) / dy : Infinity;
+          const k = Math.min(kx, ky);
+          const gx = Math.round(cx + dx * k), gy = Math.round(cy + dy * k);
+          const dist = Math.round(Math.hypot(p.x - this.local.x, p.y - this.local.y) / TILE);
+          estado = `${gx}|${gy}|${dist}`;
+          if (estado !== el.dataset.estado) {
+            el.style.transform = `translate(${gx}px, ${gy}px)`;
+            el.querySelector('b').textContent = `${p.nombre} · ${dist} m`;
+            el.classList.toggle('izq', gx > cx);
+          }
+        }
+      }
+      if (estado !== el.dataset.estado) { el.hidden = estado === 'oculto'; el.dataset.estado = estado; }
     }
   }
 
@@ -849,6 +939,14 @@ export class Juego extends Phaser.Scene {
     }
     for (const b of this.bichos.values()) b.actualizar(dt);
     this.pintarNoche();
+    this.sincronizarPuntos();
+    const tt = this.time.now / 1000;
+    for (const { c, p } of this.marcasPuntos.values()) c.y = p.y - 82 + Math.sin(tt * 3 + p.x) * 3;
+    this.actualizarGuias();
+    if (this.mapa?.abierto) {
+      this.relojMapa -= dt;
+      if (this.relojMapa <= 0) { this.relojMapa = 400; this.mapa.actualizar(this.datosMapa()); }
+    }
 
     this.revisarChunks -= dt;
     if (this.revisarChunks <= 0 && this.dentro === null) { this.revisarChunks = 120; this.actualizarChunks(); }

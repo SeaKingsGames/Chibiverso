@@ -8,6 +8,7 @@ import './estilos.css';
 import { CLASES } from '../../compartido/reglas.js';
 import { entrar } from './red.js';
 import { crearHud } from './hud.js';
+import { crearMapa } from './mapa.js';
 import { crearControles } from './controles.js';
 import { Juego } from './escena.js';
 
@@ -50,11 +51,27 @@ const hud = crearHud({
   alSacarHorno: () => escena()?.sacarHorno(),
   alCerrarHorno: () => escena()?.cerrarHorno(),
   alRefrescarHorno: () => escena()?.refrescarHorno(),
+  alMoverInv: (casilla) => escena()?.sala.send('moverInv', { casilla }),
 });
+const mapa = crearMapa({
+  alCrear: (punto) => escena()?.sala.send('crearPunto', punto),
+  alBorrar: (id) => escena()?.sala.send('borrarPunto', { id }),
+});
+function alternarMapa(abrir = !mapa.abierto) {
+  const e = escena();
+  if (!abrir || !e?.local) { mapa.cerrar(); return; }
+  hud.alternarCrafteo(false); hud.alternarMochila(false);
+  mapa.abrir(e.datosMapa());
+}
+document.getElementById('boton-mapa').addEventListener('click', () => alternarMapa());
+document.getElementById('cerrar-mapa').addEventListener('click', () => alternarMapa(false));
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || !juego) return;
-  if (e.key.toLowerCase() === 'c' && !e.repeat) hud.alternarCrafteo();
-  if (e.key === 'Escape') { hud.alternarCrafteo(false); escena()?.cancelarColocar(); escena()?.cerrarCofre(); escena()?.cerrarHorno(); }
+  const k = e.key.toLowerCase();
+  if (k === 'c' && !e.repeat) { mapa.cerrar(); hud.alternarCrafteo(); }
+  if (k === 'i' && !e.repeat) { mapa.cerrar(); hud.alternarMochila(); }
+  if (k === 'm' && !e.repeat) alternarMapa();
+  if (e.key === 'Escape') { hud.alternarCrafteo(false); hud.alternarMochila(false); mapa.cerrar(); escena()?.cancelarColocar(); escena()?.cerrarCofre(); escena()?.cerrarHorno(); }
 });
 const controles = crearControles({
   alAccion: () => escena()?.accion(),
@@ -92,12 +109,15 @@ async function jugar() {
     // los cofres de cueva que ya vaciaste llegan al entrar, antes de que exista la escena
     const saqueados = new Set();
     sala.onMessage('saqueados', (lista) => { for (const id of lista) saqueados.add(id); });
+    sala.onMessage('puntos', (lista) => hud.ponerPuntos(lista));
     if (!sala.state?.semilla) await new Promise((ok) => sala.onStateChange.once(ok));
     sala.onLeave(() => {
       juego?.destroy(true);
       juego = null;
       document.body.classList.remove('jugando');
       document.getElementById('noche').style.opacity = '0';
+      document.getElementById('guias').innerHTML = '';
+      mapa.cerrar();
       hud.ocultar();
       document.getElementById('tactil').hidden = true;
       inicio.hidden = false;
@@ -108,7 +128,7 @@ async function jugar() {
     document.body.classList.add('jugando');
     hud.mostrar();
     if (controles.esTactil) document.getElementById('tactil').hidden = false;
-    iniciarPhaser({ sala, callbacks, saqueados });
+    iniciarPhaser({ sala, callbacks, saqueados, mapa });
     estado.textContent = '';
   } catch (e) {
     console.error(e);

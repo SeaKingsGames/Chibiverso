@@ -1,4 +1,4 @@
-import { ITEMS, RECETAS, CASILLAS_INVENTARIO, HORNO } from '../../compartido/reglas.js';
+import { ITEMS, RECETAS, CASILLAS_INVENTARIO, CASILLAS_TOTALES, HORNO } from '../../compartido/reglas.js';
 
 const DESCRIPCION = {
   cofre: 'Guarda 15 cosas. Solo tú lo puedes abrir. Ponlo afuera o dentro de tu casa.',
@@ -26,7 +26,7 @@ const DESCRIPCION_HORNO = {
   carne: 'Llena mucho más que la cruda.',
 };
 
-export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alCerrarCofre, alHornear, alSacarHorno, alCerrarHorno, alRefrescarHorno }) {
+export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alCerrarCofre, alHornear, alSacarHorno, alCerrarHorno, alRefrescarHorno, alMoverInv }) {
   const hud = $('#hud');
   const inv = $('#inventario');
   const jugadores = $('#jugadores');
@@ -44,7 +44,8 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
   }
 
   // ---------- crafteo ----------
-  let ultimoInv = Array(CASILLAS_INVENTARIO).fill(null);
+  let ultimoInv = Array(CASILLAS_TOTALES).fill(null);
+  let puntos = [];
   const panel = $('#crafteo');
   const lista = $('#recetas');
   const contar = (item) => ultimoInv.reduce((t, c) => t + (c && c.item === item ? c.n : 0), 0);
@@ -72,8 +73,20 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
   }
   function alternarCrafteo(abrir = panel.hidden) {
     panel.hidden = !abrir;
-    if (abrir) pintarRecetas();
+    if (abrir) { panelMochila.hidden = true; pintarRecetas(); }
   }
+  // ---------- mochila ----------
+  const panelMochila = $('#mochila');
+  function pintarMochila() {
+    pintarRejilla($('#mochila-casillas'), ultimoInv.slice(CASILLAS_INVENTARIO), (i) => alMoverInv(CASILLAS_INVENTARIO + i));
+    pintarRejilla($('#mochila-barra'), ultimoInv.slice(0, CASILLAS_INVENTARIO), (i) => alMoverInv(i));
+  }
+  function alternarMochila(abrir = panelMochila.hidden) {
+    panelMochila.hidden = !abrir;
+    if (abrir) { panel.hidden = true; pintarMochila(); }
+  }
+  $('#boton-mochila').addEventListener('click', () => alternarMochila());
+  $('#cerrar-mochila').addEventListener('click', () => alternarMochila(false));
   // ---------- cofre ----------
   const panelCofre = $('#cofre');
   let itemsCofre = null;
@@ -171,8 +184,11 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
 
   return {
     mostrar() { hud.hidden = false; },
-    ocultar() { hud.hidden = true; panel.hidden = true; panelCofre.hidden = true; panelHorno.hidden = true; horno = null; },
+    ocultar() { hud.hidden = true; panel.hidden = true; panelCofre.hidden = true; panelHorno.hidden = true; panelMochila.hidden = true; horno = null; },
     alternarCrafteo,
+    alternarMochila,
+    get puntos() { return puntos; },
+    ponerPuntos(lista) { puntos = lista; },
     get inventarioActual() { return ultimoInv; },
     get crafteoAbierto() { return !panel.hidden; },
     mostrarCofre(items) { itemsCofre = items; panel.hidden = true; panelHorno.hidden = true; panelCofre.hidden = false; pintarCofre(); },
@@ -196,7 +212,8 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
       if (!panel.hidden) pintarRecetas();
       if (!panelCofre.hidden) pintarCofre();
       if (!panelHorno.hidden) pintarHorno();
-      inv.forEach((c, i) => {
+      if (!panelMochila.hidden) pintarMochila();
+      inv.slice(0, CASILLAS_INVENTARIO).forEach((c, i) => {
         const b = casillas[i];
         const k = `<span class="k">${(i + 1) % 10}</span>`;
         if (!c) { b.innerHTML = k; b.disabled = true; b.classList.remove('comible', 'colocable', 'equipable', 'equipado'); b.setAttribute('aria-label', `Casilla ${i + 1} vacía`); return; }

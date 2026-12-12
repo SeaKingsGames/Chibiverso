@@ -8,7 +8,18 @@ export const RADIO_JUGADOR = 9;  // colisión en los pies
 export const ALCANCE = 50;       // px para golpear o beber
 export const ALCANCE_RECOGER = 26;
 export const ESPERA_GOLPE = 350; // ms entre golpes
-export const CASILLAS_INVENTARIO = 10;
+export const CASILLAS_INVENTARIO = 10;   // la barra de abajo
+export const CASILLAS_MOCHILA = 30;
+export const CASILLAS_TOTALES = CASILLAS_INVENTARIO + CASILLAS_MOCHILA;   // 0–9 barra, 10–39 mochila
+// En la barra solo va lo que se usa: herramientas, comida, pociones, botellas y lo que se coloca.
+// Los materiales van a la mochila.
+export const vaEnBarra = (item) => {
+  const d = ITEMS[item];
+  return !!(d && (d.herramienta || d.comida || d.cura || d.coloca || d.llenar || d.vacia));
+};
+// Puntos de referencia del mapa.
+export const COLORES_PUNTO = ['#4aa3ff', '#ff5a5a', '#ffc23a', '#7be36b', '#c58cff', '#ff8fd1', '#ff9a3c', '#ffffff'];
+export const MAX_PUNTOS = 20;
 
 export const TERRENO = { HONDA: 0, BAJA: 1, ARENA: 2, PASTO: 3, BOSQUE: 4, TIERRA: 5, ROCA: 6 };
 

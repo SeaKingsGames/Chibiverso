@@ -3,7 +3,7 @@
 Juego multijugador 2D top-down de mundo abierto y supervivencia, con personajes chibi.
 Se juega en el navegador (PC y celular).
 
-**Versión 0.6:** una isla generada con semilla, 5 clases para elegir, movimiento libre en
+**Versión 0.7:** una isla generada con semilla, 5 clases para elegir, movimiento libre en
 2 direcciones, multijugador en tiempo real, recolección (árboles, rocas, arbustos),
 objetos que caen al suelo, inventario de 10 casillas, comer, beber y stats de vida, comida y agua.
 El progreso se guarda en el servidor, se puede instalar como app y en celular se juega en horizontal.
@@ -15,6 +15,7 @@ de noche oscurece y salen criaturas más peligrosas. Las herramientas se equipan
 Excavar el piso (arena, tierra y roca), horno para vidrio, lingotes y carne asada, botellas que se
 llenan en lagos (agua dulce) o en el mar (salada, se potabiliza con cloro), antorchas, herramientas de
 hierro y 10 cuevas con interior generado, minerales, criaturas y cofres olvidados con botín.
+Mochila de 30 casillas aparte de la barra, y mapa con puntos de referencia que te guían de vuelta.
 
 En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss://chibiverso.duckdns.org`.
 
@@ -60,6 +61,12 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
 - **Combate por clase.** `CLASES[...].ataque`: guerrero golpea fuerte y recibe menos daño, arquero dispara
   lejos, mago lanza magia que pega en área, científica lanza frascos en área y la sanadora cura el doble
   con pociones (y también a quien esté cerca). El daño lo decide el servidor.
+- **Barra y mochila.** El inventario tiene 40 casillas: 0–9 son la barra y 10–39 la mochila. En la barra
+  solo va lo que se usa (`vaEnBarra` en `compartido/reglas.js`); lo que recoges va solo a donde toca.
+  Los guardados viejos pasan sus materiales a la mochila al entrar.
+- **Mapa y puntos.** El mapa se pinta con el mismo mundo de la semilla (con lo excavado), las cuevas y
+  las casas. Cada jugador guarda hasta 20 puntos con nombre y color (`puntos` en su guardado). En el
+  mundo se ven como un rombo flotando y, fuera de la pantalla, en la orilla con la distancia.
 - **Excavar.** Te paras en una casilla y la excavas (con la pala, más rápido). La arena da arena, el pasto
   y la tierra dan tierra, la roca da piedra y a veces carbón o hierro. Al acabarse, la casilla se vuelve del
   tipo que más abunde alrededor (`vecinoMasComun` en `compartido/mundo.js`), nunca agua. Los cambios se
@@ -106,7 +113,8 @@ Para probar el multijugador abre dos pestañas. Desde el celular en la misma red
 ## Controles
 
 - **PC:** WASD o flechas para moverte · Espacio (o E) para atacar, golpear, beber, entrar, salir o abrir ·
-  1–0 para comer, curarte, equipar o colocar lo de esa casilla · C para craftear · Esc para cancelar.
+  1–0 para comer, curarte, equipar o colocar lo de esa casilla · C para craftear · I para la mochila ·
+  M para el mapa · Esc para cerrar.
 - **Celular:** joystick a la izquierda, botón de acción a la derecha; toca en la barra lo que quieras
   comer, equipar o colocar.
 
