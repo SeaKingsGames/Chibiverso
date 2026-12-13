@@ -55,7 +55,8 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   base del global (`mundos`, `miembros`). Entra el dueño, quien ya entró antes, o quien traiga el código
   de hoy (6 letras y números; enlace `?unirse=CÓDIGO`, que se busca en `GET /mundo/:codigo` con freno
   de 20 por minuto). Todos los que entran pueden construir. Si el dueño cambia el código, todos salen y
-  solo vuelve quien tenga el nuevo.
+  solo vuelve quien tenga el nuevo. En la pantalla de inicio se elige o se crea el mundo antes de jugar
+  (`POST /mundos/mios` y `POST /mundos/crear`, con el mismo freno).
 - **Menú.** Un botón pequeño en la esquina abre Mochila, Craftear, Mapa y Mundos, la misión y los
   ajustes de sonido y música (tecla Tab; N abre Mundos).
 - **App instalable.** Manifest, íconos y service worker. En Chrome/Android/PC aparece el botón

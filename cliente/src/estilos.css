@@ -231,7 +231,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 .fila-botones .boton-crear { margin-bottom: 0; }
 .boton-claro { background: #fff; }
 .puntos-lista li.aqui { background: #fff6d6; }
-.mundo-inicio { margin: -4px 0 10px; font-weight: 800; }
+.mundo-inicio { margin: -6px 0 14px; font-weight: 800; }
+.mundos-aviso { min-height: 0; margin: 0; font-weight: 800; color: #b0303e; text-align: center; }
+.mundos-aviso:empty { display: none; }
 .mundo-inicio button { font: 700 13px Nunito, sans-serif; border: 2px solid var(--tinta); border-radius: 10px; background: #fff; padding: 3px 8px; margin-left: 6px; cursor: pointer; }
 .fila-campo { display: flex; gap: 8px; align-items: center; }
 .fila-campo .campo { margin: 0; flex: 1; min-width: 0; }

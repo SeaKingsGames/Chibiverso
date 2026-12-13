@@ -24,6 +24,20 @@ export async function buscarMundo(codigo) {
   return r.json();
 }
 
+// Desde la pantalla de inicio, sin sala: tus mundos y crear uno.
+async function pedir(ruta, datos) {
+  const r = await fetch(`${URL_HTTP}${ruta}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(datos) });
+  const json = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(json.error || 'espera');
+  return json;
+}
+export const misMundos = () => pedir('/mundos/mios', { token: localStorage.getItem('chibi-token') });
+export async function crearMundo(nombre, dueno) {
+  const w = await pedir('/mundos/crear', { token: localStorage.getItem('chibi-token'), nombre, dueno });
+  if (w.token) localStorage.setItem('chibi-token', w.token);   // primera vez: aquí nace tu partida
+  return w;
+}
+
 export async function entrar(nombre, clase) {
   const client = new Client(URL_SERVIDOR);
   // El token identifica tu partida guardada en el servidor (no es contraseña).

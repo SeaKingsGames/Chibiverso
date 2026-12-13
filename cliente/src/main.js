@@ -6,7 +6,7 @@ import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/800.css';
 import './estilos.css';
 import { CLASES } from '../../compartido/reglas.js';
-import { entrar, buscarMundo, mundoElegido, elegirMundo } from './red.js';
+import { entrar, buscarMundo, mundoElegido, elegirMundo, misMundos, crearMundo } from './red.js';
 import { crearMenu } from './menu.js';
 import { crearHud } from './hud.js';
 import { crearMapa } from './mapa.js';
@@ -62,7 +62,7 @@ const menu = crearMenu({
   sonido,
   inventario: () => hud.inventarioActual,
   alViajar: (m) => viajar(m),
-  alEnviar: (tipo, datos) => salaActual?.send(tipo, datos),
+  alEnviar: (tipo, datos) => (salaActual ? salaActual.send(tipo, datos) : sinSala(tipo, datos)),
   alBuscarCodigo: (codigo) => buscarMundo(codigo),
   aviso: (texto, ms) => hud.aviso(texto, ms),
 });
@@ -188,21 +188,33 @@ let salaActual = null, viajando = false;
 // Ir a otro mundo: se sale de este y se entra al otro (null = el global).
 function viajar(m) {
   const actual = mundoElegido();
+  menu.cerrar();
   if ((actual?.id ?? null) === (m?.id ?? null)) return;
   elegirMundo(m);
   pintarMundoInicio();
-  menu.cerrar();
-  if (!salaActual) return;
+  if (!salaActual) { estado.textContent = m ? `Toca Jugar para entrar a ${m.nombre}` : ''; return; }
   viajando = true;
   hud.aviso(`Viajando a ${m?.nombre ?? 'el mundo global'}…`);
   salaActual.leave();
 }
 function pintarMundoInicio() {
-  const m = mundoElegido(), p = $('#mundo-inicio');
-  p.hidden = !m;
-  if (m) p.querySelector('b').textContent = m.nombre;
+  $('#mundo-inicio b').textContent = mundoElegido()?.nombre ?? 'Mundo global';
 }
-$('#ir-global').addEventListener('click', () => { elegirMundo(null); pintarMundoInicio(); });
+$('#elegir-mundo').addEventListener('click', () => menu.alternarMundos(true));
+// En la pantalla de inicio no hay sala: los mundos se piden directo al servidor.
+async function sinSala(tipo, datos) {
+  try {
+    if (tipo === 'misMundos') {
+      menu.mundos({ ...(await misMundos()), inicio: true, actual: mundoElegido() });
+    } else if (tipo === 'crearMundo') {
+      const w = await crearMundo(datos?.nombre, inputNombre.value.trim());
+      viajar({ id: w.id, nombre: w.nombre, codigo: w.codigo });
+      estado.textContent = `¡Listo! Creaste «${w.nombre}». Toca Jugar para entrar.`;
+    }
+  } catch (e) {
+    menu.avisar(e?.message === 'maximo' ? 'Ya tienes el máximo de mundos' : 'No se pudo conectar. Intenta de nuevo en un momento.');
+  }
+}
 // enlace de invitación: ...?unirse=CODIGO
 (async () => {
   const params = new URLSearchParams(location.search);

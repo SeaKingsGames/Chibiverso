@@ -7,6 +7,14 @@ const $ = (s) => document.querySelector(s);
 export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodigo, aviso }) {
   const panel = $('#menu'), panelMundos = $('#mundos'), punto = $('#menu-punto');
   let mision = null, jugadores = 1, datosMundos = null, mundoActual = null;
+  // con el panel de Mundos abierto, los avisos salen dentro de él (en la pantalla de inicio no hay HUD)
+  let quitarAviso = 0;
+  const avisar = (texto, ms = 2600) => {
+    if (panelMundos.hidden) { aviso(texto, ms); return; }
+    $('#mundos-aviso').textContent = texto;
+    clearTimeout(quitarAviso);
+    quitarAviso = setTimeout(() => { $('#mundos-aviso').textContent = ''; }, ms);
+  };
 
   function abrir() {
     for (const id of ['crafteo', 'mochila', 'mapa', 'mundos']) $(`#${id}`).hidden = true;
@@ -57,6 +65,7 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
     panelMundos.hidden = !si;
     if (!si) return;
     for (const id of ['crafteo', 'mochila', 'mapa', 'menu']) $(`#${id}`).hidden = true;
+    $('#mundos-aviso').textContent = '';
     pintarMundos();
     alEnviar('misMundos');
   }
@@ -74,11 +83,13 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
   function invitacion(a) { return `${location.origin}/?unirse=${a.codigo}`; }
 
   function pintarMundos() {
-    const a = datosMundos?.actual ?? null;
+    const inicio = !!datosMundos?.inicio;   // en la pantalla de inicio: se elige el mundo antes de jugar
+    let a = datosMundos?.actual ?? null;
+    if (a) a = { ...a, ...(datosMundos?.lista ?? []).find((w) => w.id === a.id) };
     const caja = $('#mundo-actual');
     caja.replaceChildren();
     const h = document.createElement('h3');
-    h.textContent = 'Estás en';
+    h.textContent = inicio ? 'Vas a entrar a' : 'Estás en';
     const nombre = document.createElement('p');
     nombre.className = 'cofre-ayuda';
     caja.append(h, nombre);
@@ -87,7 +98,9 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
     } else {
       const b = document.createElement('b');
       b.textContent = a.nombre;
-      nombre.append(b, a.tuyo ? ' (tuyo)' : ` (de ${a.dueno})`);
+      nombre.append(b, a.tuyo ? ' (tuyo)' : a.dueno ? ` (de ${a.dueno})` : '');
+    }
+    if (a?.codigo) {
       const ayuda = document.createElement('p');
       ayuda.className = 'cofre-ayuda';
       ayuda.textContent = 'Para invitar a tus amigos, mándales el enlace o el código:';
@@ -102,19 +115,19 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
           if (navigator.share) { await navigator.share({ title: 'Chibiverso', text: texto, url: invitacion(a) }); return; }
         } catch (e) { if (e?.name === 'AbortError') return; }
         await navigator.clipboard?.writeText(`${texto}\n${invitacion(a)}`).catch(() => {});
-        aviso('Invitación copiada');
+        avisar('Invitación copiada');
       }));
       fila.append(boton('Copiar código', 'boton-claro', async () => {
         await navigator.clipboard?.writeText(a.codigo).catch(() => {});
-        aviso('Código copiado');
+        avisar('Código copiado');
       }));
       caja.append(ayuda, codigo, fila);
-      if (a.tuyo) {
+      if (a.tuyo && !inicio) {
         const nota = document.createElement('p');
         nota.className = 'cofre-ayuda';
         nota.textContent = '¿Alguien que no quieres? Cambia el código: todos salen y solo entra quien tenga el nuevo.';
         caja.append(nota, boton('Cambiar código', 'boton-claro', () => {
-          if (!confirmar.activo) { confirmar.activo = true; aviso('Toca otra vez para cambiar el código'); setTimeout(() => { confirmar.activo = false; }, 3000); return; }
+          if (!confirmar.activo) { confirmar.activo = true; avisar('Toca otra vez para cambiar el código'); setTimeout(() => { confirmar.activo = false; }, 3000); return; }
           confirmar.activo = false;
           alEnviar('nuevoCodigo');
         }));
@@ -133,10 +146,10 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
       li.append(b, s);
       if (aqui) {
         const s2 = document.createElement('span');
-        s2.textContent = 'aquí estás';
+        s2.textContent = inicio ? 'elegido' : 'aquí estás';
         li.append(s2);
       } else {
-        li.append(boton('Entrar', '', alEntrar));
+        li.append(boton(inicio ? 'Elegir' : 'Entrar', '', alEntrar));
       }
       lista.appendChild(li);
     };
@@ -145,6 +158,7 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
     const propios = (datosMundos?.lista ?? []).filter((w) => w.tuyo).length, max = datosMundos?.max ?? 3;
     $('#mundos-cuantos').textContent = `Cada mundo tiene su propia isla y su propio progreso. Tienes ${propios} de ${max}.`;
     $('#crear-mundo').disabled = propios >= max;
+    $('#crear-mundo').textContent = inicio ? 'Crear' : 'Crear y entrar';
   }
   const confirmar = { activo: false };
 
@@ -155,13 +169,13 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
   });
   const entrarConCodigo = async () => {
     const codigo = $('#mundo-codigo').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (codigo.length !== 6) { aviso('El código tiene 6 letras y números'); return; }
+    if (codigo.length !== 6) { avisar('El código tiene 6 letras y números'); return; }
     try {
       const w = await alBuscarCodigo(codigo);
-      if (!w) { aviso('No hay ningún mundo con ese código'); return; }
+      if (!w) { avisar('No hay ningún mundo con ese código'); return; }
       alViajar({ id: w.id, nombre: w.nombre, codigo });
     } catch {
-      aviso('Espera un momento y vuelve a intentar');
+      avisar('Espera un momento y vuelve a intentar');
     }
   };
   $('#entrar-codigo').addEventListener('click', entrarConCodigo);
@@ -187,5 +201,6 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
     jugadores(n) { jugadores = n; pintarLugar(); },
     lugar(m) { mundoActual = m; pintarLugar(); },
     mundos(datos) { datosMundos = datos; if (!panelMundos.hidden) pintarMundos(); },
+    avisar,
   };
 }
