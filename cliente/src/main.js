@@ -6,7 +6,8 @@ import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/800.css';
 import './estilos.css';
 import { CLASES } from '../../compartido/reglas.js';
-import { entrar } from './red.js';
+import { entrar, buscarMundo, mundoElegido, elegirMundo } from './red.js';
+import { crearMenu } from './menu.js';
 import { crearHud } from './hud.js';
 import { crearMapa } from './mapa.js';
 import { crearSonido } from './sonido.js';
@@ -53,16 +54,20 @@ const hud = crearHud({
   alCerrarHorno: () => escena()?.cerrarHorno(),
   alRefrescarHorno: () => escena()?.refrescarHorno(),
   alMoverInv: (casilla) => escena()?.sala.send('moverInv', { casilla }),
+  alJugadores: (n) => menu.jugadores(n),
+  alInventario: () => menu.inventarioCambio(),
 });
 const sonido = crearSonido();
-for (const [id, alternar, estado] of [['boton-sonido', () => sonido.alternarEfectos(), sonido.efectos], ['boton-musica', () => sonido.alternarMusica(), sonido.musica]]) {
-  const b = document.getElementById(id);
-  b.setAttribute('aria-pressed', String(estado));
-  b.addEventListener('click', () => b.setAttribute('aria-pressed', String(alternar())));
-}
+const menu = crearMenu({
+  sonido,
+  inventario: () => hud.inventarioActual,
+  alViajar: (m) => viajar(m),
+  alEnviar: (tipo, datos) => salaActual?.send(tipo, datos),
+  alBuscarCodigo: (codigo) => buscarMundo(codigo),
+  aviso: (texto, ms) => hud.aviso(texto, ms),
+});
 document.getElementById('mover').addEventListener('click', () => escena()?.moverObjetivo());
 document.getElementById('quitar').addEventListener('click', () => escena()?.quitarObjetivo());
-document.getElementById('mision').addEventListener('click', (e) => e.currentTarget.classList.toggle('chica'));
 const mapa = crearMapa({
   alCrear: (punto) => escena()?.sala.send('crearPunto', punto),
   alBorrar: (id) => escena()?.sala.send('borrarPunto', { id }),
@@ -70,7 +75,7 @@ const mapa = crearMapa({
 function alternarMapa(abrir = !mapa.abierto) {
   const e = escena();
   if (!abrir || !e?.local) { mapa.cerrar(); return; }
-  hud.alternarCrafteo(false); hud.alternarMochila(false);
+  hud.alternarCrafteo(false); hud.alternarMochila(false); menu.cerrar();
   mapa.abrir(e.datosMapa());
 }
 document.getElementById('boton-mapa').addEventListener('click', () => alternarMapa());
@@ -78,12 +83,14 @@ document.getElementById('cerrar-mapa').addEventListener('click', () => alternarM
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || !juego) return;
   const k = e.key.toLowerCase();
-  if (k === 'c' && !e.repeat) { mapa.cerrar(); hud.alternarCrafteo(); }
-  if (k === 'i' && !e.repeat) { mapa.cerrar(); hud.alternarMochila(); }
+  if (k === 'c' && !e.repeat) { mapa.cerrar(); menu.cerrar(); hud.alternarCrafteo(); }
+  if (k === 'i' && !e.repeat) { mapa.cerrar(); menu.cerrar(); hud.alternarMochila(); }
+  if (k === 'n' && !e.repeat) { mapa.cerrar(); hud.alternarCrafteo(false); hud.alternarMochila(false); menu.alternarMundos(); }
+  if (e.key === 'Tab') { e.preventDefault(); if (!e.repeat) { mapa.cerrar(); hud.alternarCrafteo(false); hud.alternarMochila(false); menu.alternar(); } }
   if (k === 'm' && !e.repeat) alternarMapa();
   if (k === 'r' && !e.repeat) escena()?.moverObjetivo();
   if (k === 'q' && !e.repeat) escena()?.quitarObjetivo();
-  if (e.key === 'Escape') { hud.alternarCrafteo(false); hud.alternarMochila(false); mapa.cerrar(); escena()?.cancelarColocar(); escena()?.cerrarCofre(); escena()?.cerrarHorno(); }
+  if (e.key === 'Escape') { hud.alternarCrafteo(false); hud.alternarMochila(false); mapa.cerrar(); menu.cerrar(); escena()?.cancelarColocar(); escena()?.cerrarCofre(); escena()?.cerrarHorno(); }
 });
 const controles = crearControles({
   alAccion: () => escena()?.accion(),
@@ -114,6 +121,10 @@ async function jugar() {
   try {
     await document.fonts?.load('600 13px Fredoka').catch(() => {});
     const { sala, callbacks } = await entrar(nombre, clase);
+    salaActual = sala;
+    menu.lugar(mundoElegido());
+    sala.onMessage('misMundos', (d) => menu.mundos(d));
+    sala.onMessage('mundoCreado', (w) => viajar(w));
     sala.onMessage('inventario', (m) => (Array.isArray(m) ? hud.inventario(m, -1) : hud.inventario(m.inv, m.equipado)));
     sala.onMessage('identidad', ({ token, nuevo }) => {
       localStorage.setItem('chibi-token', token);
@@ -124,21 +135,30 @@ async function jugar() {
     sala.onMessage('saqueados', (lista) => { for (const id of lista) saqueados.add(id); });
     sala.onMessage('puntos', (lista) => hud.ponerPuntos(lista));
     sala.onMessage('mision', (m) => {
-      hud.mision(m);
+      menu.mision(m);
       if (m.avanzo) sonido.efecto(m.paso === 5 ? 'victoria' : 'tesoro');
     });
     if (!sala.state?.semilla) await new Promise((ok) => sala.onStateChange.once(ok));
-    sala.onLeave(() => {
+    sala.onLeave((codigo) => {
+      salaActual = null;
       juego?.destroy(true);
       juego = null;
       document.body.classList.remove('jugando');
       document.getElementById('noche').style.opacity = '0';
       document.getElementById('guias').innerHTML = '';
       mapa.cerrar();
+      menu.cerrar();
       hud.ocultar();
       document.getElementById('tactil').hidden = true;
       inicio.hidden = false;
       botonJugar.disabled = false;
+      if (viajando) { viajando = false; estado.textContent = `Viajando a ${mundoElegido()?.nombre ?? 'el mundo global'}…`; jugar(); return; }
+      if (codigo === 4001) {   // el dueño cambió el código
+        elegirMundo(null);
+        pintarMundoInicio();
+        estado.textContent = 'El dueño de ese mundo cambió el código. Pídele el nuevo para volver.';
+        return;
+      }
       estado.textContent = 'Se perdió la conexión con el servidor. Vuelve a entrar.';
     });
     inicio.hidden = true;
@@ -149,12 +169,57 @@ async function jugar() {
     estado.textContent = '';
   } catch (e) {
     console.error(e);
-    estado.textContent = String(e?.message).includes('ya-conectado')
-      ? 'Ya estás jugando en otra pestaña o ventana. Ciérrala para entrar aquí.'
-      : 'No se pudo conectar al servidor. Intenta de nuevo en un momento.';
+    const msg = String(e?.message);
+    if (msg.includes('sin-permiso') || msg.includes('no-existe')) {
+      elegirMundo(null);
+      pintarMundoInicio();
+      estado.textContent = 'Ese mundo cambió su código o ya no existe. Pide una invitación nueva.';
+    } else {
+      estado.textContent = msg.includes('ya-conectado')
+        ? 'Ya estás jugando en otra pestaña o ventana. Ciérrala para entrar aquí.'
+        : 'No se pudo conectar al servidor. Intenta de nuevo en un momento.';
+    }
     botonJugar.disabled = false;
   }
 }
+
+// ---------- mundos privados ----------
+let salaActual = null, viajando = false;
+// Ir a otro mundo: se sale de este y se entra al otro (null = el global).
+function viajar(m) {
+  const actual = mundoElegido();
+  if ((actual?.id ?? null) === (m?.id ?? null)) return;
+  elegirMundo(m);
+  pintarMundoInicio();
+  menu.cerrar();
+  if (!salaActual) return;
+  viajando = true;
+  hud.aviso(`Viajando a ${m?.nombre ?? 'el mundo global'}…`);
+  salaActual.leave();
+}
+function pintarMundoInicio() {
+  const m = mundoElegido(), p = $('#mundo-inicio');
+  p.hidden = !m;
+  if (m) p.querySelector('b').textContent = m.nombre;
+}
+$('#ir-global').addEventListener('click', () => { elegirMundo(null); pintarMundoInicio(); });
+// enlace de invitación: ...?unirse=CODIGO
+(async () => {
+  const params = new URLSearchParams(location.search);
+  const codigo = params.get('unirse');
+  pintarMundoInicio();
+  if (!codigo) return;
+  history.replaceState(null, '', location.pathname);
+  try {
+    const w = await buscarMundo(codigo);
+    if (!w) { estado.textContent = 'Esa invitación ya no sirve: pide el código nuevo.'; return; }
+    elegirMundo({ id: w.id, nombre: w.nombre, codigo: codigo.toUpperCase() });
+    pintarMundoInicio();
+    estado.textContent = `¡${w.dueno} te invitó a su mundo!`;
+  } catch {
+    estado.textContent = 'No se pudo revisar la invitación. Intenta de nuevo en un momento.';
+  }
+})();
 
 function iniciarPhaser(datos) {
   juego = new Phaser.Game({

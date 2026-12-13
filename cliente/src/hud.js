@@ -1,4 +1,4 @@
-import { ITEMS, RECETAS, CASILLAS_INVENTARIO, CASILLAS_TOTALES, HORNO, CATEGORIAS, MISION } from '../../compartido/reglas.js';
+import { ITEMS, RECETAS, CASILLAS_INVENTARIO, CASILLAS_TOTALES, HORNO, CATEGORIAS } from '../../compartido/reglas.js';
 
 const DESCRIPCION = {
   cofre: 'Guarda 15 cosas. Solo tú lo puedes abrir. Ponlo afuera o dentro de tu casa.',
@@ -64,10 +64,9 @@ function pestanas(lista, cats, actual, conAlgo, alElegir) {
   }
 }
 
-export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alCerrarCofre, alHornear, alSacarHorno, alCerrarHorno, alRefrescarHorno, alMoverInv }) {
+export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alCerrarCofre, alHornear, alSacarHorno, alCerrarHorno, alRefrescarHorno, alMoverInv, alJugadores, alInventario }) {
   const hud = $('#hud');
   const inv = $('#inventario');
-  const jugadores = $('#jugadores');
   const reloj = $('#reloj');
   let equipado = -1;
   const casillas = [];
@@ -83,7 +82,6 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
 
   // ---------- crafteo ----------
   let ultimoInv = Array(CASILLAS_TOTALES).fill(null);
-  let misionActual = null;
   let puntos = [];
   const panel = $('#crafteo');
   const lista = $('#recetas');
@@ -261,7 +259,7 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
     inventario(inv, enMano = -1) {
       ultimoInv = inv;
       equipado = enMano;
-      if (misionActual) this.mision(misionActual);
+      alInventario?.();
       if (!panel.hidden) pintarRecetas();
       if (!panelCofre.hidden) pintarCofre();
       if (!panelHorno.hidden) pintarHorno();
@@ -293,22 +291,12 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
       reloj.textContent = `${noche ? '🌙' : '☀️'} ${h}:${String(m).padStart(2, '0')}`;
       reloj.classList.toggle('noche', noche);
     },
-    // La misión en curso, debajo de tu vida. Al avanzar, brilla; al tocarla se encoge.
-    mision(m) {
-      misionActual = m;
-      const { paso, fragmentos, avanzo } = m;
-      const el = $('#mision');
-      const tieneAmuleto = ultimoInv.some((c) => c?.item === 'amuleto');
-      el.hidden = paso >= MISION.pasos.length - 1 && tieneAmuleto;
-      el.querySelector('span').textContent = MISION.pasos[paso] + (paso === 1 ? ` (${Math.min(3, fragmentos)}/3)` : '');
-      if (avanzo) { el.classList.remove('avanzo', 'chica'); void el.offsetWidth; el.classList.add('avanzo'); m.avanzo = false; }
-    },
     jefe(vida, max) {
       const el = $('#barra-jefe');
       el.hidden = vida === null;
       if (vida !== null) el.querySelector('i').style.width = `${Math.max(0, (vida / max) * 100)}%`;
     },
-    jugadores(n) { jugadores.textContent = n === 1 ? '1 jugador' : `${n} jugadores`; },
+    jugadores(n) { alJugadores?.(n); },
     aviso,
   };
 }

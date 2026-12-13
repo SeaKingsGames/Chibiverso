@@ -1,14 +1,17 @@
-// Guardado de jugadores en SQLite (viene incluido en Node 22.13+).
+// Guardado en SQLite (viene incluido en Node 22.13+).
 // Cada navegador recibe un identificador firmado con una llave que solo
 // existe en el servidor, así que nadie puede inventarse el de otra persona.
+// El mundo global vive en datos/chibiverso.db; cada mundo privado, en
+// datos/mundos/<id>.db, con su propio progreso. La lista de mundos privados
+// (dueño, código para entrar, semilla) está en la base del mundo global.
 import { DatabaseSync } from 'node:sqlite';
-import { createHmac, randomUUID, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIR = process.env.DATOS_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'datos');
-fs.mkdirSync(DIR, { recursive: true });
+fs.mkdirSync(path.join(DIR, 'mundos'), { recursive: true });
 
 function leerSecreto() {
   if (process.env.SECRETO) return process.env.SECRETO;
@@ -18,59 +21,7 @@ function leerSecreto() {
 }
 const SECRETO = leerSecreto();
 
-const db = new DatabaseSync(path.join(DIR, 'chibiverso.db'));
-db.exec(`
-  PRAGMA journal_mode = WAL;
-  CREATE TABLE IF NOT EXISTS jugadores (
-    id TEXT PRIMARY KEY,
-    datos TEXT NOT NULL,
-    actualizado INTEGER NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS estructuras (
-    id TEXT PRIMARY KEY,
-    tipo TEXT NOT NULL,
-    tx INTEGER NOT NULL,
-    ty INTEGER NOT NULL,
-    dueno_id TEXT NOT NULL,
-    dueno_nombre TEXT NOT NULL,
-    lugar INTEGER NOT NULL DEFAULT -1,
-    datos TEXT NOT NULL DEFAULT '{}'
-  );
-  CREATE TABLE IF NOT EXISTS suelo (
-    tx INTEGER NOT NULL,
-    ty INTEGER NOT NULL,
-    tipo INTEGER NOT NULL,
-    PRIMARY KEY (tx, ty)
-  );
-`);
-const todoSuelo = db.prepare('SELECT tx, ty, tipo FROM suelo');
-db.exec(`CREATE TABLE IF NOT EXISTS plantas (
-  tx INTEGER NOT NULL, ty INTEGER NOT NULL, tipo TEXT NOT NULL, plantada INTEGER NOT NULL,
-  PRIMARY KEY (tx, ty)
-)`);
-const todasPlantas = db.prepare('SELECT tx, ty, tipo, plantada FROM plantas');
-const escribirPlanta = db.prepare(`
-  INSERT INTO plantas (tx, ty, tipo, plantada) VALUES (?, ?, ?, ?)
-  ON CONFLICT(tx, ty) DO UPDATE SET tipo = excluded.tipo, plantada = excluded.plantada
-`);
-const borrarPlantaSql = db.prepare('DELETE FROM plantas WHERE tx = ? AND ty = ?');
-export function cargarPlantas() { return todasPlantas.all(); }
-export function guardarPlanta(pl) { escribirPlanta.run(pl.tx, pl.ty, pl.tipo, pl.plantada); }
-export function borrarPlanta(tx, ty) { borrarPlantaSql.run(tx, ty); }
-const escribirSuelo = db.prepare(`
-  INSERT INTO suelo (tx, ty, tipo) VALUES (?, ?, ?)
-  ON CONFLICT(tx, ty) DO UPDATE SET tipo = excluded.tipo
-`);
-
-// Casillas del piso que los jugadores han excavado.
-export function cargarSuelo() { return todoSuelo.all(); }
-export function guardarSuelo(tx, ty, tipo) { escribirSuelo.run(tx, ty, tipo); }
-const leer = db.prepare('SELECT datos FROM jugadores WHERE id = ?');
-const escribir = db.prepare(`
-  INSERT INTO jugadores (id, datos, actualizado) VALUES (?, ?, ?)
-  ON CONFLICT(id) DO UPDATE SET datos = excluded.datos, actualizado = excluded.actualizado
-`);
-
+// ---------- identidad (la misma en todos los mundos) ----------
 const firmar = (id) => createHmac('sha256', SECRETO).update(id).digest('base64url');
 
 export function nuevaIdentidad() {
@@ -88,33 +39,165 @@ export function verificar(token) {
   return id;
 }
 
-export function cargar(id) {
-  const fila = leer.get(id);
-  if (!fila) return null;
-  try { return JSON.parse(fila.datos); } catch { return null; }
+// ---------- datos de un mundo ----------
+function abrirBase(archivo) {
+  const db = new DatabaseSync(archivo);
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    CREATE TABLE IF NOT EXISTS jugadores (
+      id TEXT PRIMARY KEY,
+      datos TEXT NOT NULL,
+      actualizado INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS estructuras (
+      id TEXT PRIMARY KEY,
+      tipo TEXT NOT NULL,
+      tx INTEGER NOT NULL,
+      ty INTEGER NOT NULL,
+      dueno_id TEXT NOT NULL,
+      dueno_nombre TEXT NOT NULL,
+      lugar INTEGER NOT NULL DEFAULT -1,
+      datos TEXT NOT NULL DEFAULT '{}'
+    );
+    CREATE TABLE IF NOT EXISTS suelo (
+      tx INTEGER NOT NULL,
+      ty INTEGER NOT NULL,
+      tipo INTEGER NOT NULL,
+      PRIMARY KEY (tx, ty)
+    );
+    CREATE TABLE IF NOT EXISTS plantas (
+      tx INTEGER NOT NULL, ty INTEGER NOT NULL, tipo TEXT NOT NULL, plantada INTEGER NOT NULL,
+      PRIMARY KEY (tx, ty)
+    );
+  `);
+  return db;
 }
 
-export function guardar(id, datos) {
-  escribir.run(id, JSON.stringify(datos), Date.now());
+function almacen(db) {
+  const leer = db.prepare('SELECT datos FROM jugadores WHERE id = ?');
+  const escribir = db.prepare(`
+    INSERT INTO jugadores (id, datos, actualizado) VALUES (?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET datos = excluded.datos, actualizado = excluded.actualizado
+  `);
+  const todasEstructuras = db.prepare('SELECT * FROM estructuras');
+  // al mover algo cambian tx, ty y lugar: también se actualizan
+  const escribirEstructura = db.prepare(`
+    INSERT INTO estructuras (id, tipo, tx, ty, dueno_id, dueno_nombre, lugar, datos) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET tx = excluded.tx, ty = excluded.ty, lugar = excluded.lugar,
+      dueno_nombre = excluded.dueno_nombre, datos = excluded.datos
+  `);
+  const borrarEstructura = db.prepare('DELETE FROM estructuras WHERE id = ?');
+  const todoSuelo = db.prepare('SELECT tx, ty, tipo FROM suelo');
+  const escribirSuelo = db.prepare(`
+    INSERT INTO suelo (tx, ty, tipo) VALUES (?, ?, ?)
+    ON CONFLICT(tx, ty) DO UPDATE SET tipo = excluded.tipo
+  `);
+  const todasPlantas = db.prepare('SELECT tx, ty, tipo, plantada FROM plantas');
+  const escribirPlanta = db.prepare(`
+    INSERT INTO plantas (tx, ty, tipo, plantada) VALUES (?, ?, ?, ?)
+    ON CONFLICT(tx, ty) DO UPDATE SET tipo = excluded.tipo, plantada = excluded.plantada
+  `);
+  const borrarPlantaSql = db.prepare('DELETE FROM plantas WHERE tx = ? AND ty = ?');
+
+  return {
+    cargar(id) {
+      const fila = leer.get(id);
+      if (!fila) return null;
+      try { return JSON.parse(fila.datos); } catch { return null; }
+    },
+    guardar(id, datos) { escribir.run(id, JSON.stringify(datos), Date.now()); },
+    cargarEstructuras() {
+      return todasEstructuras.all().map((f) => {
+        let datos = {};
+        try { datos = JSON.parse(f.datos); } catch { /* datos dañados: se ignoran */ }
+        return { id: f.id, tipo: f.tipo, tx: f.tx, ty: f.ty, duenoId: f.dueno_id, duenoNombre: f.dueno_nombre, lugar: f.lugar, datos };
+      });
+    },
+    guardarEstructura(e) {
+      escribirEstructura.run(e.id, e.tipo, e.tx, e.ty, e.duenoId, e.duenoNombre, e.lugar, JSON.stringify(e.datos ?? {}));
+    },
+    borrarEstructuraGuardada(id) { borrarEstructura.run(id); },
+    // casillas del piso que los jugadores han excavado
+    cargarSuelo() { return todoSuelo.all(); },
+    guardarSuelo(tx, ty, tipo) { escribirSuelo.run(tx, ty, tipo); },
+    cargarPlantas() { return todasPlantas.all(); },
+    guardarPlanta(pl) { escribirPlanta.run(pl.tx, pl.ty, pl.tipo, pl.plantada); },
+    borrarPlanta(tx, ty) { borrarPlantaSql.run(tx, ty); },
+  };
 }
 
-const todasEstructuras = db.prepare('SELECT * FROM estructuras');
-const escribirEstructura = db.prepare(`
-  INSERT INTO estructuras (id, tipo, tx, ty, dueno_id, dueno_nombre, lugar, datos) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  ON CONFLICT(id) DO UPDATE SET dueno_nombre = excluded.dueno_nombre, datos = excluded.datos
+const dbGlobal = abrirBase(path.join(DIR, 'chibiverso.db'));
+const abiertos = new Map([[null, almacen(dbGlobal)]]);
+
+// null = el mundo global; si no, el id de un mundo privado.
+export function datosDe(mundoId = null) {
+  if (!abiertos.has(mundoId)) {
+    if (!/^[0-9a-f-]{36}$/.test(mundoId)) throw new Error('mundo-invalido');
+    abiertos.set(mundoId, almacen(abrirBase(path.join(DIR, 'mundos', `${mundoId}.db`))));
+  }
+  return abiertos.get(mundoId);
+}
+
+// ---------- mundos privados ----------
+dbGlobal.exec(`
+  CREATE TABLE IF NOT EXISTS mundos (
+    id TEXT PRIMARY KEY,
+    nombre TEXT NOT NULL,
+    dueno_id TEXT NOT NULL,
+    dueno_nombre TEXT NOT NULL,
+    codigo TEXT NOT NULL UNIQUE,
+    semilla INTEGER NOT NULL,
+    creado INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS miembros (
+    mundo TEXT NOT NULL,
+    jugador TEXT NOT NULL,
+    PRIMARY KEY (mundo, jugador)
+  );
+`);
+export const MAX_MUNDOS = 3;
+// sin letras que se confunden (O/0, I/1)
+const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const porCodigo = dbGlobal.prepare('SELECT * FROM mundos WHERE codigo = ?');
+const porId = dbGlobal.prepare('SELECT * FROM mundos WHERE id = ?');
+const cuantosDe = dbGlobal.prepare('SELECT COUNT(*) AS n FROM mundos WHERE dueno_id = ?');
+const insertarMundo = dbGlobal.prepare('INSERT INTO mundos (id, nombre, dueno_id, dueno_nombre, codigo, semilla, creado) VALUES (?, ?, ?, ?, ?, ?, ?)');
+const ponerCodigo = dbGlobal.prepare('UPDATE mundos SET codigo = ? WHERE id = ?');
+const sacarMiembros = dbGlobal.prepare('DELETE FROM miembros WHERE mundo = ?');
+const meterMiembro = dbGlobal.prepare('INSERT OR IGNORE INTO miembros (mundo, jugador) VALUES (?, ?)');
+const esMiembroSql = dbGlobal.prepare('SELECT 1 FROM miembros WHERE mundo = ? AND jugador = ?');
+const deJugador = dbGlobal.prepare(`
+  SELECT m.* FROM mundos m WHERE m.dueno_id = ?
+  UNION SELECT m.* FROM mundos m JOIN miembros x ON x.mundo = m.id WHERE x.jugador = ?
+  ORDER BY creado
 `);
 
-export function cargarEstructuras() {
-  return todasEstructuras.all().map((f) => {
-    let datos = {};
-    try { datos = JSON.parse(f.datos); } catch { /* datos dañados: se ignoran */ }
-    return { id: f.id, tipo: f.tipo, tx: f.tx, ty: f.ty, duenoId: f.dueno_id, duenoNombre: f.dueno_nombre, lugar: f.lugar, datos };
-  });
+function codigoLibre() {
+  for (;;) {
+    const c = Array.from({ length: 6 }, () => LETRAS[randomInt(LETRAS.length)]).join('');
+    if (!porCodigo.get(c)) return c;
+  }
 }
 
-const borrarEstructuraSql = db.prepare('DELETE FROM estructuras WHERE id = ?');
-export function borrarEstructuraGuardada(id) { borrarEstructuraSql.run(id); }
+export const limpiarCodigo = (c) => String(c ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+export function mundoPorCodigo(codigo) { return porCodigo.get(limpiarCodigo(codigo)) ?? null; }
+export function mundoPorId(id) { return porId.get(String(id ?? '')) ?? null; }
+export function mundosDe(jugadorId) { return deJugador.all(jugadorId, jugadorId); }
+export function esMiembro(mundoId, jugadorId) { return !!esMiembroSql.get(mundoId, jugadorId); }
+export function agregarMiembro(mundoId, jugadorId) { meterMiembro.run(mundoId, jugadorId); }
 
-export function guardarEstructura(e) {
-  escribirEstructura.run(e.id, e.tipo, e.tx, e.ty, e.duenoId, e.duenoNombre, e.lugar, JSON.stringify(e.datos ?? {}));
+// Devuelve el mundo nuevo, o null si ya tienes el máximo.
+export function crearMundoPrivado(duenoId, duenoNombre, nombre) {
+  if (cuantosDe.get(duenoId).n >= MAX_MUNDOS) return null;
+  const m = { id: randomUUID(), nombre, dueno_id: duenoId, dueno_nombre: duenoNombre, codigo: codigoLibre(), semilla: randomInt(1, 2 ** 31 - 1), creado: Date.now() };
+  insertarMundo.run(m.id, m.nombre, m.dueno_id, m.dueno_nombre, m.codigo, m.semilla, m.creado);
+  return m;
+}
+
+// Código nuevo: el viejo deja de servir y los que entraron con él ya no son miembros.
+export function cambiarCodigo(mundoId) {
+  const c = codigoLibre();
+  ponerCodigo.run(c, mundoId);
+  sacarMiembros.run(mundoId);
+  return c;
 }

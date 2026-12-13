@@ -49,6 +49,15 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   tiene el servidor (nadie puede inventarse el de otro). Inventario, stats y posición se guardan en
   SQLite al salir, cada 30 segundos y al reiniciar. No hay que crear cuenta; después se podrá ligar a
   una cuenta SeaKings. Una misma partida no puede estar abierta en dos pestañas a la vez.
+- **Mundos privados.** Además del global (sala `mundo`), cada jugador puede crear hasta 3 mundos (sala
+  `privado`, una por mundo con `filterBy(['mundo'])`). Cada uno tiene su propia isla (semilla al azar) y su
+  propio progreso: se guarda en `datos/mundos/<id>.db`; la lista de mundos, dueños y códigos está en la
+  base del global (`mundos`, `miembros`). Entra el dueño, quien ya entró antes, o quien traiga el código
+  de hoy (6 letras y números; enlace `?unirse=CÓDIGO`, que se busca en `GET /mundo/:codigo` con freno
+  de 20 por minuto). Todos los que entran pueden construir. Si el dueño cambia el código, todos salen y
+  solo vuelve quien tenga el nuevo.
+- **Menú.** Un botón pequeño en la esquina abre Mochila, Craftear, Mapa y Mundos, la misión y los
+  ajustes de sonido y música (tecla Tab; N abre Mundos).
 - **App instalable.** Manifest, íconos y service worker. En Chrome/Android/PC aparece el botón
   *Instalar app*; en iPhone se explica cómo agregarlo a inicio. Instalada abre en pantalla completa y horizontal.
 - **Horizontal en celular.** En el navegador pide pantalla completa y gira a horizontal donde se puede
@@ -153,8 +162,8 @@ Para probar el multijugador abre dos pestañas. Desde el celular en la misma red
 
 - **PC:** WASD o flechas para moverte · Espacio (o E) para atacar, golpear, beber, entrar, salir o abrir ·
   1–0 para comer, curarte, equipar o colocar lo de esa casilla · C para craftear · I para la mochila ·
-  M para el mapa · R para mover lo tuyo · Q para quitarlo · Esc para cerrar. Al colocar, clic donde lo
-  quieras.
+  M para el mapa · N para mundos · Tab para el menú · R para mover lo tuyo · Q para quitarlo · Esc para
+  cerrar. Al colocar, clic donde lo quieras.
 - **Celular:** joystick a la izquierda, botón de acción a la derecha; toca en la barra lo que quieras
   comer, equipar o colocar, y luego toca en el mundo dónde ponerlo.
 
@@ -233,9 +242,9 @@ la app en `cliente/public/iconos/` (los PNG necesitan `rsvg-convert`) y una hoja
 - Cuentas SeaKings ligadas al guardado.
 - Habilidades desbloqueables, más fuertes según la clase. Armas y armaduras.
 - Poner bloques de tierra, arena o roca. Más cultivos y animales.
-- Mundos propios con invitación (ahí la cama pasa la noche cuando todos duermen).
+- En los mundos privados: la cama pasa la noche cuando todos duermen; reglas propias por mundo.
 - Cuenta SeaKings para no perder la partida al cambiar de dispositivo.
 - Más biomas y más jefes.
-- Universos privados para invitar amigos, naves para viajar entre mundos.
+- Naves para viajar entre mundos.
 - Oxígeno y zonas de buceo.
 - Creador de personajes.

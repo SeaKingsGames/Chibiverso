@@ -5,7 +5,9 @@ import { randomUUID } from 'node:crypto';
 import { EstadoMundo, Jugador, Drop, Estructura, Planta } from './estado.js';
 import { Fauna } from './criaturas.js';
 import { crearMundo, casillasDe, puertaCasa, puertaInterior, enInterior, enCueva, puertaCueva, enMar, puertaMar, enBarco, puertaBarco, bajoElAgua, enProfundo, enAbismo, origenProfundo, origenAbismo, puertaCapa } from '../../compartido/mundo.js';
-import { nuevaIdentidad, verificar, cargar, guardar, cargarEstructuras, guardarEstructura, cargarSuelo, guardarSuelo, cargarPlantas, guardarPlanta, borrarPlanta, borrarEstructuraGuardada } from './guardado.js';
+import {
+  nuevaIdentidad, verificar, datosDe, mundoPorId, mundosDe, esMiembro, agregarMiembro, crearMundoPrivado, cambiarCodigo, limpiarCodigo, MAX_MUNDOS,
+} from './guardado.js';
 import {
   TILE, VELOCIDAD, ALCANCE, ALCANCE_RECOGER, ESPERA_GOLPE, CASILLAS_INVENTARIO, CASILLAS_TOTALES, vaEnBarra,
   COLORES_PUNTO, MAX_PUNTOS, MUNDO, PLANTAS, TRASQUILAR, PESCA, ZONA_SIN_CONSTRUIR, VELOCIDAD_BARCA, BARCOS, CRIATURAS, JEFE, MISION, AMULETO,
@@ -50,7 +52,16 @@ export class SalaMundo extends Room {
   maxMessagesPerSecond = 60;
 
   onCreate(opciones = {}) {
-    const semilla = Number(opciones.semilla) || SEMILLA_POR_DEFECTO;
+    // 'mundo' es el global; 'privado' es un mundo de algún jugador, con su propia isla y su propio guardado
+    this.registro = null;
+    let semilla = SEMILLA_POR_DEFECTO;
+    if (this.roomName === 'privado') {
+      this.registro = mundoPorId(opciones.mundo);
+      if (!this.registro) throw new Error('no-existe');
+      semilla = this.registro.semilla;
+      this.maxClients = 12;
+    }
+    this.datos = datosDe(this.registro?.id ?? null);
     this.mundo = crearMundo(semilla);
     this.setState(new EstadoMundo());
     this.state.semilla = semilla;
@@ -69,19 +80,19 @@ export class SalaMundo extends Room {
     this.pisables = new Set();      // casillas con caminos: se caminan, pero ahí no se construye
     this.ocupado = { has: (k) => this.bloqueadas.has(k) || this.pisables.has(k) };
     this.siguienteLugar = 0;
-    for (const e of cargarEstructuras()) {
+    for (const e of this.datos.cargarEstructuras()) {
       if (!ESTRUCTURAS[e.tipo]) continue;
       this.agregarEstructura(e);
       if (e.lugar >= this.siguienteLugar) this.siguienteLugar = e.lugar + 1;
     }
 
     // piso que los jugadores han excavado
-    for (const f of cargarSuelo()) { this.mundo.cambiarSuelo(f.tx, f.ty, f.tipo); this.state.suelo.set(f.tx + ',' + f.ty, f.tipo); }
+    for (const f of this.datos.cargarSuelo()) { this.mundo.cambiarSuelo(f.tx, f.ty, f.tipo); this.state.suelo.set(f.tx + ',' + f.ty, f.tipo); }
     this.golpesSuelo = new Map();   // "tx,ty" -> { vida, tipo, t }
     // lo sembrado
     this.plantas = new Map();       // "tx,ty" -> { tipo, tx, ty, plantada, vida, s }
     this.proximoCrecer = 0;
-    for (const f of cargarPlantas()) if (PLANTAS[f.tipo]) this.agregarPlanta(f);
+    for (const f of this.datos.cargarPlantas()) if (PLANTAS[f.tipo]) this.agregarPlanta(f);
 
     this.setPatchRate(50);
     this.setSimulationInterval((dt) => this.tick(dt), 100);
@@ -106,6 +117,9 @@ export class SalaMundo extends Room {
     this.onMessage('bucear', (client, m) => this.alBucear(client, m));
     this.onMessage('quitar', (client, m) => this.alQuitar(client, m));
     this.onMessage('invocar', (client) => this.alInvocar(client));
+    this.onMessage('misMundos', (client) => this.enviarMundos(client));
+    this.onMessage('crearMundo', (client, m) => this.alCrearMundo(client, m));
+    this.onMessage('nuevoCodigo', (client) => this.alNuevoCodigo(client));
     this.onMessage('crearPunto', (client, m) => this.alCrearPunto(client, m));
     this.onMessage('borrarPunto', (client, m) => this.alBorrarPunto(client, m));
     this.onMessage('beber', (client) => this.alBeber(client));
@@ -142,7 +156,13 @@ export class SalaMundo extends Room {
     if (id && [...this.privado.values()].some((p) => p.id === id)) throw new Error('ya-conectado');
     let token = opciones.token;
     if (!id) ({ id, token } = nuevaIdentidad());
-    const g = cargar(id);
+    if (this.registro) {   // al mundo privado entra el dueño, quien ya entró antes o quien trae el código de hoy
+      const w = mundoPorId(this.registro.id);
+      const dueno = w && id === w.dueno_id;
+      if (!w || (!dueno && !esMiembro(w.id, id) && limpiarCodigo(opciones.codigo) !== w.codigo)) throw new Error('sin-permiso');
+      if (!dueno) agregarMiembro(w.id, id);
+    }
+    const g = this.datos.cargar(id);
 
     const j = new Jugador();
     j.nombre = limpiarNombre(opciones.nombre);
@@ -199,7 +219,7 @@ export class SalaMundo extends Room {
     const j = this.state.jugadores.get(sid), p = this.privado.get(sid);
     if (!j || !p) return;
     try {
-      guardar(p.id, {
+      this.datos.guardar(p.id, {
         v: 1, nombre: j.nombre, clase: j.clase, x: j.x, y: j.y,
         vida: Math.max(1, p.vida), comida: p.comida, agua: p.agua, inv: p.inv, equipado: p.equipado, saqueados: [...p.saqueados], puntos: p.puntos, cama: p.cama, barca: !!j.barca, mision: p.mision,
       });
@@ -434,7 +454,7 @@ export class SalaMundo extends Room {
       }
       if (!pl) return client.send('aviso', { texto: 'Párate junto a algo sembrado que esté creciendo' });
       pl.plantada -= PLANTAS[pl.tipo].segundos * 1000;
-      guardarPlanta(pl);
+      this.datos.guardarPlanta(pl);
       this.proximoCrecer = 0;
       c.n -= 1;
       if (c.n <= 0) p.inv[m.casilla] = null;
@@ -453,7 +473,7 @@ export class SalaMundo extends Room {
       if (c.n <= 0) p.inv[m.casilla] = null;
       const pl = { tipo: def.planta, tx, ty, plantada: Date.now() };
       this.agregarPlanta(pl);
-      guardarPlanta(pl);
+      this.datos.guardarPlanta(pl);
       this.enviarInventario(client);
       return client.send('plantado', { tipo: def.planta });
     }
@@ -597,7 +617,7 @@ export class SalaMundo extends Room {
     for (const [cx, cy] of casillasDe(e.tipo, e.tx, e.ty)) set.delete(cx + ',' + cy);
     this.estructuras.delete(e.id);
     this.state.estructuras.delete(e.id);
-    borrarEstructuraGuardada(e.id);
+    this.datos.borrarEstructuraGuardada(e.id);
     if (p.cama === e.id) p.cama = null;
     this.enviarInventario(client);
   }
@@ -636,7 +656,7 @@ export class SalaMundo extends Room {
     for (const [x, y] of nuevas) set.add(x + ',' + y);
     const s = this.state.estructuras.get(e.id);
     s.tx = m.tx; s.ty = m.ty;
-    guardarEstructura(e);
+    this.datos.guardarEstructura(e);
     client.send('movido', { tipo: e.tipo });
   }
 
@@ -709,7 +729,7 @@ export class SalaMundo extends Room {
     this.plantas.delete(llave);
     this.state.plantas.delete(llave);
     if (pl.tipo === 'arbolito' && pl.s.etapa === PLANTAS.arbolito.etapas) this.bloqueadas.delete(llave);
-    borrarPlanta(pl.tx, pl.ty);
+    this.datos.borrarPlanta(pl.tx, pl.ty);
   }
 
   crecer(ahora) {
@@ -765,6 +785,43 @@ export class SalaMundo extends Room {
       for (let i = 0; i < n; i++) this.soltarCerca(item, cx, cy);
     }
     this.quitarPlanta(llave);
+  }
+
+  // ---------- mundos privados ----------
+  enviarMundos(client) {
+    const p = this.privado.get(client.sessionId);
+    if (!p) return;
+    const r = this.registro && mundoPorId(this.registro.id);
+    const lista = mundosDe(p.id).map((w) => ({ id: w.id, nombre: w.nombre, dueno: w.dueno_nombre, tuyo: w.dueno_id === p.id }));
+    client.send('misMundos', {
+      lista, max: MAX_MUNDOS,
+      actual: r ? { id: r.id, nombre: r.nombre, codigo: r.codigo, dueno: r.dueno_nombre, tuyo: r.dueno_id === p.id } : null,
+    });
+  }
+
+  alCrearMundo(client, m) {
+    const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
+    if (!j || !p) return;
+    const ahora = Date.now();
+    if (ahora - (p.ultimoMundo ?? 0) < 5000) return;
+    p.ultimoMundo = ahora;
+    const nombre = String(m?.nombre ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 24) || `Mundo de ${j.nombre}`;
+    const w = crearMundoPrivado(p.id, j.nombre, nombre);
+    if (!w) return client.send('aviso', { texto: `Ya tienes ${MAX_MUNDOS} mundos` });
+    client.send('mundoCreado', { id: w.id, nombre: w.nombre, codigo: w.codigo });
+  }
+
+  // Código nuevo: el viejo deja de servir y todos salen, menos el dueño.
+  alNuevoCodigo(client) {
+    const p = this.privado.get(client.sessionId);
+    const r = p && this.registro && mundoPorId(this.registro.id);
+    if (!r || r.dueno_id !== p.id) return;
+    cambiarCodigo(r.id);
+    for (const c of [...this.clients]) {
+      const o = this.privado.get(c.sessionId);
+      if (o && o.id !== r.dueno_id) c.leave(4001);
+    }
+    this.enviarMundos(client);
   }
 
   // ---------- misión y jefe ----------
@@ -948,7 +1005,7 @@ export class SalaMundo extends Room {
       datos: tipo === 'cofre' ? { items: Array(ed.casillas).fill(null) } : tipo === 'horno' ? { cola: [], listos: {}, fuego: 0 } : {},
     };
     this.agregarEstructura(e);
-    guardarEstructura(e);
+    this.datos.guardarEstructura(e);
     client.send('colocado', { tipo });
   }
 
@@ -1064,7 +1121,7 @@ export class SalaMundo extends Room {
     const nuevo = this.mundo.vecinoMasComun(tx, ty);
     this.mundo.cambiarSuelo(tx, ty, nuevo);
     this.state.suelo.set(llave, nuevo);
-    guardarSuelo(tx, ty, nuevo);
+    this.datos.guardarSuelo(tx, ty, nuevo);
     this.broadcast('suelo', { tx, ty, t: nuevo });
   }
 
@@ -1078,7 +1135,7 @@ export class SalaMundo extends Room {
       if (r) d.listos[r.da] = (d.listos[r.da] ?? 0) + r.n;
       cambio = true;
     }
-    if (cambio) guardarEstructura(e);
+    if (cambio) this.datos.guardarEstructura(e);
     return { id: e.id, cola: d.cola.map((c) => ({ receta: c.receta, falta: Math.max(0, c.fin - ahora) })), listos: d.listos, fuego: d.fuego };
   }
 
@@ -1117,7 +1174,7 @@ export class SalaMundo extends Room {
     d.fuego -= 1;
     const inicio = Math.max(Date.now(), d.cola.at(-1)?.fin ?? 0);
     d.cola.push({ receta: m.receta, fin: inicio + r.segundos * 1000 });
-    guardarEstructura(e);
+    this.datos.guardarEstructura(e);
     this.enviarInventario(client);
     client.send('horno', this.estadoHorno(e));
   }
@@ -1132,7 +1189,7 @@ export class SalaMundo extends Room {
       const sobra = this.agregar(h.p.inv, item, n);
       if (sobra) { d.listos[item] = sobra; lleno = true; } else delete d.listos[item];
     }
-    guardarEstructura(h.e);
+    this.datos.guardarEstructura(h.e);
     this.enviarInventario(client);
     if (lleno) client.send('aviso', { texto: 'No te cabe todo' });
     client.send('horno', this.estadoHorno(h.e));
@@ -1194,7 +1251,7 @@ export class SalaMundo extends Room {
       if (sobra === c.n) return client.send('aviso', { texto: 'No hay espacio' });
       if (sobra) c.n = sobra; else desde[m.casilla] = null;
     }
-    guardarEstructura(e);
+    this.datos.guardarEstructura(e);
     this.enviarInventario(client);
     client.send('cofre', { id: e.id, items: e.datos.items });
   }

@@ -49,12 +49,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 /* ---------- HUD ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; }
 .columna-izq { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.mision { pointer-events: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; max-width: min(300px, 46vw); padding: 5px 10px; border: 3px solid var(--tinta); border-radius: 14px; background: rgba(255, 248, 236, .97); font-family: Fredoka, sans-serif; color: var(--tinta); text-align: left; }
-.mision b { font-size: 13px; font-weight: 600; }
-.mision span { font-size: 12px; line-height: 1.25; }
-.mision.chica span { display: none; }
-.mision.avanzo { animation: mision-brilla .9s ease 2; }
-@keyframes mision-brilla { 50% { background: #ffe27a; transform: scale(1.05); } }
 .barra-jefe { position: absolute; left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%); width: min(420px, 44vw); display: flex; flex-direction: column; align-items: center; gap: 3px; font-family: Fredoka, sans-serif; color: #fff8ec; text-shadow: 0 2px 0 var(--tinta); }
 .barra-jefe b { font-size: 16px; font-weight: 600; }
 .barra-jefe .barra { width: 100%; height: 14px; border: 3px solid var(--tinta); border-radius: 9px; background: #4a3f5c; overflow: hidden; }
@@ -96,7 +90,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 
 .casilla .usos { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 4px; border-radius: 3px; background: rgba(43, 29, 46, .2); overflow: hidden; }
 .casilla .usos i { display: block; height: 100%; }
-.botones-hud { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 46px); right: max(10px, env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .boton-craftear { display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 8px; min-height: 44px; border: 3px solid var(--tinta); border-radius: 14px; background: var(--boton); font-family: Fredoka, sans-serif; font-weight: 600; font-size: 16px; color: var(--tinta); cursor: pointer; pointer-events: auto; box-shadow: 0 3px 0 var(--tinta); }
 .boton-craftear svg { width: 26px; height: 26px; }
 .crafteo { position: fixed; inset: 0; display: grid; place-items: center; padding: 12px; pointer-events: none; z-index: 20; }
@@ -190,9 +183,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
   .accion { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 10px); right: max(18px, env(safe-area-inset-right)); width: 88px; height: 88px; }
   .stats { padding: 5px 8px; gap: 3px; }
   .columna-izq { left: max(10px, env(safe-area-inset-left)); gap: 4px; }
-  .mision { padding: 3px 8px; }
-  .mision span { font-size: 11px; }
-  #quitar { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 82px); }
+      #quitar { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 82px); }
   .stat img { width: 18px; height: 18px; }
   .stat .barra { height: 10px; width: clamp(70px, 14vw, 120px); }
   .casilla { --t: min(40px, calc((100vw - 340px) / 10)); }
@@ -201,12 +192,64 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
   .rejilla { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
   .rejilla-cofre { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .rejilla.rejilla-mochila { grid-template-columns: repeat(10, minmax(0, 1fr)); }
-  .botones-hud { gap: 4px; }
-  .botones-hud .boton-craftear { min-height: 38px; padding: 3px 10px 3px 6px; font-size: 14px; }
-  .botones-hud .boton-craftear svg { width: 22px; height: 22px; }
-  #mapa-lienzo { width: min(78vh, 52vw); }
+    #mapa-lienzo { width: min(78vh, 52vw); }
 }
 @media (max-width: 560px) and (orientation: portrait) {
   .mapa-cuerpo { grid-template-columns: 1fr; }
   #mapa-lienzo { width: 100%; }
+}
+
+/* ---------- menú ---------- */
+.boton-menu { position: relative; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; }
+.boton-menu svg { width: 24px; height: 24px; }
+.punto { position: absolute; top: -5px; right: -5px; width: 14px; height: 14px; border-radius: 50%; background: #ef4b5a; border: 2.5px solid var(--tinta); }
+.punto[hidden] { display: none; }
+.crafteo-caja.menu-caja { width: min(660px, 100%); }
+.menu-cuerpo { display: grid; grid-template-columns: 1fr 1.25fr; gap: 14px; margin-top: 8px; }
+.menu-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: start; }
+.menu-boton { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 86px; border: 3px solid var(--tinta); border-radius: 16px; background: var(--boton); box-shadow: 0 3px 0 var(--tinta); font-family: Fredoka, sans-serif; font-weight: 600; font-size: 16px; color: var(--tinta); cursor: pointer; }
+.menu-boton svg { width: 34px; height: 34px; }
+.menu-boton small { position: absolute; top: 5px; right: 8px; font-size: 11px; opacity: .55; }
+.menu-seccion { background: #fff; border: 2px solid var(--tinta); border-radius: 14px; padding: 8px 12px 10px; margin-bottom: 10px; }
+.menu-seccion h3 { margin: 0 0 6px; font-family: Fredoka, sans-serif; font-size: 16px; }
+.mision-pasos { margin: 0; padding-left: 22px; font-size: 13px; line-height: 1.35; color: #8a7d8e; }
+.mision-pasos li.hecho { color: #3f8a4a; }
+.mision-pasos li.hecho::marker { content: '✓  '; }
+.mision-pasos li.ahora { color: var(--tinta); font-weight: 800; }
+.interruptor { display: flex; align-items: center; gap: 10px; min-height: 40px; font-weight: 800; cursor: pointer; }
+.interruptor input { appearance: none; position: relative; width: 46px; height: 26px; margin: 0; border: 3px solid var(--tinta); border-radius: 20px; background: #ddd2c4; cursor: pointer; transition: background .15s; flex: none; }
+.interruptor input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 2px solid var(--tinta); transition: left .15s; }
+.interruptor input:checked { background: #7ccb69; }
+.interruptor input:checked::after { left: 22px; }
+.menu-mundo { margin: 6px 0 0; font-size: 13px; color: #4a3550; }
+.crafteo-caja.mundos-caja { width: min(780px, 100%); }
+.mundos-cuerpo { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; margin-top: 8px; }
+.campo { width: 100%; box-sizing: border-box; font: 600 16px Nunito, sans-serif; padding: 7px 10px; border: 3px solid var(--tinta); border-radius: 12px; margin-bottom: 8px; }
+.campo.codigo { font: 700 20px Fredoka, sans-serif; letter-spacing: 4px; text-transform: uppercase; text-align: center; }
+.codigo-grande { display: block; font: 700 30px Fredoka, sans-serif; letter-spacing: 6px; text-align: center; background: var(--crema); border: 3px dashed var(--tinta); border-radius: 12px; padding: 4px 0; margin: 4px 0 8px; user-select: all; }
+.fila-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.fila-botones .boton-crear { margin-bottom: 0; }
+.boton-claro { background: #fff; }
+.puntos-lista li.aqui { background: #fff6d6; }
+.mundo-inicio { margin: -4px 0 10px; font-weight: 800; }
+.mundo-inicio button { font: 700 13px Nunito, sans-serif; border: 2px solid var(--tinta); border-radius: 10px; background: #fff; padding: 3px 8px; margin-left: 6px; cursor: pointer; }
+.fila-campo { display: flex; gap: 8px; align-items: center; }
+.fila-campo .campo { margin: 0; flex: 1; min-width: 0; }
+.fila-campo .boton-crear { margin: 0; white-space: nowrap; }
+.puntos-lista .boton-crear { margin: 0; min-height: 36px; padding: 4px 12px; font-size: 15px; }
+@media (hover: none) { .menu-boton small { display: none; } }
+@media (max-width: 620px), (max-height: 500px) and (orientation: landscape) {
+  .menu-caja .crafteo-cabeza h2, .mundos-caja .crafteo-cabeza h2 { font-size: 20px; }
+  .menu-caja .cerrar, .mundos-caja .cerrar { width: 38px; height: 38px; font-size: 22px; }
+  .menu-cuerpo { grid-template-columns: 1fr 1.5fr; gap: 10px; margin-top: 4px; }
+  .menu-boton { min-height: 58px; font-size: 14px; gap: 2px; }
+  .menu-boton svg { width: 26px; height: 26px; }
+  .menu-seccion { margin-bottom: 6px; padding: 5px 10px 6px; }
+  .menu-seccion h3 { font-size: 14px; margin-bottom: 3px; }
+  .mision-pasos { font-size: 12px; line-height: 1.25; }
+  .interruptor { min-height: 32px; font-size: 14px; }
+  .codigo-grande { font-size: 24px; }
+}
+@media (max-width: 560px) {
+  .menu-cuerpo, .mundos-cuerpo { grid-template-columns: 1fr; }
 }
