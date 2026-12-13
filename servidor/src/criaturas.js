@@ -2,8 +2,8 @@
 // pantalla), pasean, persiguen o huyen, y sueltan cosas al morir. Se van cuando nadie
 // está cerca, así el mundo se siente vivo donde hay gente sin gastar de más.
 import { Criatura } from './estado.js';
-import { enInterior, enCueva, enMar } from '../../compartido/mundo.js';
-import { TILE, TERRENO, CRIATURAS, POBLACION, RADIO_JUGADOR, TRASQUILAR, esDeNoche } from '../../compartido/reglas.js';
+import { enInterior, enCueva, enMar, enProfundo, enAbismo } from '../../compartido/mundo.js';
+import { TILE, TERRENO, CRIATURAS, POBLACION, RADIO_JUGADOR, TRASQUILAR, CAPAS, JEFE, esDeNoche } from '../../compartido/reglas.js';
 
 const T = TILE;
 
@@ -98,6 +98,40 @@ export class Fauna {
     return this.crear(r < 0.35 ? 'murcielago' : r < 0.65 ? 'gelatina' : 'esqueleto', pos.x, pos.y, i);
   }
 
+  // Profundidades y Abismo: esqueletos, murciélagos y, a veces, gólems de cristal.
+  aparecerEnCapa(tipo, i, cerca, afuera) {
+    const pos = this.sala.mundo.pisoCapa(tipo, i, cerca, 7, 14);
+    if (!pos || afuera.some(({ j }) => Math.hypot(j.x - pos.x, j.y - pos.y) < 6 * T)) return null;
+    const r = Math.random();
+    const bicho = r < CAPAS[tipo].golem ? 'golem' : r < CAPAS[tipo].golem + 0.45 ? 'esqueleto' : 'murcielago';
+    return this.crear(bicho, pos.x, pos.y, (tipo === 'profundo' ? 'p' : 'a') + i);
+  }
+
+  // El jefe: un golpe en área avisado antes (círculo rojo) y, a media vida, llama esqueletos.
+  jefe(b, def, ahora) {
+    if (!b.proximoGolpeJefe) b.proximoGolpeJefe = ahora + 4000;
+    if (ahora >= b.proximoGolpeJefe) {
+      const enojado = b.vida < def.vida / 2;
+      b.proximoGolpeJefe = ahora + (enojado ? JEFE.cadaEnojado : JEFE.cada);
+      const x = b.x, y = b.y;
+      this.sala.broadcast('golpeJefe', { id: b.id, x, y, r: JEFE.radio, en: JEFE.aviso });
+      this.sala.clock.setTimeout(() => {
+        if (!this.bichos.has(b.id)) return;
+        this.sala.state.jugadores.forEach((o, sid) => {
+          if (!o.barca && Math.hypot(o.x - x, o.y - y) <= JEFE.radio + RADIO_JUGADOR) this.sala.herirJugador(sid, Math.round(def.dano * 1.3), b.id);
+        });
+      }, JEFE.aviso);
+    }
+    if (!b.llamoAyuda && b.vida < def.vida / 2 && typeof b.cueva === 'string') {
+      b.llamoAyuda = true;
+      const i = Number(b.cueva.slice(1));
+      for (let k = 0; k < 2; k++) {
+        const pos = this.sala.mundo.pisoCapa('abismo', i, b, 2, 5);
+        if (pos) this.crear('esqueleto', pos.x, pos.y, b.cueva);
+      }
+    }
+  }
+
   // En el fondo marino: medusas y pececitos.
   aparecerEnFondo(i, cerca, afuera) {
     const pos = this.sala.mundo.pisoMar(i, cerca, 6, 13);
@@ -124,6 +158,10 @@ export class Fauna {
     // se van las que quedaron lejos de todos, y los murciélagos al amanecer
     for (const b of [...this.bichos.values()]) {
       const alguien = afuera.some(({ j }) => Math.hypot(j.x - b.x, j.y - b.y) < lejos);
+      if (CRIATURAS[b.tipo].jefe) {   // el jefe se queda en su altar; si todos se fueron, se recupera
+        if (!alguien) { b.vida = CRIATURAS[b.tipo].vida; b.s.vida = b.vida; b.llamoAyuda = false; }
+        continue;
+      }
       if (!alguien || (CRIATURAS[b.tipo].noche && b.cueva === null && !this.noche && Math.random() < 0.3)) this.quitar(b.id);
     }
     const tope = this.noche ? POBLACION.noche : POBLACION.dia;
@@ -131,6 +169,7 @@ export class Fauna {
     for (const { j } of afuera) {
       if (this.bichos.size >= POBLACION.maximo) break;
       const cv = enCueva(j.x, j.y), zm = !cv && enMar(j.x, j.y);
+      const zp = !cv && !zm && enProfundo(j.x, j.y), za = !cv && !zm && !zp && enAbismo(j.x, j.y);
       let n = 0, tiburones = 0;
       for (const b of this.bichos.values()) {
         if (Math.hypot(j.x - b.x, j.y - b.y) >= radio) continue;
@@ -138,6 +177,7 @@ export class Fauna {
         if (b.tipo === 'tiburon') tiburones++;
       }
       if (cv) { if (n < POBLACION.cueva) this.aparecerEnCueva(cv.i, j, afuera); }
+      else if (zp || za) { if (n < POBLACION.cueva) this.aparecerEnCapa(zp ? 'profundo' : 'abismo', (zp || za).i, j, afuera); }
       else if (zm) { if (n < POBLACION.fondo) this.aparecerEnFondo(zm.i, j, afuera); }
       else if (j.barca) { if (tiburones < POBLACION.tiburones) this.aparecerTiburon(j, afuera); }
       else if (n < tope) this.intentarAparecer(j, afuera);
@@ -158,6 +198,7 @@ export class Fauna {
       if (!cerca || dCerca > 30 * T) continue;   // nadie cerca: se queda dormida
 
       if (b.crece && ahora >= b.crece) { b.crece = 0; b.tipo = 'oveja'; b.s.tipo = 'oveja'; }   // le volvió a crecer la lana
+      if (def.jefe) this.jefe(b, def, ahora);
       let dx = 0, dy = 0, vel = def.velocidad;
       const agresiva = this.agresiva(b);
       // a quién puede alcanzar: los tiburones solo a quien va en barca; los de tierra, a quien no
@@ -265,6 +306,7 @@ export class Fauna {
     else if (!def.huye) { b.enojada = Date.now() + 20000; b.objetivo = sid; }
     this.sala.broadcast('herida', { id, dano, vida: Math.max(0, b.vida), max: def.vida });
     if (b.vida > 0) return false;
+    if (def.jefe) this.sala.alDerrotarJefe(b);
     for (const [item, min, max] of def.suelta) {
       const n = min + Math.floor(Math.random() * (max - min + 1));
       for (let i = 0; i < n; i++) this.sala.soltarCerca(item, b.x, b.y);

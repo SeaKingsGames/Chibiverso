@@ -48,7 +48,19 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 
 /* ---------- HUD ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; }
-.stats { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; display: flex; flex-direction: column; gap: 6px; background: rgba(255, 248, 236, .97); border: 3px solid var(--tinta); border-radius: 16px; padding: 8px 10px; }
+.columna-izq { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.mision { pointer-events: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; max-width: min(300px, 46vw); padding: 5px 10px; border: 3px solid var(--tinta); border-radius: 14px; background: rgba(255, 248, 236, .97); font-family: Fredoka, sans-serif; color: var(--tinta); text-align: left; }
+.mision b { font-size: 13px; font-weight: 600; }
+.mision span { font-size: 12px; line-height: 1.25; }
+.mision.chica span { display: none; }
+.mision.avanzo { animation: mision-brilla .9s ease 2; }
+@keyframes mision-brilla { 50% { background: #ffe27a; transform: scale(1.05); } }
+.barra-jefe { position: absolute; left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%); width: min(420px, 44vw); display: flex; flex-direction: column; align-items: center; gap: 3px; font-family: Fredoka, sans-serif; color: #fff8ec; text-shadow: 0 2px 0 var(--tinta); }
+.barra-jefe b { font-size: 16px; font-weight: 600; }
+.barra-jefe .barra { width: 100%; height: 14px; border: 3px solid var(--tinta); border-radius: 9px; background: #4a3f5c; overflow: hidden; }
+.barra-jefe .barra i { display: block; height: 100%; width: 100%; background: linear-gradient(#ff8fd1, #c58cff); transition: width .2s; }
+#quitar { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 140px); }
+.stats { display: flex; flex-direction: column; gap: 6px; background: rgba(255, 248, 236, .97); border: 3px solid var(--tinta); border-radius: 16px; padding: 8px 10px; }
 .stat { display: flex; align-items: center; gap: 6px; }
 .stat img { width: 22px; height: 22px; }
 .stat .barra { width: clamp(80px, 22vw, 140px); height: 12px; border: 2.5px solid var(--tinta); border-radius: 8px; background: #e8dccb; overflow: hidden; }
@@ -176,7 +188,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
   .estado { margin-top: 4px; min-height: 18px; }
   .joystick { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 6px); left: max(18px, env(safe-area-inset-left)); width: 116px; height: 116px; }
   .accion { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 10px); right: max(18px, env(safe-area-inset-right)); width: 88px; height: 88px; }
-  .stats { padding: 5px 8px; gap: 3px; left: max(10px, env(safe-area-inset-left)); }
+  .stats { padding: 5px 8px; gap: 3px; }
+  .columna-izq { left: max(10px, env(safe-area-inset-left)); gap: 4px; }
+  .mision { padding: 3px 8px; }
+  .mision span { font-size: 11px; }
+  #quitar { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 82px); }
   .stat img { width: 18px; height: 18px; }
   .stat .barra { height: 10px; width: clamp(70px, 14vw, 120px); }
   .casilla { --t: min(40px, calc((100vw - 340px) / 10)); }

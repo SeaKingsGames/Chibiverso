@@ -61,6 +61,8 @@ for (const [id, alternar, estado] of [['boton-sonido', () => sonido.alternarEfec
   b.addEventListener('click', () => b.setAttribute('aria-pressed', String(alternar())));
 }
 document.getElementById('mover').addEventListener('click', () => escena()?.moverObjetivo());
+document.getElementById('quitar').addEventListener('click', () => escena()?.quitarObjetivo());
+document.getElementById('mision').addEventListener('click', (e) => e.currentTarget.classList.toggle('chica'));
 const mapa = crearMapa({
   alCrear: (punto) => escena()?.sala.send('crearPunto', punto),
   alBorrar: (id) => escena()?.sala.send('borrarPunto', { id }),
@@ -80,6 +82,7 @@ addEventListener('keydown', (e) => {
   if (k === 'i' && !e.repeat) { mapa.cerrar(); hud.alternarMochila(); }
   if (k === 'm' && !e.repeat) alternarMapa();
   if (k === 'r' && !e.repeat) escena()?.moverObjetivo();
+  if (k === 'q' && !e.repeat) escena()?.quitarObjetivo();
   if (e.key === 'Escape') { hud.alternarCrafteo(false); hud.alternarMochila(false); mapa.cerrar(); escena()?.cancelarColocar(); escena()?.cerrarCofre(); escena()?.cerrarHorno(); }
 });
 const controles = crearControles({
@@ -120,6 +123,10 @@ async function jugar() {
     const saqueados = new Set();
     sala.onMessage('saqueados', (lista) => { for (const id of lista) saqueados.add(id); });
     sala.onMessage('puntos', (lista) => hud.ponerPuntos(lista));
+    sala.onMessage('mision', (m) => {
+      hud.mision(m);
+      if (m.avanzo) sonido.efecto(m.paso === 5 ? 'victoria' : 'tesoro');
+    });
     if (!sala.state?.semilla) await new Promise((ok) => sala.onStateChange.once(ok));
     sala.onLeave(() => {
       juego?.destroy(true);

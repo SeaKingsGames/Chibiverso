@@ -112,6 +112,9 @@ export function cargarEstructuras() {
   });
 }
 
+const borrarEstructuraSql = db.prepare('DELETE FROM estructuras WHERE id = ?');
+export function borrarEstructuraGuardada(id) { borrarEstructuraSql.run(id); }
+
 export function guardarEstructura(e) {
   escribirEstructura.run(e.id, e.tipo, e.tx, e.ty, e.duenoId, e.duenoNombre, e.lugar, JSON.stringify(e.datos ?? {}));
 }

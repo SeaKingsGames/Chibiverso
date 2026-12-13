@@ -786,6 +786,111 @@ def animales_y_mar():
     write("objetos/naufragio.svg", wrap("0 0 200 130", naufragio))
 
 
+
+VMURO = "0 0 40 56"   # bloque 1 casilla: cara de arriba y de enfrente; base en y=52
+
+
+def construccion_y_profundidades():
+    def muro(arriba, frente, lineas):
+        return wrap(VMURO, f'<rect x="2" y="4" width="36" height="22" rx="3" fill="{arriba}" stroke="{OL}" stroke-width="3"/>' +
+                    f'<rect x="2" y="24" width="36" height="28" rx="3" fill="{frente}" stroke="{OL}" stroke-width="3"/>' + lineas)
+    write("objetos/muro-madera.svg", muro("#d79a5c", "#a8693a",
+          '<path d="M14,6 L14,24 M26,6 L26,24 M10,26 L10,50 M20,26 L20,50 M30,26 L30,50" stroke="#7d4a25" stroke-width="2"/>'))
+    write("objetos/muro-piedra.svg", muro("#cfd6de", "#9aa3ae",
+          '<path d="M4,15 L36,15 M20,6 L20,15 M12,15 L12,24 M28,15 L28,24 M4,38 L36,38 M14,26 L14,38 M28,38 L28,50" stroke="#7d8794" stroke-width="2"/>'))
+    cerca = (f'<path d="M0,30 L40,30 M0,42 L40,42" stroke="{OL}" stroke-width="7"/><path d="M0,30 L40,30 M0,42 L40,42" stroke="#c98a4b" stroke-width="3.5"/>' +
+             f'<rect x="14" y="16" width="12" height="36" rx="3" fill="#a8693a" stroke="{OL}" stroke-width="3"/>' +
+             pa("M14,18 L20,12 L26,18 Z", "#a8693a", 3))
+    write("objetos/cerca.svg", wrap(VMURO, cerca))
+    camino = (f'<rect x="1" y="1" width="38" height="38" rx="6" fill="#c9c2b8"/>' +
+              "".join(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="4" fill="#b3aca3" stroke="#8f877f" stroke-width="2"/>'
+                      for x, y, w, h in ((3, 3, 16, 14), (21, 3, 16, 10), (3, 19, 11, 18), (16, 19, 21, 8), (16, 29, 21, 8), (21, 15, 16, 2))))
+    write("objetos/camino.svg", wrap("0 0 40 40", camino))
+    maceta = ('<ellipse cx="32" cy="59" rx="16" ry="3.5" fill="#000" opacity=".16"/>' +
+              f'<path d="M32,40 L24,24 M32,40 L40,22 M32,40 L32,18" stroke="#3f9a4a" stroke-width="3"/>' +
+              "".join(ci(x, y, 5, c, 2.5) + ci(x, y, 2, "#ffe066", 0) for x, y, c in ((24, 22, "#ff8fd1"), (40, 20, "#ef4b5a"), (32, 16, "#c58cff"))) +
+              pa("M18,40 L46,40 L42,58 L22,58 Z", "#c8643c", 3.5) + f'<rect x="16" y="37" width="32" height="7" rx="2" fill="#d9774b" stroke="{OL}" stroke-width="3"/>')
+    write("objetos/maceta.svg", wrap(VCOFRE, maceta))
+    mesa = ('<ellipse cx="32" cy="59" rx="26" ry="4" fill="#000" opacity=".16"/>' +
+            f'<rect x="10" y="34" width="6" height="24" rx="2" fill="#8b5a34" stroke="{OL}" stroke-width="3"/><rect x="48" y="34" width="6" height="24" rx="2" fill="#8b5a34" stroke="{OL}" stroke-width="3"/>' +
+            f'<rect x="4" y="22" width="56" height="16" rx="4" fill="#c98a4b" stroke="{OL}" stroke-width="3.5"/>' +
+            '<path d="M8,27 L56,27" stroke="#e2b37a" stroke-width="2.5"/>')
+    write("objetos/mesa.svg", wrap(VCOFRE, mesa))
+    banca = ('<ellipse cx="32" cy="59" rx="26" ry="4" fill="#000" opacity=".16"/>' +
+             f'<rect x="10" y="40" width="6" height="18" rx="2" fill="#8b5a34" stroke="{OL}" stroke-width="3"/><rect x="48" y="40" width="6" height="18" rx="2" fill="#8b5a34" stroke="{OL}" stroke-width="3"/>' +
+             f'<rect x="4" y="18" width="56" height="10" rx="3" fill="#a8693a" stroke="{OL}" stroke-width="3"/>' +
+             f'<rect x="4" y="34" width="56" height="10" rx="3" fill="#c98a4b" stroke="{OL}" stroke-width="3.5"/>' +
+             f'<path d="M12,28 L12,34 M52,28 L52,34" stroke="{OL}" stroke-width="4"/>')
+    write("objetos/banca.svg", wrap(VCOFRE, banca))
+    for nombre, svgdoc in (("muro-madera", "objetos/muro-madera.svg"), ("muro-piedra", "objetos/muro-piedra.svg"), ("cerca", "objetos/cerca.svg")):
+        contenido = open(os.path.join(OUT, svgdoc)).read()
+        cuerpo = contenido[contenido.index(">") + 1: contenido.rindex("</svg>")]
+        write(f"items/{nombre}.svg", wrap("-8 0 56 56", cuerpo))
+    write("items/camino.svg", wrap("-4 -4 48 48", camino))
+    write("items/maceta.svg", wrap("4 8 56 56", maceta))
+    write("items/mesa.svg", wrap("0 8 64 56", mesa))
+    write("items/banca.svg", wrap("0 8 64 56", banca))
+
+    # vetas raras
+    sombra = '<ellipse cx="60" cy="93" rx="46" ry="7" fill="#000" opacity=".14"/>'
+    base = "M16,90 C6,66 20,36 50,30 C80,24 108,42 106,70 C105,84 98,92 84,92 L28,92 Z"
+    oro = (sombra + pa(base, "#7d7088") + '<path d="M28,64 C28,48 42,38 58,38 C48,46 42,56 40,72 Z" fill="#958aa0"/>' +
+           "".join(pa(f"M{x - r},{y} L{x},{y - r} L{x + r},{y} L{x},{y + r} Z", "#ffd34d", 3) + ci(x - r * 0.3, y - r * 0.3, r * 0.25, "#fff6c2", 0)
+                   for x, y, r in ((44, 62, 8), (70, 50, 7), (80, 76, 6.5), (56, 80, 5.5))))
+    write("objetos/veta-oro.svg", wrap(VO, oro))
+    def cristal(x, y, h, color):
+        return pa(f"M{x - 6},{y} L{x - 4},{y - h} L{x},{y - h - 8} L{x + 4},{y - h} L{x + 6},{y} Z", color, 3) + f'<path d="M{x},{y - h - 6} L{x},{y - 2}" stroke="#fff" stroke-width="2" opacity=".6"/>'
+    vcri = (sombra + pa(base, "#4a3f5c") + cristal(40, 80, 30, "#9ff2ff") + cristal(60, 76, 42, "#c58cff") + cristal(80, 82, 26, "#9ff2ff") + cristal(52, 88, 16, "#ff8fd1"))
+    write("objetos/veta-cristal.svg", wrap(VO, vcri))
+
+    # gólem de cristal y el Rey de Cristal
+    def golem(corona=False):
+        cuerpo = (f'<rect x="38" y="78" width="14" height="14" rx="4" fill="#6e7fa3" stroke="{OL}" stroke-width="{SW}"/>' +
+                  f'<rect x="68" y="78" width="14" height="14" rx="4" fill="#6e7fa3" stroke="{OL}" stroke-width="{SW}"/>' +
+                  pa("M30,52 L90,52 L96,80 L24,80 Z", "#8a9bc2") +
+                  cristal(46, 56, 12, "#9ff2ff") + cristal(74, 56, 14, "#c58cff") +
+                  f'<rect x="12" y="50" width="18" height="30" rx="8" fill="#6e7fa3" stroke="{OL}" stroke-width="{SW}"/>' +
+                  f'<rect x="90" y="50" width="18" height="30" rx="8" fill="#6e7fa3" stroke="{OL}" stroke-width="{SW}"/>' +
+                  f'<rect x="40" y="20" width="40" height="34" rx="10" fill="#8a9bc2" stroke="{OL}" stroke-width="{SW}"/>' +
+                  el(52, 37, 4.5, 5.5, "#9ff2ff", 2.5) + el(68, 37, 4.5, 5.5, "#9ff2ff", 2.5) +
+                  f'<path d="M52,47 L68,47" stroke="{OL}" stroke-width="3"/>')
+        if corona:
+            cuerpo += pa("M40,22 L44,6 L52,16 L60,2 L68,16 L76,6 L80,22 Z", "#ffd34d", 3.5) + ci(60, 12, 3.5, "#ff5a5a", 2)
+        return wrap(VO, '<ellipse cx="60" cy="92" rx="40" ry="6" fill="#000" opacity=".16"/>' + cuerpo)
+    write("criaturas/golem.svg", golem())
+    write("criaturas/rey-cristal.svg", golem(True).replace("#8a9bc2", "#a98ad0").replace("#6e7fa3", "#7d5fa8"))
+
+    # altar y escalera
+    altar = ('<ellipse cx="40" cy="76" rx="36" ry="5" fill="#000" opacity=".2"/>' +
+             pa("M8,74 L14,52 L66,52 L72,74 Z", "#5b4a60", 4) +
+             f'<rect x="10" y="44" width="60" height="10" rx="3" fill="#7d6a85" stroke="{OL}" stroke-width="3.5"/>' +
+             pa("M28,44 L32,26 L48,26 L52,44 Z", "#4a3f5c", 3.5) +
+             el(40, 20, 9, 9, "#c58cff", 3.5) + ci(37, 17, 2.5, "#fff", 0) +
+             '<path d="M20,64 L28,60 M52,60 L60,64" stroke="#9ff2ff" stroke-width="2.5" opacity=".8"/>')
+    write("objetos/altar.svg", wrap("0 0 80 80", altar))
+    escalera = ('<ellipse cx="32" cy="34" rx="28" ry="20" fill="#1d1420" stroke="#2b1d2e" stroke-width="4"/>' +
+                f'<path d="M22,18 L22,52 M42,18 L42,52" stroke="{OL}" stroke-width="7"/><path d="M22,18 L22,52 M42,18 L42,52" stroke="#a8693a" stroke-width="3.5"/>' +
+                "".join(f'<path d="M22,{y} L42,{y}" stroke="{OL}" stroke-width="6"/><path d="M22,{y} L42,{y}" stroke="#c98a4b" stroke-width="3"/>' for y in (24, 34, 44)))
+    write("objetos/escalera.svg", wrap(VCOFRE, escalera))
+
+    # ítems
+    pepita = lambda c, b: pa("M14,40 L24,22 L42,18 L54,34 L44,50 L22,52 Z", c, 4) + pa("M24,22 L30,34 L54,34 M30,34 L22,52", "none", 0) + f'<path d="M24,24 L30,34 L52,34 M30,34 L24,50" stroke="{b}" stroke-width="2.5" fill="none"/>'
+    write("items/oro.svg", wrap(VI, pepita("#ffd34d", "#e0a826")))
+    write("items/lingote-oro.svg", wrap(VI, pa("M6,46 L16,28 L48,28 L58,46 Z", "#ffd34d", 4) + pa("M16,28 L48,28 L44,22 L20,22 Z", "#ffe78c", 3) +
+                                        '<path d="M14,40 L26,30" stroke="#fff6c2" stroke-width="3"/>'))
+    write("items/cristal.svg", wrap("0 0 120 110", cristal(44, 92, 46, "#9ff2ff") + cristal(68, 96, 60, "#c58cff") + cristal(86, 96, 34, "#9ff2ff")))
+    write("items/fragmento.svg", wrap(VI, pa("M32,6 L48,26 L40,58 L22,52 L16,24 Z", "#9ff2ff", 4) + '<path d="M32,6 L30,50 M16,24 L48,26" stroke="#fff" stroke-width="2" opacity=".7"/>'))
+    write("items/corazon-cristal.svg", wrap(VI, heart(32, 34, 26, "#c58cff", 4) + heart(32, 34, 13, "#9ff2ff", 0) +
+                                            '<path d="M20,22 C22,18 26,16 30,17" stroke="#fff" stroke-width="3" fill="none"/>'))
+    write("items/gema-rey.svg", wrap(VI, pa("M12,24 L22,10 L42,10 L52,24 L32,56 Z", "#ff5a7a", 4) + pa("M12,24 L52,24 M22,10 L28,24 L32,56 M42,10 L36,24", "none", 0) +
+                                     f'<path d="M12,24 L52,24 M22,10 L28,24 L32,54 M42,10 L36,24" stroke="#c2304f" stroke-width="2.5" fill="none"/>'))
+    write("items/amuleto.svg", wrap(VI, '<path d="M14,6 Q32,30 50,6" stroke="#ffd34d" stroke-width="4" fill="none"/>' +
+                                    ci(32, 40, 16, "#ffd34d", 4) + pa("M24,38 L28,30 L36,30 L40,38 L32,50 Z", "#ff5a7a", 3)))
+    mango = line_ol("M18,52 L44,14", "#a8693a", 6)
+    write("items/pico-oro.svg", wrap(VI, mango + pa("M8,26 C18,4 46,0 62,14 C52,12 46,16 42,22 C34,14 20,16 8,26 Z", "#ffd34d", 4) +
+                                     '<path d="M24,14 C32,10 42,9 50,10" stroke="#fff6c2" stroke-width="2.5" fill="none"/>'))
+
+
 def icono_app(personaje):
     """Ícono de la app instalable: el Guerrero sobre pasto. Saca PNG si hay rsvg-convert."""
     import shutil, subprocess
@@ -806,7 +911,7 @@ def icono_app(personaje):
 
 if __name__ == "__main__":
     pieces = [guerrero(), sanadora(), mago(), arquero(), cientifica(), arbol()]
-    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); icono_app(pieces[0])
+    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); construccion_y_profundidades(); icono_app(pieces[0])
     # hoja de prueba con todo junto (no se publica)
     inner = ""
     for i, p in enumerate(pieces):
@@ -825,6 +930,12 @@ if __name__ == "__main__":
     for i, rel in enumerate(["criaturas/conejo.svg", "criaturas/gelatina.svg", "criaturas/hongo.svg", "criaturas/murcielago.svg", "criaturas/murcielago-2.svg"]):
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="120" height="110" ', 1)
         extra += f'<g transform="translate({i * 130},400)">{c}</g>'
+    for i, rel in enumerate(["objetos/muro-madera.svg", "objetos/muro-piedra.svg", "objetos/cerca.svg", "objetos/camino.svg", "objetos/maceta.svg", "objetos/mesa.svg", "objetos/banca.svg", "objetos/altar.svg", "objetos/escalera.svg", "objetos/veta-oro.svg", "objetos/veta-cristal.svg", "criaturas/golem.svg", "criaturas/rey-cristal.svg"]):
+        c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="90" height="90" ', 1)
+        extra += f'<g transform="translate({i * 96},1240)">{c}</g>'
+    for i, rel in enumerate(["oro", "lingote-oro", "cristal", "fragmento", "corazon-cristal", "gema-rey", "amuleto", "pico-oro", "muro-madera", "cerca", "camino", "maceta", "mesa", "banca"]):
+        c = open(os.path.join(OUT, f"items/{rel}.svg")).read().replace("<svg ", '<svg width="64" height="64" ', 1)
+        extra += f'<g transform="translate({i * 72},1340)">{c}</g>'
     for i, rel in enumerate(["criaturas/perro.svg", "criaturas/gato.svg", "criaturas/pajaro.svg", "criaturas/pajaro-2.svg", "criaturas/pececito.svg", "criaturas/lobo.svg", "criaturas/esqueleto.svg", "criaturas/tiburon.svg", "criaturas/cangrejo.svg", "criaturas/medusa.svg"]):
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="120" height="110" ', 1)
         extra += f'<g transform="translate({i * 125},990)">{c}</g>'
@@ -849,6 +960,6 @@ if __name__ == "__main__":
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="64" height="64" ', 1)
         extra += f'<g transform="translate({680 + i * 80},430)">{c}</g>'
     with open(os.path.join(os.path.dirname(__file__), "hoja.svg"), "w") as f:
-        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{len(pieces) * 210}" height="1230">'
+        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{len(pieces) * 210}" height="1420">'
                 f'<rect width="100%" height="100%" fill="#bfe6a0"/>{inner}{extra}</svg>')
     print("ok")

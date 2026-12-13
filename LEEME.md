@@ -109,10 +109,21 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   autómata celular con la misma semilla, así que es igual para todos y no se guarda. Adentro siempre está
   oscuro (la antorcha alumbra más), hay vetas de carbón y hierro, criaturas que siempre atacan y 3 cofres
   olvidados por cueva: cada jugador vacía cada cofre una vez (`saqueados` en su guardado).
+- **Capas de cueva.** Cada cueva tiene una escalera a sus **Profundidades** y de ahí otra al **Abismo**
+  (`capa(tipo, i)` en `compartido/mundo.js`, con la misma semilla). Más abajo hay vetas más raras (oro,
+  cristal; ver `CAPAS` en `compartido/reglas.js`), gólems de cristal y menos luz.
+- **Misión y jefe.** `MISION` en `compartido/reglas.js`: bajar a las Profundidades, juntar 3 fragmentos de
+  los gólems, craftear el Corazón de cristal, usarlo en el altar del Abismo y derrotar al **Rey de
+  Cristal**. El paso se guarda (`mision`). El jefe avisa su golpe en área con un círculo rojo (`JEFE`) y a
+  media vida llama esqueletos; si todos se van, se queda en su altar y recupera su vida. Suelta la gema
+  para el Amuleto del Rey (`AMULETO`: más daño y menos daño recibido).
 - **Día y noche.** La hora sale del reloj del servidor (`horaDelJuego`), así es la misma para todos y no
   hay que guardarla. De noche una capa oscurece la pantalla y deja luz alrededor de tu personaje.
-- **Construcción.** La casa (3×2 casillas) y el cofre (1×1) se colocan sobre la grilla con un fantasma
-  verde o rojo; `compartido/mundo.js` (`sePuedeConstruir`) decide dónde se puede, igual en cliente y
+- **Construcción.** La casa (3×2 casillas), el cofre y las piezas (muros, cercas, caminos, macetas, mesas,
+  bancas; `pieza` en `ESTRUCTURAS`) se colocan sobre la grilla con un fantasma verde o rojo. Se toca o se
+  hace clic en la casilla, o se coloca enfrente de ti. Muros, cercas y caminos (`seguido`) dejan abierto el
+  modo colocar para poner varios. El camino (`pasable`) se camina encima. **Quitar** (tecla Q) devuelve lo
+  tuyo al inventario (el cofre y el horno, vacíos; la casa no se quita); `compartido/mundo.js` (`sePuedeConstruir`) decide dónde se puede, igual en cliente y
   servidor. Cada casa tiene su interior en una zona aparte del mapa (`origenInterior`): entrar es
   moverse ahí. Cualquiera puede entrar a una casa; los cofres solo los abre su dueño. Por ahora una casa
   por jugador. Todo se guarda en la tabla `estructuras` de SQLite.
@@ -142,9 +153,10 @@ Para probar el multijugador abre dos pestañas. Desde el celular en la misma red
 
 - **PC:** WASD o flechas para moverte · Espacio (o E) para atacar, golpear, beber, entrar, salir o abrir ·
   1–0 para comer, curarte, equipar o colocar lo de esa casilla · C para craftear · I para la mochila ·
-  M para el mapa · R para mover lo tuyo · Esc para cerrar.
+  M para el mapa · R para mover lo tuyo · Q para quitarlo · Esc para cerrar. Al colocar, clic donde lo
+  quieras.
 - **Celular:** joystick a la izquierda, botón de acción a la derecha; toca en la barra lo que quieras
-  comer, equipar o colocar.
+  comer, equipar o colocar, y luego toca en el mundo dónde ponerlo.
 
 ## Publicar
 
@@ -217,13 +229,13 @@ la app en `cliente/public/iconos/` (los PNG necesitan `rsvg-convert`) y una hoja
 
 ## Siguientes pasos
 
-- Construcción: recoger o mover lo construido, permisos para amigos, más muebles.
+- Construcción: permisos para amigos, puertas en los muros, más muebles.
 - Cuentas SeaKings ligadas al guardado.
 - Habilidades desbloqueables, más fuertes según la clase. Armas y armaduras.
 - Poner bloques de tierra, arena o roca. Más cultivos y animales.
 - Mundos propios con invitación (ahí la cama pasa la noche cuando todos duermen).
 - Cuenta SeaKings para no perder la partida al cambiar de dispositivo.
-- Más cuevas y biomas, jefes en lo más hondo.
+- Más biomas y más jefes.
 - Universos privados para invitar amigos, naves para viajar entre mundos.
 - Oxígeno y zonas de buceo.
 - Creador de personajes.

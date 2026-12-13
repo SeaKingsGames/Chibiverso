@@ -1,7 +1,7 @@
 // Mundo generado a partir de una semilla: el servidor y el cliente lo
 // calculan igual, así que el terreno nunca viaja por la red. Solo viajan
 // los cambios (recursos agotados, objetos en el suelo, jugadores).
-import { TILE, MUNDO, TERRENO, RECURSOS, RADIO_JUGADOR, ESTRUCTURAS, INTERIOR, ZONA_SIN_CONSTRUIR, CUEVAS, EXCAVAR, BUCEO, BARCOS } from './reglas.js';
+import { TILE, MUNDO, TERRENO, RECURSOS, RADIO_JUGADOR, ESTRUCTURAS, INTERIOR, ZONA_SIN_CONSTRUIR, CUEVAS, EXCAVAR, BUCEO, BARCOS, CAPAS } from './reglas.js';
 
 // Los interiores de las casas viven fuera de la isla, en una cuadrícula aparte:
 // entrar a una casa es moverse a su interior (como en Pokémon).
@@ -34,6 +34,25 @@ export function puertaBarco(i) {
   const o = origenBarco(i);
   return { x: o.x + (Math.floor(BARCOS.ancho / 2) + 0.5) * TILE, y: o.y + (BARCOS.alto - 1) * TILE };
 }
+// Las capas hondas de cada cueva: Profundidades y Abismo (mismo tamaño que las cuevas).
+const PROFUNDO = { tx: BARCO.tx + BARCOS.ancho + 30, ty: 8, paso: CUEVAS.alto + 6 };
+const ABISMO = { tx: PROFUNDO.tx + CUEVAS.ancho + 30, ty: 8, paso: CUEVAS.alto + 6 };
+export const origenProfundo = (i) => ({ x: PROFUNDO.tx * TILE, y: (PROFUNDO.ty + i * PROFUNDO.paso) * TILE });
+export const origenAbismo = (i) => ({ x: ABISMO.tx * TILE, y: (ABISMO.ty + i * ABISMO.paso) * TILE });
+export const enProfundo = (x, y) => enZona(PROFUNDO, CUEVAS.cantidad, CUEVAS.ancho, x, y);
+export const enAbismo = (x, y) => enZona(ABISMO, CUEVAS.cantidad, CUEVAS.ancho, x, y);
+// Escalera de subida: abajo al centro, como la salida de la cueva.
+export function puertaCapa(o) { return { x: o.x + (Math.floor(CUEVAS.ancho / 2) + 0.5) * TILE, y: o.y + (CUEVAS.alto - 1) * TILE }; }
+// En qué zona especial está (x, y): cueva, profundo, abismo, mar, barco o null (isla y casas).
+export function zonaDe(x, y) {
+  if (x < (MUNDO + 48 + 16 * (INTERIOR.ancho + 3) + 23) * TILE) return null;
+  for (const [tipo, f] of [['cueva', enCueva], ['profundo', enProfundo], ['abismo', enAbismo], ['mar', enMar], ['barco', enBarco]]) {
+    const z = f(x, y);
+    if (z) return { tipo, ...z };
+  }
+  return null;
+}
+
 // Abajo del agua (fondo o barco hundido): ahí se gasta el oxígeno.
 export const bajoElAgua = (x, y) => !!(enMar(x, y) || enBarco(x, y));
 
@@ -182,9 +201,10 @@ export function crearMundo(semilla) {
     const id = idRecurso(tx, ty);
     if (cacheRecursos.has(id)) return cacheRecursos.get(id);
     let r = null;
-    if (tx >= CUEVA.tx - 1) {   // en una cueva: vetas de mineral
-      const d = enCueva(tx * TILE + TILE / 2, ty * TILE + TILE / 2);
-      const v = d && cueva(d.i).vetas.get(Math.floor(d.lx) + ',' + Math.floor(d.ly));
+    if (tx >= CUEVA.tx - 1) {   // en una cueva o sus capas: vetas de mineral
+      const d = zonaDe(tx * TILE + TILE / 2, ty * TILE + TILE / 2);
+      const datos = d && (d.tipo === 'cueva' ? cueva(d.i) : d.tipo === 'profundo' ? capa('profundo', d.i) : d.tipo === 'abismo' ? capa('abismo', d.i) : null);
+      const v = datos && datos.vetas.get(Math.floor(d.lx) + ',' + Math.floor(d.ly));
       if (v) r = { id, tipo: v, tx, ty, x: tx * TILE + TILE / 2, y: ty * TILE + TILE * 0.62, radio: RECURSOS[v].radio };
       cacheRecursos.set(id, r);
       return r;
@@ -251,10 +271,11 @@ export function crearMundo(semilla) {
       }
       return true;
     }
-    const cv = enCueva(x, y) || zm;
+    const zp = !zm && enProfundo(x, y), za = !zm && !zp && enAbismo(x, y);
+    const cv = enCueva(x, y) || zm || zp || za;
     if (cv) {
-      // dentro de una cueva o del fondo marino: solo el piso, sin paredes ni cofres
-      const c = zm ? fondo(zm.i) : cueva(cv.i);
+      // dentro de una cueva, sus capas o el fondo marino: solo el piso, sin paredes ni cofres
+      const c = zm ? fondo(zm.i) : zp ? capa('profundo', zp.i) : za ? capa('abismo', za.i) : cueva(cv.i);
       for (const [px, py] of puntos) {
         const lx = Math.floor((px - cv.o.x) / TILE), ly = Math.floor((py - cv.o.y) / TILE);
         if (lx < 0 || ly < 0 || lx >= c.W || ly >= c.H - 1 || c.g[ly * c.W + lx]) return false;
@@ -315,7 +336,7 @@ export function crearMundo(semilla) {
   // otras construcciones y el punto de aparición. En interiores solo se ponen cofres.
   function sePuedeConstruir(tipo, tx, ty, bloqueadas) {
     const casillas = casillasDe(tipo, tx, ty);
-    if (enCueva(tx * TILE + TILE / 2, ty * TILE + TILE / 2)) return false;
+    if (tx >= CUEVA.tx - 1) return false;   // en cuevas, sus capas y el mar no se construye
     const dentro = enInterior(tx * TILE + TILE / 2, ty * TILE + TILE / 2);
     for (const [cx, cy] of casillas) {
       if (bloqueadas && bloqueadas.has(cx + ',' + cy)) return false;
@@ -476,6 +497,8 @@ export function crearMundo(semilla) {
       cofres.push({ id: `cueva${i}-${cofres.length}`, lx: x, ly: y, x: (otx + x + 0.5) * TILE, y: (oty + y + 0.8) * TILE });
       ocupadas.add(x + ',' + y);
     }
+    // escalera hacia las Profundidades: lejos de la entrada y de los cofres, con piso abajo
+    const bajada = escalera(g, dist, W, H, ocupadas, cofres, otx, oty);
     // vetas de carbón y hierro pegadas a las paredes
     const vetas = new Map();
     for (let y = 1; y < H - 1; y++) {
@@ -489,8 +512,62 @@ export function crearMundo(semilla) {
         else if (h < 0.085) vetas.set(x + ',' + y, 'veta-hierro');
       }
     }
-    const c = { i, W, H, mid, g, dist, piso, cofres, vetas, ocupadas, o };
+    const c = { i, W, H, mid, g, dist, piso, cofres, vetas, ocupadas, o, bajada };
     cacheCuevas.set(i, c);
+    return c;
+  }
+
+  // Lugar libre lejos de la entrada, en un claro y con piso abajo (para escaleras y el altar).
+  function escalera(g, dist, W, H, ocupadas, cofres, otx, oty, minVecinos = 7) {
+    const libre = (x, y) => x > 0 && y > 0 && x < W - 1 && y < H - 2 && !g[y * W + x] && dist[y * W + x] >= 0 && !ocupadas.has(x + ',' + y);
+    let mejor = null;
+    for (let y = 1; y < H - 3; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        if (!libre(x, y) || !libre(x, y + 1) || dist[y * W + x] < 14) continue;
+        let v = 0;
+        for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) v += libre(x + a, y + b) ? 1 : 0;
+        if (v < minVecinos || cofres.some((c) => Math.hypot(c.lx - x, c.ly - y) < 5)) continue;
+        if (!mejor || dist[y * W + x] > mejor.d) mejor = { lx: x, ly: y, d: dist[y * W + x] };
+      }
+    }
+    if (!mejor) return null;
+    ocupadas.add(mejor.lx + ',' + mejor.ly);
+    return { lx: mejor.lx, ly: mejor.ly, x: (otx + mejor.lx + 0.5) * TILE, y: (oty + mejor.ly + 0.5) * TILE };
+  }
+
+  // Profundidades y Abismo: vetas raras, cofres olvidados, la escalera de bajada o el altar.
+  const cacheCapas = new Map();
+  function capa(tipo, i) {
+    const llave = tipo + i;
+    if (cacheCapas.has(llave)) return cacheCapas.get(llave);
+    const def = CAPAS[tipo];
+    const { W, H, mid, g, dist, piso } = generarZona(semilla + (tipo === 'profundo' ? 21000 + i * 197 : 27000 + i * 211));
+    const o = tipo === 'profundo' ? origenProfundo(i) : origenAbismo(i), otx = o.x / TILE, oty = o.y / TILE;
+    const ocupadas = new Set(), cofres = [];
+    const lejanos = [];
+    for (let k = 0; k < W * H; k++) if (!g[k] && dist[k] >= 12) lejanos.push(k);
+    lejanos.sort((a, b) => hash2(semilla + 90 + i, a, 7) - hash2(semilla + 90 + i, b, 7));
+    for (const k of lejanos) {
+      if (cofres.length >= def.cofres) break;
+      const x = k % W, y = (k - x) / W;
+      if (cofres.some((c) => Math.hypot(c.lx - x, c.ly - y) < 9)) continue;
+      cofres.push({ id: `${tipo}${i}-${cofres.length}`, lx: x, ly: y, x: (otx + x + 0.5) * TILE, y: (oty + y + 0.8) * TILE });
+      ocupadas.add(x + ',' + y);
+    }
+    const lugar = escalera(g, dist, W, H, ocupadas, cofres, otx, oty, tipo === 'abismo' ? 9 : 7);
+    const vetas = new Map();
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        const k = y * W + x;
+        if (g[k] || dist[k] < 6 || ocupadas.has(x + ',' + y)) continue;
+        if (!(g[k - 1] || g[k + 1] || g[k - W] || g[k + W])) continue;
+        if (vetas.has((x - 1) + ',' + y) || vetas.has(x + ',' + (y - 1))) continue;
+        let h = hash2(semilla + 177 + i * 3 + (tipo === 'abismo' ? 1 : 0), x, y);
+        for (const [veta, prob] of def.vetas) { if (h < prob) { vetas.set(x + ',' + y, veta); break; } h -= prob; }
+      }
+    }
+    const c = { tipo, i, W, H, mid, g, dist, piso, cofres, vetas, ocupadas, o, bajada: tipo === 'profundo' ? lugar : null, altar: tipo === 'abismo' ? lugar : null };
+    cacheCapas.set(llave, c);
     return c;
   }
 
@@ -590,6 +667,7 @@ export function crearMundo(semilla) {
   return {
     semilla, tile, esAgua, esMar, recurso, spawn, posicionLibre, mover, aguaCerca, aguaDe, sePuedeConstruir,
     cambiarSuelo, vecinoMasComun, excavable, cuevas, cueva, pisoCueva, fijas,
-    posicionAgua, buceos, fondo, barco, pisoMar,
+    posicionAgua, buceos, fondo, barco, pisoMar, capa,
+    pisoCapa: (tipo, i, cerca, rmin, rmax) => pisoZona(capa(tipo, i), cerca, rmin, rmax),
   };
 }

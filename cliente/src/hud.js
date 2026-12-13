@@ -1,4 +1,4 @@
-import { ITEMS, RECETAS, CASILLAS_INVENTARIO, CASILLAS_TOTALES, HORNO, CATEGORIAS } from '../../compartido/reglas.js';
+import { ITEMS, RECETAS, CASILLAS_INVENTARIO, CASILLAS_TOTALES, HORNO, CATEGORIAS, MISION } from '../../compartido/reglas.js';
 
 const DESCRIPCION = {
   cofre: 'Guarda 15 cosas. Solo tú lo puedes abrir. Ponlo afuera o dentro de tu casa.',
@@ -19,6 +19,16 @@ const DESCRIPCION = {
   tijeras: 'Equípalas para trasquilar ovejas: la lana les vuelve a crecer.',
   cana: 'Equípala junto al agua y toca Pescar; cuando pique, jala rápido.',
   cama: 'Duerme en ella para despertar ahí si te desmayas.',
+  'muro-madera': 'Muro de 1 casilla. Al colocar puedes poner uno tras otro.',
+  'muro-piedra': 'Muro de 1 casilla. Al colocar puedes poner uno tras otro.',
+  cerca: 'Para corrales y jardines. Se pone una tras otra.',
+  camino: 'Piso de piedra que se camina encima.',
+  maceta: 'Decoración con flores. También va dentro de tu casa.',
+  mesa: 'Decoración. También va dentro de tu casa.',
+  banca: 'Decoración. También va dentro de tu casa.',
+  'pico-oro': 'El pico más fuerte: rompe vetas raras muy rápido.',
+  'corazon-cristal': 'Llévalo al altar del Abismo para invocar al Rey de Cristal.',
+  amuleto: 'Tenlo en el inventario: pegas más fuerte y recibes menos daño.',
 };
 
 const $ = (s) => document.querySelector(s);
@@ -73,6 +83,7 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
 
   // ---------- crafteo ----------
   let ultimoInv = Array(CASILLAS_TOTALES).fill(null);
+  let misionActual = null;
   let puntos = [];
   const panel = $('#crafteo');
   const lista = $('#recetas');
@@ -250,6 +261,7 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
     inventario(inv, enMano = -1) {
       ultimoInv = inv;
       equipado = enMano;
+      if (misionActual) this.mision(misionActual);
       if (!panel.hidden) pintarRecetas();
       if (!panelCofre.hidden) pintarCofre();
       if (!panelHorno.hidden) pintarHorno();
@@ -280,6 +292,21 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
       const h = Math.floor(minutos / 60), m = Math.floor(minutos % 60 / 10) * 10;
       reloj.textContent = `${noche ? '🌙' : '☀️'} ${h}:${String(m).padStart(2, '0')}`;
       reloj.classList.toggle('noche', noche);
+    },
+    // La misión en curso, debajo de tu vida. Al avanzar, brilla; al tocarla se encoge.
+    mision(m) {
+      misionActual = m;
+      const { paso, fragmentos, avanzo } = m;
+      const el = $('#mision');
+      const tieneAmuleto = ultimoInv.some((c) => c?.item === 'amuleto');
+      el.hidden = paso >= MISION.pasos.length - 1 && tieneAmuleto;
+      el.querySelector('span').textContent = MISION.pasos[paso] + (paso === 1 ? ` (${Math.min(3, fragmentos)}/3)` : '');
+      if (avanzo) { el.classList.remove('avanzo', 'chica'); void el.offsetWidth; el.classList.add('avanzo'); m.avanzo = false; }
+    },
+    jefe(vida, max) {
+      const el = $('#barra-jefe');
+      el.hidden = vida === null;
+      if (vida !== null) el.querySelector('i').style.width = `${Math.max(0, (vida / max) * 100)}%`;
     },
     jugadores(n) { jugadores.textContent = n === 1 ? '1 jugador' : `${n} jugadores`; },
     aviso,

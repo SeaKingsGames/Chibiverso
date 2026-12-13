@@ -73,6 +73,23 @@ export const ITEMS = {
   barca:  { nombre: 'Barca', pila: 1, barca: true },
   escafandra: { nombre: 'Escafandra', pila: 1 },
   hueso:  { nombre: 'Hueso', pila: 32, abono: true },
+  // construcción libre
+  'muro-madera': { nombre: 'Muro de madera', pila: 64, coloca: 'muro-madera' },
+  'muro-piedra': { nombre: 'Muro de piedra', pila: 64, coloca: 'muro-piedra' },
+  cerca:  { nombre: 'Cerca', pila: 64, coloca: 'cerca' },
+  camino: { nombre: 'Camino de piedra', pila: 64, coloca: 'camino' },
+  maceta: { nombre: 'Maceta con flores', pila: 16, coloca: 'maceta' },
+  mesa:   { nombre: 'Mesa', pila: 8, coloca: 'mesa' },
+  banca:  { nombre: 'Banca', pila: 8, coloca: 'banca' },
+  // de las profundidades
+  oro:    { nombre: 'Oro', pila: 64 },
+  'lingote-oro': { nombre: 'Lingote de oro', pila: 32 },
+  cristal: { nombre: 'Cristal', pila: 64 },
+  fragmento: { nombre: 'Fragmento de cristal', pila: 16 },
+  'corazon-cristal': { nombre: 'Corazón de cristal', pila: 1 },
+  'gema-rey': { nombre: 'Gema del Rey', pila: 4 },
+  amuleto: { nombre: 'Amuleto del Rey', pila: 1 },
+  'pico-oro': { nombre: 'Pico de oro', pila: 1, herramienta: 'roca', dano: 4, extra: 2, usos: 200 },
   carne:  { nombre: 'Carne', pila: 32, comida: 22 },
   seta:   { nombre: 'Seta', pila: 32, comida: 9, agua: 4 },
   gel:    { nombre: 'Gel', pila: 64 },
@@ -90,6 +107,14 @@ export const ESTRUCTURAS = {
   cofre: { nombre: 'Cofre', ancho: 1, alto: 1, casillas: 15, interior: true },
   horno: { nombre: 'Horno', ancho: 1, alto: 1, interior: true },
   cama:  { nombre: 'Cama', ancho: 1, alto: 2, interior: true },
+  // piezas 1×1: seguido = el modo colocar sigue abierto · pasable = se camina encima
+  'muro-madera': { nombre: 'Muro de madera', ancho: 1, alto: 1, seguido: true, pieza: true },
+  'muro-piedra': { nombre: 'Muro de piedra', ancho: 1, alto: 1, seguido: true, pieza: true },
+  cerca:  { nombre: 'Cerca', ancho: 1, alto: 1, seguido: true, pieza: true },
+  camino: { nombre: 'Camino', ancho: 1, alto: 1, seguido: true, pieza: true, pasable: true },
+  maceta: { nombre: 'Maceta', ancho: 1, alto: 1, interior: true, pieza: true },
+  mesa:   { nombre: 'Mesa', ancho: 1, alto: 1, interior: true, pieza: true },
+  banca:  { nombre: 'Banca', ancho: 1, alto: 1, interior: true, pieza: true },
 };
 export const INTERIOR = { ancho: 9, alto: 7, puerta: 4 };   // casillas; la puerta va en la pared de abajo
 export const ZONA_SIN_CONSTRUIR = 4;                       // casillas alrededor del punto de aparición
@@ -113,6 +138,16 @@ export const RECETAS = [
   { id: 'cama', da: 'cama', n: 1, pide: { madera: 6, lana: 3 }, cat: 'construccion' },
   { id: 'barca', da: 'barca', n: 1, pide: { madera: 12, lana: 2 }, cat: 'herramientas' },
   { id: 'escafandra', da: 'escafandra', n: 1, pide: { vidrio: 2, lingote: 2, lana: 1 }, cat: 'herramientas' },
+  { id: 'muro-madera', da: 'muro-madera', n: 4, pide: { madera: 2 }, cat: 'construccion' },
+  { id: 'muro-piedra', da: 'muro-piedra', n: 4, pide: { piedra: 2 }, cat: 'construccion' },
+  { id: 'cerca', da: 'cerca', n: 4, pide: { madera: 2 }, cat: 'construccion' },
+  { id: 'camino', da: 'camino', n: 4, pide: { piedra: 1, arena: 1 }, cat: 'construccion' },
+  { id: 'maceta', da: 'maceta', n: 2, pide: { tierra: 1, piedra: 1, semillas: 1 }, cat: 'construccion' },
+  { id: 'mesa', da: 'mesa', n: 1, pide: { madera: 4 }, cat: 'construccion' },
+  { id: 'banca', da: 'banca', n: 1, pide: { madera: 3 }, cat: 'construccion' },
+  { id: 'pico-oro', da: 'pico-oro', n: 1, pide: { madera: 2, 'lingote-oro': 3 }, cat: 'herramientas' },
+  { id: 'corazon-cristal', da: 'corazon-cristal', n: 1, pide: { fragmento: 3, 'lingote-oro': 2 }, cat: 'materiales' },
+  { id: 'amuleto', da: 'amuleto', n: 1, pide: { 'gema-rey': 1, cristal: 3 }, cat: 'materiales' },
   { id: 'cofre', da: 'cofre', n: 1, pide: { madera: 8, piedra: 2 }, cat: 'construccion' },
   { id: 'casa',  da: 'casa',  n: 1, pide: { madera: 20, piedra: 10 }, cat: 'construccion' },
 ];
@@ -124,6 +159,8 @@ export const RECURSOS = {
   roca:    { vida: 6, radio: 14, suelta: ['piedra', 2, 3], reaparece: 90, herramienta: 'roca' },
   'veta-carbon': { vida: 6, radio: 13, suelta: ['carbon', 2, 3], reaparece: 240, herramienta: 'roca' },
   'veta-hierro': { vida: 8, radio: 13, suelta: ['hierro', 1, 2], reaparece: 300, herramienta: 'roca' },
+  'veta-oro':    { vida: 10, radio: 13, suelta: ['oro', 1, 2], reaparece: 420, herramienta: 'roca' },
+  'veta-cristal': { vida: 12, radio: 13, suelta: ['cristal', 1, 2], reaparece: 480, herramienta: 'roca' },
   arbusto: { vida: 1, radio: 11, suelta: ['baya', 2, 4], reaparece: 45 },
 };
 
@@ -163,6 +200,10 @@ export const CRIATURAS = {
   tiburon:    { nombre: 'Tiburón', vida: 10, velocidad: 96, agresivo: 'siempre', vision: 230, dano: 8, alcance: 30, espera: 1600, acuatico: true, suelta: [['pez-mar', 2, 3]], escala: 1, alto: 30 },
   cangrejo:   { nombre: 'Cangrejo', vida: 5, velocidad: 58, agresivo: 'noche', vision: 140, dano: 5, alcance: 24, espera: 1000, suelta: [['carne', 1, 1]], escala: 0.85, alto: 28, delMar: true },
   medusa:     { nombre: 'Medusa', vida: 4, velocidad: 34, agresivo: 'siempre', vision: 150, dano: 6, alcance: 24, espera: 1200, suelta: [['gel', 1, 2]], escala: 0.9, alto: 44 },
+  // en lo hondo de las cuevas
+  golem:      { nombre: 'Gólem de cristal', vida: 18, velocidad: 40, agresivo: 'siempre', vision: 170, dano: 14, alcance: 30, espera: 1400, suelta: [['fragmento', 1, 1], ['cristal', 0, 1]], escala: 1.1, alto: 62 },
+  'rey-cristal': { nombre: 'Rey de Cristal', vida: 140, velocidad: 52, agresivo: 'siempre', vision: 420, dano: 16, alcance: 44, espera: 1500, jefe: true,
+    suelta: [['gema-rey', 1, 1], ['lingote-oro', 2, 4], ['cristal', 2, 4]], escala: 2, alto: 120 },
   murcielago: { nombre: 'Murciélago', vida: 4, velocidad: 92, agresivo: 'siempre', vision: 210, dano: 5, alcance: 26, espera: 900, suelta: [['gel', 0, 1]], escala: 0.9, alto: 60, noche: true },
 };
 // Aparecen alrededor de cada jugador, fuera de la pantalla, y se van cuando nadie está cerca.
@@ -184,6 +225,7 @@ export const EXCAVAR = {
 export const HORNO = {
   vidrio:  { da: 'vidrio', n: 1, pide: { arena: 2 }, segundos: 4, cat: 'materiales' },
   lingote: { da: 'lingote', n: 1, pide: { hierro: 2 }, segundos: 6, cat: 'materiales' },
+  'lingote-oro': { da: 'lingote-oro', n: 1, pide: { oro: 2 }, segundos: 8, cat: 'materiales' },
   carne:   { da: 'carne-asada', n: 1, pide: { carne: 1 }, segundos: 3, cat: 'comida' },
   pan:     { da: 'pan', n: 1, pide: { trigo: 3 }, segundos: 5, cat: 'comida' },
   pez:     { da: 'pez-asado', n: 1, pide: { pez: 1 }, segundos: 3, cat: 'comida' },
@@ -217,6 +259,29 @@ export const BARCOS = {
   botin: [['lingote', 1, 3, 0.7], ['pocion', 1, 2, 0.6], ['carbon', 2, 4, 0.5], ['vidrio', 1, 2, 0.4],
     ['antorcha', 2, 3, 0.5], ['botella-agua', 1, 2, 0.6], ['cloro', 1, 2, 0.4], ['pez-asado', 1, 3, 0.5]],
 };
+
+// Capas de las cuevas: cada cueva tiene una escalera a las Profundidades y de ahí otra al Abismo.
+// vetas: [tipo, probabilidad] en el piso pegado a la pared.
+export const CAPAS = {
+  profundo: { nombre: 'Profundidades', vetas: [['veta-hierro', 0.05], ['veta-oro', 0.035], ['veta-carbon', 0.025]], cofres: 2, golem: 0.15 },
+  abismo:   { nombre: 'Abismo', vetas: [['veta-oro', 0.03], ['veta-cristal', 0.04]], cofres: 0, golem: 0.35 },
+};
+// El golpe en área del jefe: radio en px, aviso antes del golpe (ms) y cada cuánto.
+export const JEFE = { radio: 95, aviso: 1000, cada: 9000, cadaEnojado: 6000 };
+// Misión: el paso en el que vas (se guarda) y lo que dice en pantalla.
+export const MISION = {
+  nombre: 'El Rey de Cristal',
+  pasos: [
+    'Baja a las Profundidades (busca la escalera dentro de una cueva)',
+    'Derrota gólems de cristal y junta 3 fragmentos',
+    'Craftea el Corazón de cristal (3 fragmentos + 2 lingotes de oro)',
+    'Úsalo en el altar del Abismo',
+    'Derrota al Rey de Cristal',
+    '¡Misión cumplida! Craftea el Amuleto del Rey',
+  ],
+};
+// Con el amuleto pegas más fuerte y recibes menos daño.
+export const AMULETO = { dano: 1.5, defensa: 0.8 };
 
 export const CUEVAS = {
   cantidad: 10, ancho: 44, alto: 34, cofres: 3,

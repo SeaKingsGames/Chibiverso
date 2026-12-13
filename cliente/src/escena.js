@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import {
   crearMundo, enInterior, origenInterior, puertaCasa, puertaInterior, casillasDe, enCueva, puertaCueva,
-  enMar, puertaMar, enBarco, puertaBarco, bajoElAgua,
+  enMar, puertaMar, enBarco, puertaBarco, bajoElAgua, enProfundo, enAbismo, puertaCapa,
 } from '../../compartido/mundo.js';
 import {
   TILE, CHUNK, MUNDO, VELOCIDAD, ALCANCE, ESPERA_GOLPE, CLASES, ITEMS, ESTRUCTURAS, INTERIOR,
@@ -16,12 +16,15 @@ import { dibujarFondo, dibujarCamarote } from './fondo.js';
 
 const ORIGEN_OBJ = 92 / 110;      // base de rocas, arbustos y tocones
 const CHUNKS_POR_LADO = MUNDO / CHUNK;
-const ALTO_RECURSO = { arbol: 118, roca: 46, arbusto: 48, 'veta-carbon': 46, 'veta-hierro': 46 };
-const ORIGEN_ESTRUCTURA = { casa: 136 / 140, cofre: 60 / 64, horno: 60 / 64, cama: 124 / 128 };   // base de cada dibujo
+const ALTO_RECURSO = { arbol: 118, roca: 46, arbusto: 48, 'veta-carbon': 46, 'veta-hierro': 46, 'veta-oro': 46, 'veta-cristal': 50 };
+const ORIGEN_ESTRUCTURA = {   // base de cada dibujo
+  casa: 136 / 140, cofre: 60 / 64, horno: 60 / 64, cama: 124 / 128,
+  'muro-madera': 52 / 56, 'muro-piedra': 52 / 56, cerca: 52 / 56, camino: 1, maceta: 60 / 64, mesa: 60 / 64, banca: 60 / 64,
+};
 const ETIQUETA = {
   beber: 'Beber', entrar: 'Entrar', salir: 'Salir', abrir: 'Abrir', atacar: 'Atacar', excavar: 'Excavar', mar: 'Agua salada', olvidado: 'Abrir',
   dormir: 'Dormir', trasquilar: 'Trasquilar', cosechar: 'Cosechar', pescar: 'Pescar', jalar: '¡Jalar!', esperar: 'Recoger',
-  navegar: 'Navegar', bajar: 'Bajar', bucear: 'Bucear', subir: 'Subir',
+  navegar: 'Navegar', bajar: 'Bajar', bucear: 'Bucear', subir: 'Subir', 'bajar-capa': 'Bajar', 'subir-capa': 'Subir', invocar: 'Invocar',
 };
 const POLVO = { [TERRENO.ARENA]: 0xf1d899, [TERRENO.ROCA]: 0xb4aca4, [TERRENO.TIERRA]: 0xc9925e, [TERRENO.PASTO]: 0x7ccb69, [TERRENO.BOSQUE]: 0x68b95b };
 const estiloLetrero = { fontFamily: 'Fredoka, Nunito, sans-serif', fontSize: '11px', fontStyle: '600', color: '#fff8ec', stroke: '#2b1d2e', strokeThickness: 4 };
@@ -59,6 +62,11 @@ export class Juego extends Phaser.Scene {
     for (const i of Object.keys(ITEMS)) this.load.svg(`item-${i}`, `/arte/items/${i}.svg`, { width: 64, height: 64 });
     this.load.svg('casa', '/arte/objetos/casa.svg', { width: 288, height: 336 });
     this.load.svg('cofre', '/arte/objetos/cofre.svg', { width: 96, height: 96 });
+    for (const o of ['muro-madera', 'muro-piedra', 'cerca']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 134 });
+    for (const o of ['camino', 'maceta', 'mesa', 'banca']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 96 });
+    for (const o of ['veta-oro', 'veta-cristal']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 180, height: 165 });
+    this.load.svg('altar', '/arte/objetos/altar.svg', { width: 192, height: 192 });
+    this.load.svg('escalera', '/arte/objetos/escalera.svg', { width: 144, height: 144 });
   }
 
   create() {
@@ -75,6 +83,11 @@ export class Juego extends Phaser.Scene {
     this.revisarChunks = 0;
     this.estructuras = new Map();   // id -> { tipo, tx, ty, lugar, img, extras }
     this.bloqueadas = new Set();
+    this.pisables = new Set();      // casillas con camino: se caminan, pero ahí no se construye
+    this.reservadas = new Map();    // casillas recién pedidas al servidor -> cuándo
+    this.ocupado = { has: (k) => this.bloqueadas.has(k) || this.pisables.has(k) || performance.now() - (this.reservadas.get(k) ?? -1e9) < 1200 };
+    this.mirada = { x: 1, y: 0 };   // hacia dónde caminaste por última vez (para colocar)
+    this.jefeVisto = null;
     this.colocando = null;
     this.dentro = null;             // en qué interior está el jugador (o null)
     this.bichos = new Map();        // criaturas: id -> Bicho
@@ -94,6 +107,7 @@ export class Juego extends Phaser.Scene {
     this.plantasVista = new Map();  // "tx,ty" -> { tipo, tx, ty, etapa, img, rec }
     this.pesca = null;              // anzuelo en el agua
     this.botonMover = document.getElementById('mover');
+    this.botonQuitar = document.getElementById('quitar');
     this.relojMusica = 0;
     this.textures.addCanvas('interior', dibujarInterior());
 
@@ -122,6 +136,10 @@ export class Juego extends Phaser.Scene {
       g.lineStyle(3, 0xffffff, 0.55).strokeEllipse(b.x, b.y, 58, 34).strokeEllipse(b.x, b.y, 30, 18);
       this.tweens.add({ targets: g, alpha: 0.55, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
+
+    // al colocar: toca (o haz clic) la casilla donde lo quieres; en PC el fantasma sigue al mouse
+    this.input.on('pointerdown', (p) => { if (this.colocando && this.apuntarColocar(p)) this.confirmarColocar(); });
+    this.input.on('pointermove', (p) => { if (this.colocando && p.pointerType === 'mouse') this.apuntarColocar(p); });
 
     this.iniciarTrabajador();
     this.conectarEstado();
@@ -256,6 +274,16 @@ export class Juego extends Phaser.Scene {
     });
     sala.onMessage('colocado', ({ tipo }) => { this.hud.aviso(`¡${ESTRUCTURAS[tipo].nombre} lista!`); this.sonido?.efecto('colocar'); });
     sala.onMessage('movido', ({ tipo }) => { this.hud.aviso(`${ESTRUCTURAS[tipo].nombre} en su nuevo lugar`); this.sonido?.efecto('colocar'); });
+    sala.onMessage('invocado', () => {
+      this.hud.aviso('¡El Rey de Cristal despertó!', 3000);
+      this.sonido?.efecto('invocar');
+      this.cameras.main.shake(500, 0.006);
+    });
+    sala.onMessage('jefeDerrotado', () => {
+      this.hud.aviso('¡Derrotaste al Rey de Cristal!', 4000);
+      this.sonido?.efecto('victoria');
+    });
+    sala.onMessage('golpeJefe', ({ x, y, r, en }) => this.avisoGolpe(x, y, r, en));
     sala.onMessage('cofre', ({ items }) => { if (!this.hud.cofreAbierto) this.sonido?.efecto('abrir'); this.hud.mostrarCofre(items); });
     sala.onMessage('cofreCerrado', () => this.hud.ocultarCofre());
     sala.onMessage('horno', (estado) => { if (!this.hud.hornoAbierto) this.sonido?.efecto('abrir'); this.hud.mostrarHorno(estado); });
@@ -400,12 +428,12 @@ export class Juego extends Phaser.Scene {
     if (hora !== this.horaVista) { this.horaVista = hora; this.hud.reloj(hora, esDeNoche(hora)); }
     // en las cuevas siempre está oscuro; en las casas nunca. Con antorcha ves más lejos.
     const zona = typeof this.dentro === 'string' ? this.dentro[0] : null;
-    const enCasa = typeof this.dentro === 'number', enLaCueva = zona === 'c', abajo = zona === 'm' || zona === 'b';
+    const enCasa = typeof this.dentro === 'number', enLaCueva = zona === 'c' || zona === 'p' || zona === 'a', abajo = zona === 'm' || zona === 'b';
     const luz = !!(this.local && ITEMS[this.local.equipo]?.luz);
     let osc = 0, r1 = 45, r2 = 170;
-    const tinte = abajo ? '10, 60, 110' : '14, 16, 52';
+    const tinte = abajo ? '10, 60, 110' : zona === 'a' ? '30, 8, 48' : '14, 16, 52';
     if (tinte !== this.tinteNoche) { this.tinteNoche = tinte; this.capaNoche.style.setProperty('--tinte', tinte); }
-    if (enLaCueva) { osc = 0.9; r1 = luz ? 80 : 26; r2 = luz ? 290 : 115; }
+    if (enLaCueva) { osc = zona === 'c' ? 0.9 : 0.94; r1 = luz ? 80 : 26; r2 = luz ? 290 : 115; }
     else if (abajo) { osc = zona === 'm' ? 0.6 : 0.45; r1 = luz ? 110 : 70; r2 = luz ? 340 : 260; }
     else if (!enCasa && this.local) { osc = oscuridad(hora) * 0.8; if (luz) { r1 = 90; r2 = 300; } }
     let estilo = 'o0';
@@ -427,10 +455,11 @@ export class Juego extends Phaser.Scene {
 
   // ---------- construcciones ----------
   crearEstructura(id, e) {
-    for (const [cx, cy] of casillasDe(e.tipo, e.tx, e.ty)) this.bloqueadas.add(cx + ',' + cy);
     const ed = ESTRUCTURAS[e.tipo];
+    for (const [cx, cy] of casillasDe(e.tipo, e.tx, e.ty)) (ed.pasable ? this.pisables : this.bloqueadas).add(cx + ',' + cy);
     const x = (e.tx + ed.ancho / 2) * TILE, y = (e.ty + ed.alto) * TILE;
-    const img = this.add.image(x, y, e.tipo).setOrigin(0.5, ORIGEN_ESTRUCTURA[e.tipo]).setScale(ESCALA).setDepth(y - (e.tipo === 'cofre' ? 2 : 0));
+    const img = this.add.image(x, y, e.tipo).setOrigin(0.5, ORIGEN_ESTRUCTURA[e.tipo]).setScale(ESCALA)
+      .setDepth(ed.pasable ? -1e5 - 1 : y - (e.tipo === 'cofre' ? 2 : 0));
     const extras = [];
     if (e.tipo === 'casa') {
       extras.push(this.add.text(x, y - 112, `Casa de ${e.dueno}`, estiloLetrero).setOrigin(0.5, 1).setResolution(2).setDepth(y + 1));
@@ -444,7 +473,7 @@ export class Juego extends Phaser.Scene {
   borrarEstructura(id) {
     const s = this.estructuras.get(id);
     if (!s) return;
-    for (const [cx, cy] of casillasDe(s.tipo, s.tx, s.ty)) this.bloqueadas.delete(cx + ',' + cy);
+    for (const [cx, cy] of casillasDe(s.tipo, s.tx, s.ty)) (ESTRUCTURAS[s.tipo].pasable ? this.pisables : this.bloqueadas).delete(cx + ',' + cy);
     s.img.destroy();
     for (const x of s.extras) x.destroy();
     this.estructuras.delete(id);
@@ -452,11 +481,13 @@ export class Juego extends Phaser.Scene {
 
   // Al entrar o salir de una casa la cámara cambia: adentro se queda fija en el cuarto.
   revisarInterior(forzar = false) {
-    const cv = enCueva(this.local.x, this.local.y);
-    const zm = !cv && enMar(this.local.x, this.local.y), zb = !cv && !zm && enBarco(this.local.x, this.local.y);
-    const d = cv || zm || zb ? null : enInterior(this.local.x, this.local.y);
-    // número: casa · texto: c = cueva, m = fondo marino, b = barco hundido
-    const lugar = cv ? `c${cv.i}` : zm ? `m${zm.i}` : zb ? `b${zb.i}` : d ? d.lugar : null;
+    const { x, y } = this.local;
+    const cv = enCueva(x, y);
+    const zm = !cv && enMar(x, y), zb = !cv && !zm && enBarco(x, y);
+    const zp = !cv && !zm && !zb && enProfundo(x, y), za = !cv && !zm && !zb && !zp && enAbismo(x, y);
+    const d = cv || zm || zb || zp || za ? null : enInterior(x, y);
+    // número: casa · texto: c = cueva, p = Profundidades, a = Abismo, m = fondo marino, b = barco hundido
+    const lugar = cv ? `c${cv.i}` : zp ? `p${zp.i}` : za ? `a${za.i}` : zm ? `m${zm.i}` : zb ? `b${zb.i}` : d ? d.lugar : null;
     if (lugar === this.dentro && !forzar) return;
     if (this.cuevaVista && this.cuevaVista.lugar !== lugar) this.salirDeCueva();
     this.dentro = lugar;
@@ -470,12 +501,17 @@ export class Juego extends Phaser.Scene {
       this.ajustarZoom();
       cam.centerOn(zb.o.x + (BARCOS.ancho * TILE) / 2, zb.o.y + (BARCOS.alto * TILE) / 2);
       cam.setBackgroundColor('#163240');
-    } else if (cv || zm) {
-      if (!this.cuevaVista) { if (zm) this.verFondo(zm.i); else this.verCueva(cv.i); }
-      const c = zm ? this.mundo.fondo(zm.i) : this.mundo.cueva(cv.i);
+    } else if (cv || zm || zp || za) {
+      if (!this.cuevaVista) {
+        if (zm) this.verFondo(zm.i);
+        else if (zp) this.verCapa('profundo', zp.i);
+        else if (za) this.verCapa('abismo', za.i);
+        else this.verCueva(cv.i);
+      }
+      const c = zm ? this.mundo.fondo(zm.i) : zp ? this.mundo.capa('profundo', zp.i) : za ? this.mundo.capa('abismo', za.i) : this.mundo.cueva(cv.i);
       this.ajustarZoom();
       cam.setBounds(c.o.x - 96, c.o.y - 96, c.W * TILE + 192, c.H * TILE + 192);
-      cam.setBackgroundColor(zm ? '#163240' : '#1d1420');
+      cam.setBackgroundColor(zm ? '#163240' : zp ? '#12131f' : za ? '#120b1c' : '#1d1420');
       cam.startFollow(this.local.raiz, false, 0.18, 0.18);
       cam.centerOn(this.local.x, this.local.y);
     } else if (d) {
@@ -514,7 +550,61 @@ export class Juego extends Phaser.Scene {
       const y = (oty + k.ly + 1) * TILE;
       cofres.set(k.id, this.add.image(k.x, y, this.saqueados.has(k.id) ? 'cofre-viejo-abierto' : 'cofre-viejo').setOrigin(0.5, 60 / 64).setScale(ESCALA).setDepth(y - 2));
     }
-    this.cuevaVista = { lugar: `c${i}`, i, img, ids, cofres, extras: [] };
+    const extras = [];
+    if (c.bajada) extras.push(this.escaleraEn(c.bajada.x, c.bajada.y));
+    this.cuevaVista = { lugar: `c${i}`, i, img, ids, cofres, extras };
+  }
+
+  // Una escalera en el piso (bajar) o pegada abajo, en la salida (subir).
+  escaleraEn(x, y) {
+    return this.add.image(x, y + 10, 'escalera').setOrigin(0.5, 0.75).setScale(ESCALA).setDepth(-1e5 - 2);
+  }
+
+  // Profundidades y Abismo: como una cueva, pero más oscuras, con escaleras y (abajo del todo) el altar.
+  verCapa(tipo, i) {
+    const c = this.mundo.capa(tipo, i);
+    const clave = `${tipo}-${i}`;
+    if (!this.textures.exists(clave)) this.textures.addCanvas(clave, dibujarCueva(c, this.mundo.semilla + (tipo === 'profundo' ? 31 : 57), tipo));
+    const img = this.add.image(c.o.x, c.o.y, clave).setOrigin(0).setDepth(-1e6);
+    const ids = [];
+    const otx = c.o.x / TILE, oty = c.o.y / TILE;
+    for (const llave of c.vetas.keys()) {
+      const [lx, ly] = llave.split(',').map(Number);
+      const rec = this.mundo.recurso(otx + lx, oty + ly);
+      if (rec && !this.recursos.has(rec.id)) { this.crearRecurso(rec); ids.push(rec.id); }
+    }
+    const cofres = new Map();
+    for (const k of c.cofres) {
+      const y = (oty + k.ly + 1) * TILE;
+      cofres.set(k.id, this.add.image(k.x, y, this.saqueados.has(k.id) ? 'cofre-viejo-abierto' : 'cofre-viejo').setOrigin(0.5, 60 / 64).setScale(ESCALA).setDepth(y - 2));
+    }
+    const pc = puertaCapa(c.o);
+    const extras = [this.escaleraEn(pc.x, pc.y - 8)];
+    if (c.bajada) extras.push(this.escaleraEn(c.bajada.x, c.bajada.y));
+    if (c.altar) {
+      const y = c.altar.y + TILE * 0.6;
+      extras.push(this.add.image(c.altar.x, y, 'altar').setOrigin(0.5, 76 / 80).setScale(ESCALA).setDepth(y));
+      const brillo = this.add.circle(c.altar.x, c.altar.y - 34, 18, 0xc58cff, 0.35).setDepth(y + 1);
+      this.tweens.add({ targets: brillo, scale: 1.5, alpha: 0.08, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      extras.push(brillo);
+    }
+    this.cuevaVista = { lugar: `${tipo[0]}${i}`, i, img, ids, cofres, extras };
+  }
+
+  // El Rey de Cristal va a dar un golpe: un círculo rojo que se llena y, al llenarse, pega.
+  avisoGolpe(x, y, r, en) {
+    const borde = this.add.circle(x, y, r).setStrokeStyle(4, 0xff4d4d, 0.9).setFillStyle(0xff4d4d, 0.12).setDepth(-1e5 + 2);
+    const lleno = this.add.circle(x, y, r, 0xff4d4d, 0.32).setScale(0).setDepth(-1e5 + 3);
+    this.tweens.add({
+      targets: lleno, scale: 1, duration: en, ease: 'Linear',
+      onComplete: () => {
+        borde.destroy(); lleno.destroy();
+        const onda = this.add.circle(x, y, r * 0.6).setStrokeStyle(8, 0xffffff, 0.9).setDepth(1e6 - 4);
+        this.tweens.add({ targets: onda, scale: 1.8, alpha: 0, duration: 380, onComplete: () => onda.destroy() });
+        this.sonido?.efecto('retumbo');
+        if (this.local && Math.hypot(this.local.x - x, this.local.y - y) < r * 2.5) this.cameras.main.shake(260, 0.01);
+      },
+    });
   }
 
   verFondo(i) {
@@ -647,10 +737,35 @@ export class Juego extends Phaser.Scene {
   // Lo tuyo que tienes enfrente (cofre, horno, cama o la puerta de tu casa) y se puede mover.
   movibleDelante() {
     const o = this.objetivo;
-    const id = o && (o.tipo === 'abrir' || o.tipo === 'dormir' || (o.tipo === 'entrar' && o.cueva === undefined)) ? o.id : null;
+    const id = o && (o.tipo === 'abrir' || o.tipo === 'dormir' || (o.tipo === 'entrar' && o.cueva === undefined && o.barco === undefined)) ? o.id : null;
     const s = id && this.estructuras.get(id);
     const yo = this.sala.state.jugadores.get(this.sala.sessionId);
-    return s && yo && s.dueno === yo.nombre ? id : null;
+    if (s && yo && s.dueno === yo.nombre) return id;
+    return o?.tipo === 'atacar' ? null : this.piezaDelante();
+  }
+
+  // Tu pieza más cercana (muro, cerca, camino, maceta…), de preferencia la que tienes enfrente.
+  piezaDelante() {
+    const yo = this.local, nombre = this.sala.state.jugadores.get(this.sala.sessionId)?.nombre;
+    if (!yo || !nombre) return null;
+    let mejor = null, mejorD = Infinity;
+    for (const [id, s] of this.estructuras) {
+      if (!ESTRUCTURAS[s.tipo].pieza || s.dueno !== nombre) continue;
+      const cx = (s.tx + 0.5) * TILE, cy = (s.ty + 0.5) * TILE;
+      const d = Math.hypot(cx - (yo.x + this.mirada.x * 16), cy - (yo.y - 6 + this.mirada.y * 16));
+      if (d < ALCANCE && d < mejorD) { mejor = id; mejorD = d; }
+    }
+    return mejor;
+  }
+
+  // Quitar lo tuyo (no la casa): vuelve a tu inventario.
+  quitarObjetivo() {
+    if (this.colocando) return;
+    const id = this.movibleDelante();
+    const s = id && this.estructuras.get(id);
+    if (!s || s.tipo === 'casa') return;
+    this.sala.send('quitar', { id });
+    this.sonido?.efecto('recoger');
   }
 
   moverObjetivo() {
@@ -671,7 +786,7 @@ export class Juego extends Phaser.Scene {
   // Dónde estás en la isla (si estás en una casa o cueva, cuenta su puerta).
   posicionEnIsla() {
     const { x, y } = this.local;
-    const cv = enCueva(x, y);
+    const cv = enCueva(x, y) || enProfundo(x, y) || enAbismo(x, y);
     if (cv) { const c = this.mundo.cuevas[cv.i]; return { x: c.puerta.x, y: c.puerta.y + 8 }; }
     const zm = enMar(x, y) || enBarco(x, y);
     if (zm) { const b = this.mundo.buceos[zm.i]; return { x: b.x, y: b.y }; }
@@ -780,8 +895,19 @@ export class Juego extends Phaser.Scene {
     const rejilla = this.add.graphics().setDepth(1e6 - 3);
     this.colocando = { casilla, tipo, fantasma, rejilla, tx: 0, ty: 0, valido: false };
     if (this.controles.esTactil) document.getElementById('cancelar-colocar').hidden = false;
-    this.hud.aviso(this.controles.esTactil ? 'Muévete para elegir el lugar y toca Colocar' : 'Muévete para elegir el lugar · Espacio: colocar · Esc: cancelar', 2600);
+    this.hud.aviso(this.controles.esTactil ? 'Toca dónde ponerlo (o muévete y toca Colocar)' : 'Clic donde lo quieras · Espacio: enfrente de ti · Esc: cancelar', 2600);
     this.actualizarColocar();
+  }
+
+  // La casilla del mundo bajo el dedo o el mouse se vuelve el lugar a colocar.
+  apuntarColocar(p) {
+    const c = this.colocando;
+    if (!c || c.mover) return false;
+    const w = this.cameras.main.getWorldPoint(p.x, p.y);
+    const tx = Math.floor(w.x / TILE), ty = Math.floor(w.y / TILE);
+    c.apunta = c.tipo === 'casa' ? { tx: tx - 1, ty: ty - 2 } : c.tipo === 'cama' ? { tx, ty: ty - 1 } : { tx, ty };
+    this.actualizarColocar();
+    return true;
   }
 
   actualizarColocar() {
@@ -797,10 +923,16 @@ export class Juego extends Phaser.Scene {
       if (!enMano || ITEMS[enMano.item].coloca !== c.tipo) { this.cancelarColocar(); return; }
     }
     const ptx = Math.floor(yo.x / TILE), pty = Math.floor(yo.y / TILE);
-    if (c.tipo === 'casa') { c.tx = ptx - 1; c.ty = pty - 3; } else if (c.tipo === 'cama') { c.tx = ptx + yo.dir; c.ty = pty - 1; } else { c.tx = ptx + yo.dir; c.ty = pty; }
-    for (const k of quitadas) this.bloqueadas.delete(k);
-    c.valido = this.mundo.sePuedeConstruir(c.tipo, c.tx, c.ty, this.bloqueadas) && !casillasDe(c.tipo, c.tx, c.ty).some(([x, y]) => this.plantasVista.has(x + ',' + y));
-    for (const k of quitadas) this.bloqueadas.add(k);
+    if (c.apunta) { c.tx = c.apunta.tx; c.ty = c.apunta.ty; }
+    else if (c.tipo === 'casa') { c.tx = ptx - 1; c.ty = pty - 3; }
+    else if (c.tipo === 'cama') { c.tx = ptx + yo.dir; c.ty = pty - 1; }
+    else { c.tx = ptx + this.mirada.x; c.ty = pty + this.mirada.y; }   // 1 casilla: hacia donde caminas
+    const set = ESTRUCTURAS[c.tipo].pasable ? this.pisables : this.bloqueadas;
+    for (const k of quitadas) set.delete(k);
+    c.valido = this.mundo.sePuedeConstruir(c.tipo, c.tx, c.ty, this.ocupado) && !casillasDe(c.tipo, c.tx, c.ty).some(([x, y]) => this.plantasVista.has(x + ',' + y));
+    for (const k of quitadas) set.add(k);
+    const ed1 = ESTRUCTURAS[c.tipo];
+    if (c.valido && Math.hypot((c.tx + ed1.ancho / 2) * TILE - yo.x, (c.ty + ed1.alto / 2) * TILE - yo.y) > (c.mover ? 5 : 4) * TILE - 4) c.valido = false;   // muy lejos
     if (c.mover && c.valido) {
       const ed0 = ESTRUCTURAS[c.tipo];
       c.valido = (enInterior((c.tx + ed0.ancho / 2) * TILE, (c.ty + ed0.alto / 2) * TILE)?.lugar ?? null) === c.origen;
@@ -820,6 +952,11 @@ export class Juego extends Phaser.Scene {
     if (!c.valido) { this.hud.aviso(c.mover ? 'Ahí no cabe' : 'Aquí no se puede construir'); return; }
     if (c.mover) this.sala.send('moverEstructura', { id: c.mover, tx: c.tx, ty: c.ty });
     else this.sala.send('colocar', { casilla: c.casilla, tx: c.tx, ty: c.ty });
+    if (!c.mover && ESTRUCTURAS[c.tipo].seguido) {   // muros, cercas y caminos: sigue colocando
+      this.reservadas.set(c.tx + ',' + c.ty, performance.now());   // para no poner dos en la misma mientras responde el servidor
+      this.actualizarColocar();
+      return;
+    }
     this.cancelarColocar();
   }
 
@@ -972,7 +1109,8 @@ export class Juego extends Phaser.Scene {
     const { x, y } = this.local;
     const cv = enCueva(x, y);
     const zm = !cv && enMar(x, y), zb = !cv && !zm && enBarco(x, y);
-    const dentro = cv || zm || zb ? null : enInterior(x, y);
+    const zp = !cv && !zm && !zb && enProfundo(x, y), za = !cv && !zm && !zb && !zp && enAbismo(x, y);
+    const dentro = cv || zm || zb || zp || za ? null : enInterior(x, y);
     const enBarca = !!this.local.enBarca;
     const enMano = this.hud.inventarioActual[this.hud.equipado];
     const herrMano = enMano ? ITEMS[enMano.item].herramienta : null;
@@ -1007,10 +1145,34 @@ export class Juego extends Phaser.Scene {
         const d = Math.hypot(x - b.x, y - b.y);
         if (d < 56) probar({ tipo: 'bucear', i: b.i, x: b.x, y: b.y, alto: 26 }, d);
       }
+    } else if (zp || za) {   // Profundidades y Abismo: subir, bajar, cofres y el altar
+      const c = zp ? this.mundo.capa('profundo', zp.i) : this.mundo.capa('abismo', za.i);
+      const pc = puertaCapa(c.o);
+      const d = Math.hypot(x - pc.x, y - pc.y);
+      if (d < 50) probar({ tipo: 'subir-capa', x: pc.x, y: pc.y, alto: 24 }, d);
+      if (c.bajada) {
+        const db = Math.hypot(x - c.bajada.x, y - c.bajada.y);
+        if (db < 40) probar({ tipo: 'bajar-capa', x: c.bajada.x, y: c.bajada.y, alto: 24 }, db);
+      }
+      if (c.altar) {
+        const da = Math.hypot(x - c.altar.x, y - c.altar.y);
+        const jefe = [...this.bichos.values()].some((b) => b.tipo === 'rey-cristal' && !b.muriendo);
+        if (da < 56 && !jefe) probar({ tipo: 'invocar', x: c.altar.x, y: c.altar.y, alto: 64 }, da);
+      }
+      for (const k of c.cofres) {
+        if (this.saqueados.has(k.id)) continue;
+        const dk = Math.hypot(x - k.x, y - k.y);
+        if (dk < ALCANCE + 4) probar({ tipo: 'olvidado', id: k.id, x: k.x, y: k.y + 6, alto: 40 }, dk);
+      }
     } else if (cv) {
       const pc = puertaCueva(cv.i);
       const d = Math.hypot(x - pc.x, y - pc.y);
       if (d < 34) probar({ tipo: 'salir', x: pc.x, y: pc.y, alto: 14 }, d);
+      const bj = this.mundo.cueva(cv.i).bajada;
+      if (bj) {
+        const db = Math.hypot(x - bj.x, y - bj.y);
+        if (db < 40) probar({ tipo: 'bajar-capa', x: bj.x, y: bj.y, alto: 24 }, db);
+      }
       for (const k of this.mundo.cueva(cv.i).cofres) {
         if (this.saqueados.has(k.id)) continue;
         const dk = Math.hypot(x - k.x, y - k.y);
@@ -1039,6 +1201,17 @@ export class Juego extends Phaser.Scene {
       const cx = (s.tx + 0.5) * TILE, cy = (s.ty + 0.8) * TILE;
       const d = Math.hypot(x - cx, y - cy);
       if (d < ALCANCE + 4) probar({ tipo: 'abrir', estructura: s.tipo, id, x: cx, y: (s.ty + 1) * TILE, alto: 40 }, d);
+    }
+    // un bicho peligroso pegado a ti gana a puertas, escaleras y cofres (salvo que estés encima de ellos)
+    if (!dentro && !zb && !(cerca && cercaD < 24)) {
+      const alc = CLASES[this.local.clase].ataque.alcance + 12;
+      let pegado = null, pegadoD = Math.min(64, alc);
+      for (const b of this.bichos.values()) {
+        if (b.muriendo || b.def.intocable || !this.esPeligroso(b)) continue;
+        const d = Math.hypot(b.x - x, b.y - y);
+        if (d < pegadoD) { pegado = b; pegadoD = d; }
+      }
+      if (pegado) return { tipo: 'atacar', bicho: pegado, x: pegado.x, y: pegado.y, alto: pegado.def.alto + 10 };
     }
     if (cerca) return cerca;
     if (dentro || zb) return null;
@@ -1085,14 +1258,14 @@ export class Juego extends Phaser.Scene {
     if (planta) return { tipo: planta.tipo === 'trigo' ? 'cosechar' : 'talarPlanta', planta, x: planta.rec.x, y: planta.rec.y, alto: planta.tipo === 'trigo' ? 46 : ALTO_RECURSO.arbol };
     if (mejor) return { tipo: 'golpear', rec: mejor, x: mejor.x, y: mejor.y, alto: ALTO_RECURSO[mejor.tipo] };
     if (lejana) return apuntar(lejana);
-    if (cv || zm) return null;
+    if (cv || zm || zp || za) return null;
     // agua y piso: si tienes sed, primero beber del lago; si no, excavar donde estás parado
     if (herrMano === 'pesca' && this.mundo.aguaDe(x, y, ALCANCE + 40)) return { tipo: 'pescar' };
     const agua = this.mundo.aguaDe(x, y, ALCANCE - 8);
     const yo = this.sala.state.jugadores.get(this.sala.sessionId);
     if (agua === 'dulce' && yo && yo.agua < 90) return { tipo: 'beber' };
     if (this.hud.inventarioActual.some((c) => c && ITEMS[c.item].barca) && this.mundo.aguaDe(x, y, 30)) return { tipo: 'navegar' };
-    if (this.mundo.excavable(tx, ty, this.bloqueadas) && !this.plantasVista.has(tx + ',' + ty)) return { tipo: 'excavar', tx, ty };
+    if (this.mundo.excavable(tx, ty, this.ocupado) && !this.plantasVista.has(tx + ',' + ty)) return { tipo: 'excavar', tx, ty };
     if (agua === 'dulce') return { tipo: 'beber' };
     if (agua === 'salada') return { tipo: 'mar' };
     return null;
@@ -1131,8 +1304,12 @@ export class Juego extends Phaser.Scene {
       this.hud.aviso('El agua de mar es salada: llena una botella y ponle cloro');
     } else if (o.tipo === 'entrar') {
       this.sala.send('entrar', o.cueva !== undefined ? { cueva: o.cueva } : o.barco !== undefined ? { barco: o.barco } : { id: o.id });
-    } else if (o.tipo === 'salir' || o.tipo === 'subir') {
+    } else if (o.tipo === 'salir' || o.tipo === 'subir' || o.tipo === 'subir-capa') {
       this.sala.send('salir');
+    } else if (o.tipo === 'bajar-capa') {
+      this.sala.send('entrar', { bajar: true });
+    } else if (o.tipo === 'invocar') {
+      this.sala.send('invocar');
     } else if (o.tipo === 'navegar' || o.tipo === 'bajar') {
       this.sala.send('navegar');
     } else if (o.tipo === 'bucear') {
@@ -1155,6 +1332,18 @@ export class Juego extends Phaser.Scene {
       this.local.golpear();
       this.sala.send('pescar');
     }
+  }
+
+  // La barra grande del jefe, arriba, mientras esté cerca.
+  pintarJefe() {
+    let jefe = null;
+    if (this.local && this.dentro?.[0] === 'a') {
+      for (const b of this.bichos.values()) if (b.def.jefe && !b.muriendo && Math.hypot(b.x - this.local.x, b.y - this.local.y) < 700) jefe = b;
+    }
+    const estado = jefe ? Math.round(jefe.vida) : null;
+    if (estado === this.jefeVisto) return;
+    this.jefeVisto = estado;
+    this.hud.jefe(estado, jefe?.def.vida ?? 1);
   }
 
   // la herramienta que traes en la mano, si sirve para este recurso
@@ -1213,6 +1402,8 @@ export class Juego extends Phaser.Scene {
         yo.mov = nx !== yo.x || ny !== yo.y;
         yo.x = nx; yo.y = ny;
         if (Math.abs(v.x) > 0.2) yo.dir = v.x > 0 ? 1 : -1;
+        this.mirada = Math.abs(v.y) > Math.abs(v.x) ? { x: 0, y: Math.sign(v.y) } : { x: Math.sign(v.x), y: 0 };
+        if (this.colocando?.apunta && this.controles.esTactil) this.colocando.apunta = null;
       } else {
         yo.mov = false;
       }
@@ -1238,12 +1429,15 @@ export class Juego extends Phaser.Scene {
       const herr = o?.tipo === 'golpear' ? this.herramientaPara(o.rec.tipo) : o?.tipo === 'talarPlanta' ? this.herramientaPara('arbol') : null;
       let etiqueta = o ? (o.tipo === 'golpear' || o.tipo === 'talarPlanta' ? (herr ? (ITEMS[herr].herramienta === 'arbol' ? 'Talar' : 'Picar') : 'Golpear') : ETIQUETA[o.tipo]) : '';
       const movible = !this.colocando && this.movibleDelante();
+      const quitable = movible && this.estructuras.get(movible)?.tipo !== 'casa';
       if (this.controles.esTactil && this.botonMover.hidden === !!movible) this.botonMover.hidden = !movible;
+      if (this.controles.esTactil && this.botonQuitar.hidden === !!quitable) this.botonQuitar.hidden = !quitable;
       if (this.colocando) etiqueta = 'Colocar';
       if (this.controles.esTactil) {
         this.controles.etiquetaAccion(etiqueta);
       } else {
-        const texto = this.colocando ? '[Espacio] Colocar · [Esc] Cancelar' : o ? `[Espacio] ${etiqueta}${movible ? ' · [R] Mover' : ''}` : '';
+        const extra = (movible ? ' · [R] Mover' : '') + (quitable ? ' · [Q] Quitar' : '');
+        const texto = this.colocando ? '[Espacio] Colocar · [Esc] Cancelar' : o ? `[Espacio] ${etiqueta}${extra}` : extra ? extra.slice(3) : '';
         this.pista.setVisible(!!texto).setText(texto).setPosition(yo.x, yo.y - 96);
       }
     }
@@ -1253,6 +1447,7 @@ export class Juego extends Phaser.Scene {
       p.actualizar(dt);
     }
     for (const b of this.bichos.values()) b.actualizar(dt);
+    this.pintarJefe();
     this.pintarNoche();
     this.sincronizarPuntos();
     const tt = this.time.now / 1000;
@@ -1263,7 +1458,7 @@ export class Juego extends Phaser.Scene {
     if (this.relojMusica <= 0) {   // la música sigue al lugar y la hora
       this.relojMusica = 1000;
       const z = typeof this.dentro === 'string' ? this.dentro[0] : null;
-      this.sonido?.modo(z === 'c' ? 'cueva' : z ? 'mar' : esDeNoche(this.sala.state.hora ?? 720) && this.dentro === null ? 'noche' : 'dia');
+      this.sonido?.modo(z === 'c' || z === 'p' || z === 'a' ? 'cueva' : z ? 'mar' : esDeNoche(this.sala.state.hora ?? 720) && this.dentro === null ? 'noche' : 'dia');
     }
     if (this.mapa?.abierto) {
       this.relojMapa -= dt;

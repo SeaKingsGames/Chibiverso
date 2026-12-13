@@ -74,6 +74,9 @@ export function crearSonido() {
     cosechar: () => { ruido({ dur: 0.1, f: 2600, q: 1.5, vol: 0.25 }); tono({ f: 700, f2: 900, dur: 0.08, vol: 0.12 }); },
     tesoro: () => arpegio([659, 784, 988, 1319], 0.08, 'triangle', 0.2),
     desmayo: () => tono({ f: 420, f2: 100, dur: 0.7, tipo: 'triangle', vol: 0.3 }),
+    retumbo: () => { tono({ f: 90, f2: 38, dur: 0.5, tipo: 'sawtooth', vol: 0.3, filtro: 500 }); ruido({ dur: 0.45, tipo: 'lowpass', f: 420, vol: 0.55 }); },
+    invocar: () => arpegio([392, 370, 349, 311, 262], 0.14, 'sawtooth', 0.12),
+    victoria: () => arpegio([523, 659, 784, 1047, 1319], 0.1, 'triangle', 0.22),
     plantar: () => { ruido({ dur: 0.08, tipo: 'lowpass', f: 500, vol: 0.35 }); tono({ f: 500, f2: 720, dur: 0.1, vol: 0.12, en: 0.05 }); },
   };
 

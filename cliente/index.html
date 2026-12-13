@@ -19,12 +19,16 @@
   <div id="guias" aria-hidden="true"></div>
 
   <div id="hud" hidden>
+    <div class="columna-izq">
     <div class="stats">
       <div class="stat" data-stat="vida"><img src="/arte/iconos/vida.svg" alt="Vida"><div class="barra"><i></i></div><b>100</b></div>
       <div class="stat" data-stat="comida"><img src="/arte/iconos/comida.svg" alt="Comida"><div class="barra"><i></i></div><b>100</b></div>
       <div class="stat" data-stat="agua"><img src="/arte/iconos/agua.svg" alt="Agua"><div class="barra"><i></i></div><b>100</b></div>
       <div class="stat" data-stat="oxigeno" hidden><img src="/arte/iconos/oxigeno.svg" alt="Oxígeno"><div class="barra"><i></i></div><b>100</b></div>
     </div>
+    <button class="mision" id="mision" type="button" hidden aria-label="Misión (toca para ocultar)"><b>📜 El Rey de Cristal</b><span></span></button>
+    </div>
+    <div class="barra-jefe" id="barra-jefe" hidden><b>👑 Rey de Cristal</b><div class="barra"><i></i></div></div>
     <div class="arriba-derecha">
       <button class="mini" id="boton-sonido" type="button" aria-label="Efectos de sonido" aria-pressed="true">🔊</button>
       <button class="mini" id="boton-musica" type="button" aria-label="Música" aria-pressed="true">🎵</button>
@@ -53,6 +57,7 @@
     <button class="accion" id="accion" type="button">Golpear</button>
     <button class="cancelar-colocar" id="cancelar-colocar" type="button" hidden>Cancelar</button>
     <button class="cancelar-colocar" id="mover" type="button" hidden>Mover</button>
+    <button class="cancelar-colocar" id="quitar" type="button" hidden>Quitar</button>
   </div>
 
   <div id="aviso" role="status" aria-live="polite"></div>
@@ -148,7 +153,7 @@
         <button id="instalar" type="button" class="instalar" hidden>Instalar app</button>
         <p id="instalar-ios" class="instalar-ios" hidden>Para instalarlo en iPhone: toca <b>Compartir</b> y luego <b>Agregar a inicio</b>.</p>
       </div>
-      <p class="ayuda">PC: WASD o flechas para moverte · Espacio para golpear o beber · 1–0 para comer · C para craftear</p>
+      <p class="ayuda">PC: WASD o flechas para moverte · Espacio para golpear o beber · 1–0 para comer · C para craftear · R mover · Q quitar</p>
     </div>
   </section>
 
