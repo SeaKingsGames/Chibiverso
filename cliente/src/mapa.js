@@ -5,12 +5,12 @@ import { TILE, TERRENO, COLORES_PUNTO } from '../../compartido/reglas.js';
 
 const $ = (s) => document.querySelector(s);
 const ESCALA = 3;   // px del lienzo por casilla
-const COLOR = {
+export const COLOR = {
   [TERRENO.HONDA]: [61, 143, 216], [TERRENO.BAJA]: [99, 181, 234], [TERRENO.ARENA]: [241, 216, 153],
   [TERRENO.PASTO]: [124, 203, 105], [TERRENO.BOSQUE]: [88, 166, 76], [TERRENO.TIERRA]: [201, 146, 94], [TERRENO.ROCA]: [180, 172, 164],
   [TERRENO.NIEVE]: [236, 243, 248], [TERRENO.CENIZA]: [96, 84, 98], [TERRENO.LAVA]: [255, 112, 46],
 };
-const LAGO = [92, 203, 214], LAGO_HONDO = [58, 169, 198];
+export const LAGO = [92, 203, 214], LAGO_HONDO = [58, 169, 198];
 const NOMBRE_COLOR = ['Azul', 'Rojo', 'Amarillo', 'Verde', 'Morado', 'Rosa', 'Naranja', 'Blanco'];
 
 export function crearMapa({ alCrear, alBorrar }) {

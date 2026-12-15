@@ -27,7 +27,7 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
   $('#boton-menu').addEventListener('click', () => alternar());
   $('#cerrar-menu').addEventListener('click', cerrar);
   // al abrir algo desde el menú, el menú se cierra (cada botón ya abre su panel por su lado)
-  for (const id of ['boton-mochila', 'boton-craftear', 'boton-mapa']) $(`#${id}`).addEventListener('click', cerrar);
+  for (const id of ['boton-mochila', 'boton-craftear']) $(`#${id}`).addEventListener('click', cerrar);
   $('#boton-mundos').addEventListener('click', () => alternarMundos(true));
 
   // ---------- ajustes ----------

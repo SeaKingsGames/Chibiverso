@@ -57,7 +57,11 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   de 20 por minuto). Todos los que entran pueden construir. Si el dueño cambia el código, todos salen y
   solo vuelve quien tenga el nuevo. En la pantalla de inicio se elige o se crea el mundo antes de jugar
   (`POST /mundos/mios` y `POST /mundos/crear`, con el mismo freno).
-- **Menú.** Un botón pequeño en la esquina abre Mochila, Craftear, Mapa y Mundos, la misión y los
+- **Esquina de arriba.** Minimapa (`minimapa.js`: 64 × 64 casillas alrededor de ti; en cuevas, capas y
+  fondo marino, el plano de la zona) y bolitas de vida, comida, agua y oxígeno (anillo con `--p`). Tocar
+  el minimapa abre el mapa grande. Los avisos salen arriba al centro, chicos. El horno junta en un solo
+  recuadro lo que se hornea seguido de la misma receta (×N, tiempo total y barrita del que va).
+- **Menú.** Un botón pequeño en la esquina abre Mochila, Craftear y Mundos, la misión y los
   ajustes de sonido y música (tecla Tab; N abre Mundos).
 - **App instalable.** Manifest, íconos y service worker. En Chrome/Android/PC aparece el botón
   *Instalar app*; en iPhone se explica cómo agregarlo a inicio. Instalada abre en pantalla completa y horizontal.

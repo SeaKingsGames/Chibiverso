@@ -12,6 +12,7 @@ import { Personaje, PARTES, ORIGEN_Y, ESCALA, textoFlotante } from './personaje.
 import { Bicho } from './criatura.js';
 import { dibujarCueva, brillosDe } from './cueva.js';
 import { Efectos } from './efectos.js';
+import { crearMinimapa } from './minimapa.js';
 import { dibujarFondo, dibujarCamarote } from './fondo.js';
 
 const ORIGEN_OBJ = 92 / 110;      // base de rocas, arbustos y tocones
@@ -166,6 +167,9 @@ export class Juego extends Phaser.Scene {
     this.input.on('pointermove', (p) => { if (this.colocando && p.pointerType === 'mouse') this.apuntarColocar(p); });
 
     this.efectos = new Efectos(this);
+    this.minimapa = crearMinimapa();
+    this.versionSuelo = 0;
+    this.relojMinimapa = 0;
     this.events.once('shutdown', () => document.body.classList.remove('bajo-agua'));
     this.iniciarTrabajador();
     this.conectarEstado();
@@ -1093,7 +1097,25 @@ export class Juego extends Phaser.Scene {
     return { x, y };
   }
 
-  datosMapa() {
+  // Lo que necesita el minimapa: afuera, lo de alrededor; en cuevas y el fondo marino, el plano de la zona.
+  datosMinimapa() {
+    const z = typeof this.dentro === 'string' ? this.dentro[0] : null, v = this.cuevaVista;
+    if (v && (z === 'c' || z === 'p' || z === 'a' || z === 'm')) {
+      const c = z === 'm' ? this.mundo.fondo(v.i) : z === 'c' ? this.mundo.cueva(v.i) : this.mundo.capa(z === 'p' ? 'profundo' : 'abismo', v.i);
+      const escaleras = [{ ...(z === 'c' ? this.mundo.puertaCueva(v.i) : z === 'm' ? this.mundo.puertaMar(v.i) : puertaCapa(c.o)), color: '#ffe9a6' }];
+      if (c.bajada) escaleras.push({ x: c.bajada.x, y: c.bajada.y, color: '#c98a4b' });
+      if (c.altar) escaleras.push({ x: c.altar.x, y: c.altar.y, color: '#c58cff' });
+      if (c.naufragio) escaleras.push({ ...c.naufragio.puerta, color: '#8b5a34' });
+      const cofres = (c.cofres ?? []).map((k) => ({ x: k.x, y: k.y, vacio: this.saqueados.has(k.id) }));
+      return { modo: 'zona', z, i: v.i, c, yo: this.local, dir: this.local.dir, cofres, escaleras, brillos: v.brillos };
+    }
+    const { yo, casas, cuevas, puntos } = this.datosMapa(28);
+    const otros = [];
+    for (const [sid, p] of this.jugadores) if (sid !== this.sala.sessionId && this.mundo.enMapa(p.x, p.y)) otros.push({ x: p.x, y: p.y });
+    return { modo: 'mapa', mundo: this.mundo, version: this.versionSuelo, yo, dir: this.local.dir, adentro: this.dentro !== null, casas, cuevas, puntos, otros };
+  }
+
+  datosMapa(radioCuevas = null) {
     const nombre = this.sala.state.jugadores.get(this.sala.sessionId)?.nombre;
     const casas = [...this.estructuras.values()].filter((s) => ESTRUCTURAS[s.tipo].casa).map((s) => {
       const p = puertaCasa(s.tx, s.ty);
@@ -1107,7 +1129,8 @@ export class Juego extends Phaser.Scene {
     const medio = ((ventana.x0 + lado / 2) * TILE), medioY = ((ventana.y0 + lado / 2) * TILE);
     return {
       mundo: this.mundo, yo, ventana, puntos: this.hud.puntos, casas,
-      cuevas: this.mundo.cuevasCerca(medio, medioY, lado * 0.72), buceos: this.mundo.buceosCerca(medio, medioY, lado * 0.72),
+      cuevas: radioCuevas ? this.mundo.cuevasCerca(yo.x, yo.y, radioCuevas) : this.mundo.cuevasCerca(medio, medioY, lado * 0.72),
+      buceos: radioCuevas ? [] : this.mundo.buceosCerca(medio, medioY, lado * 0.72),
     };
   }
 
@@ -1179,6 +1202,7 @@ export class Juego extends Phaser.Scene {
     this.mundo.cambiarSuelo(tx, ty, t);
     this.cambiosSuelo.set(llave, [tx, ty, t]);
     this.trabajador?.postMessage({ tipo: 'suelo', cambios: [[tx, ty, t]] });
+    this.versionSuelo++;
     // se repintan los chunks que toca (los bordes suaves alcanzan 2 casillas)
     for (let cy = Math.floor((ty - 2) / CHUNK); cy <= Math.floor((ty + 2) / CHUNK); cy++)
       for (let cx = Math.floor((tx - 2) / CHUNK); cx <= Math.floor((tx + 2) / CHUNK); cx++) this.repintarChunk(cx, cy);
@@ -1817,6 +1841,8 @@ export class Juego extends Phaser.Scene {
       const z = typeof this.dentro === 'string' ? this.dentro[0] : null;
       this.sonido?.modo(z === 'c' || z === 'p' || z === 'a' ? 'cueva' : z ? 'mar' : esDeNoche(this.sala.state.hora ?? 720) && this.dentro === null ? 'noche' : 'dia');
     }
+    this.relojMinimapa -= dt;
+    if (this.relojMinimapa <= 0 && this.local) { this.relojMinimapa = 250; this.minimapa.pintar(this.datosMinimapa()); }
     if (this.mapa?.abierto) {
       this.relojMapa -= dt;
       if (this.relojMapa <= 0) { this.relojMapa = 400; this.mapa.actualizar(this.datosMapa()); }

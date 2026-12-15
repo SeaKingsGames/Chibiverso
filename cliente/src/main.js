@@ -78,7 +78,7 @@ function alternarMapa(abrir = !mapa.abierto) {
   hud.alternarCrafteo(false); hud.alternarMochila(false); menu.cerrar();
   mapa.abrir(e.datosMapa());
 }
-document.getElementById('boton-mapa').addEventListener('click', () => alternarMapa());
+document.getElementById('minimapa').addEventListener('click', () => alternarMapa(true));
 document.getElementById('cerrar-mapa').addEventListener('click', () => alternarMapa(false));
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || !juego) return;

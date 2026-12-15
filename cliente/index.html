@@ -23,11 +23,14 @@
 
   <div id="hud" hidden>
     <div class="columna-izq">
-    <div class="stats">
-      <div class="stat" data-stat="vida"><img src="/arte/iconos/vida.svg" alt="Vida"><div class="barra"><i></i></div><b>100</b></div>
-      <div class="stat" data-stat="comida"><img src="/arte/iconos/comida.svg" alt="Comida"><div class="barra"><i></i></div><b>100</b></div>
-      <div class="stat" data-stat="agua"><img src="/arte/iconos/agua.svg" alt="Agua"><div class="barra"><i></i></div><b>100</b></div>
-      <div class="stat" data-stat="oxigeno" hidden><img src="/arte/iconos/oxigeno.svg" alt="Oxígeno"><div class="barra"><i></i></div><b>100</b></div>
+    <div class="esquina">
+      <button class="minimapa" id="minimapa" type="button" aria-label="Abrir el mapa (tecla M)"><canvas id="minimapa-lienzo" width="192" height="192"></canvas></button>
+      <div class="stats">
+        <div class="stat" data-stat="vida" role="img" aria-label="Vida 100"><span class="dentro"><img src="/arte/iconos/vida.svg" alt=""><b>100</b></span></div>
+        <div class="stat" data-stat="comida" role="img" aria-label="Comida 100"><span class="dentro"><img src="/arte/iconos/comida.svg" alt=""><b>100</b></span></div>
+        <div class="stat" data-stat="agua" role="img" aria-label="Agua 100"><span class="dentro"><img src="/arte/iconos/agua.svg" alt=""><b>100</b></span></div>
+        <div class="stat" data-stat="oxigeno" role="img" aria-label="Oxígeno 100" hidden><span class="dentro"><img src="/arte/iconos/oxigeno.svg" alt=""><b>100</b></span></div>
+      </div>
     </div>
     <div class="efectos-hud" id="efectos-hud" aria-live="polite"></div>
     </div>
@@ -63,7 +66,6 @@
         <div class="menu-botones">
           <button id="boton-mochila" class="menu-boton" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 9 Q11 4 16 4 Q21 4 21 9" fill="none" stroke="#2b1d2e" stroke-width="3"/><rect x="6" y="8" width="20" height="20" rx="6" fill="#c98a4b" stroke="#2b1d2e" stroke-width="2.5"/><rect x="10" y="17" width="12" height="8" rx="2.5" fill="#e2b37a" stroke="#2b1d2e" stroke-width="2.2"/><path d="M6 15 L26 15" stroke="#2b1d2e" stroke-width="2.2"/></svg><span>Mochila</span><small>I</small></button>
           <button id="boton-craftear" class="menu-boton" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25 L19 13" stroke="#2b1d2e" stroke-width="7" stroke-linecap="round"/><path d="M7 25 L19 13" stroke="#a8693a" stroke-width="3" stroke-linecap="round"/><path d="M15 6 L22 4 L28 10 L26 17 Z" fill="#b9c3cf" stroke="#2b1d2e" stroke-width="2.5" stroke-linejoin="round"/></svg><span>Craftear</span><small>C</small></button>
-          <button id="boton-mapa" class="menu-boton" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 8 L11 5 L21 8 L28 5 L28 24 L21 27 L11 24 L4 27 Z" fill="#7ccb69" stroke="#2b1d2e" stroke-width="2.5" stroke-linejoin="round"/><path d="M11 5 L11 24 M21 8 L21 27" stroke="#2b1d2e" stroke-width="2"/><path d="M15 14 L18 11 L21 14 L18 17 Z" fill="#4aa3ff" stroke="#2b1d2e" stroke-width="1.8"/></svg><span>Mapa</span><small>M</small></button>
           <button id="boton-mundos" class="menu-boton" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="#4aa3ff" stroke="#2b1d2e" stroke-width="2.5"/><path d="M8 11 C12 9 13 14 17 13 C20 12 19 8 22 8 M9 21 C12 18 15 22 18 20 C21 18 23 22 26 19" fill="none" stroke="#7ccb69" stroke-width="4" stroke-linecap="round"/><circle cx="16" cy="16" r="12" fill="none" stroke="#2b1d2e" stroke-width="2.5"/></svg><span>Mundos</span><small>N</small></button>
         </div>
         <div class="menu-lado">

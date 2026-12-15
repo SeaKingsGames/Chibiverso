@@ -175,9 +175,17 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
       ? `Fuego para ${horno.fuego} horneada${horno.fuego === 1 ? '' : 's'} más.`
       : 'Cada horneada usa fuego: 1 madera rinde 1 y 1 carbón rinde 2.';
     const ahora = performance.now();
-    const cola = horno.cola.map((c) => {
-      const r = HORNO[c.receta];
-      return `<span class="horneando" data-fin="${ahora + c.falta}"><img src="/arte/items/${r.da}.svg" alt="">${ITEMS[r.da].nombre} · <b>${Math.ceil(c.falta / 1000)} s</b></span>`;
+    // lo que se hornea seguido de la misma receta va en un solo recuadro: cuántos, cuánto falta para
+    // que salgan todos y una barrita con el que se está cocinando ahorita
+    const grupos = [];
+    for (const c of horno.cola) {
+      const g = grupos[grupos.length - 1];
+      if (g && g.receta === c.receta) { g.n++; g.fin = c.falta; } else grupos.push({ receta: c.receta, n: 1, primero: c.falta, fin: c.falta });
+    }
+    const cola = grupos.map((g, k) => {
+      const r = HORNO[g.receta];
+      const barra = k === 0 ? `<i class="progreso" data-sale="${ahora + g.primero}" data-dura="${r.segundos * 1000}"></i>` : '';
+      return `<span class="horneando"><img src="/arte/items/${r.da}.svg" alt="">${ITEMS[r.da].nombre}${g.n > 1 ? ` <em>×${g.n}</em>` : ''} · <b data-fin="${ahora + g.fin}">${Math.ceil(g.fin / 1000)} s</b>${barra}</span>`;
     }).join('');
     const listos = Object.entries(horno.listos);
     $('#horno-estado').innerHTML =
@@ -213,10 +221,13 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
   setInterval(() => {
     if (!horno || panelHorno.hidden) return;
     const ahora = performance.now();
-    for (const s of panelHorno.querySelectorAll('[data-fin]')) {
-      const falta = Math.max(0, Math.ceil((Number(s.dataset.fin) - ahora) / 1000));
-      s.querySelector('b').textContent = `${falta} s`;
-      if (falta === 0 && !pidioRefresco) { pidioRefresco = true; alRefrescarHorno(); }
+    for (const s of panelHorno.querySelectorAll('[data-fin]')) s.textContent = `${Math.max(0, Math.ceil((Number(s.dataset.fin) - ahora) / 1000))} s`;
+    // cuando sale uno, se le pregunta al servidor (para que se sume a "Listo")
+    const barra = panelHorno.querySelector('[data-sale]');
+    if (barra) {
+      const falta = Number(barra.dataset.sale) - ahora;
+      barra.style.width = `${Math.min(100, Math.max(0, 100 - (falta / Number(barra.dataset.dura)) * 100))}%`;
+      if (falta <= 0 && !pidioRefresco) { pidioRefresco = true; alRefrescarHorno(); }
     }
   }, 250);
   $('#cerrar-horno').addEventListener('click', () => alCerrarHorno());
@@ -252,11 +263,14 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
       // el oxígeno solo se ve cuando estás bajo el agua o te falta
       const ox = hud.querySelector('[data-stat="oxigeno"]');
       ox.hidden = !(s.abajo || s.oxigeno < 100);
+      const NOMBRE = { vida: 'Vida', comida: 'Comida', agua: 'Agua', oxigeno: 'Oxígeno' };
       for (const k of ['vida', 'comida', 'agua', 'oxigeno']) {
         if (s[k] === undefined) continue;
-        const el = hud.querySelector(`[data-stat="${k}"]`);
-        el.querySelector('i').style.width = `${s[k]}%`;
-        el.querySelector('b').textContent = s[k];
+        const el = hud.querySelector(`[data-stat="${k}"]`), b = el.querySelector('b');
+        if (b.textContent === String(s[k])) continue;
+        el.style.setProperty('--p', s[k]);
+        b.textContent = s[k];
+        el.setAttribute('aria-label', `${NOMBRE[k]} ${s[k]}`);
         el.classList.toggle('bajo', s[k] <= 25);
       }
     },
