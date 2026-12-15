@@ -29,6 +29,8 @@ export const Criatura = schema({
   y: t.number(),
   dir: t.int8(),
   vida: t.uint8(),
+  cria: t.boolean(),   // es una cría (más chiquita, sigue a su mamá)
+  animo: t.uint8(),    // 0 normal · 1 llora · 2 asustada · 3 gruñe o defiende
 }, 'Criatura');
 
 export const Drop = schema({

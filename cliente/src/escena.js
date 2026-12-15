@@ -6,7 +6,9 @@ import {
 import {
   TILE, CHUNK, MUNDO, VELOCIDAD, ALCANCE, ESPERA_GOLPE, CLASES, ITEMS, ESTRUCTURAS, INTERIOR,
   CRIATURAS, VELOCIDAD_PROYECTIL, esDeNoche, oscuridad, RECURSOS, TERRENO, PLANTAS, PESCA, VELOCIDAD_BARCA, BARCOS,
+  DASH, COMBO, CRIAS,
 } from '../../compartido/reglas.js';
+import { crearSangre } from './sangre.js';
 import { pintarChunk, LADO_CHUNK } from './terreno.js';
 import { dibujarInterior } from './interior.js';
 import { Personaje, PARTES, ORIGEN_Y, ESCALA, textoFlotante } from './personaje.js';
@@ -16,6 +18,9 @@ import { dibujarFondo, dibujarCamarote } from './fondo.js';
 
 const ORIGEN_OBJ = 92 / 110;      // base de rocas, arbustos y tocones
 const CHUNKS_POR_LADO = MUNDO / CHUNK;
+// color de los ojos que brillan en la oscuridad
+const COLOR_OJOS = { lobo: '#ffe066', esqueleto: '#ff3b3b', golem: '#9ff2ff', 'rey-cristal': '#d9a8ff', murcielago: '#ff5a5a', hongo: '#ffb35c', gelatina: '#a6ff8a', cangrejo: '#ff9a5a', perro: '#ff8a3b' };
+
 const ALTO_RECURSO = { arbol: 118, roca: 46, arbusto: 48, 'veta-carbon': 46, 'veta-hierro': 46, 'veta-oro': 46, 'veta-cristal': 50 };
 const ORIGEN_ESTRUCTURA = {   // base de cada dibujo
   casa: 136 / 140, cofre: 60 / 64, horno: 60 / 64, cama: 124 / 128,
@@ -92,6 +97,17 @@ export class Juego extends Phaser.Scene {
     this.dentro = null;             // en qué interior está el jugador (o null)
     this.bichos = new Map();        // criaturas: id -> Bicho
     this.ultimoAtaque = 0;
+    this.combo = 0;
+    this.sangre = crearSangre(this);
+    this.dashando = null;        // { vx, vy, resta } mientras dura el dash
+    this.ultimoDash = -1e9;
+    this.critico = false;        // vida muy baja: late el corazón y vas sangrando
+    this.relojCritico = 0; this.relojLatido = 0;
+    this.goteos = new Map();     // sid -> ms para la siguiente gota (jugadores muy heridos)
+    this.proximoAmbiente = performance.now() + 15000;
+    this.capaOjos = document.getElementById('ojos');
+    this.ojosVistos = new Map(); // id -> div de los ojos que brillan en la oscuridad
+    this.ojosFalsos = null;      // "algo te mira" entre los arbustos
     this.capaNoche = document.getElementById('noche');
     this.estiloNoche = '';
     this.horaVista = -1;
@@ -329,21 +345,27 @@ export class Juego extends Phaser.Scene {
       if (this.local) textoFlotante(this, this.local.x, this.local.y - 74, '+Agua', '#bfe6ff');
     });
     // ---------- combate ----------
-    sala.onMessage('herida', ({ id, dano, vida, max }) => {
+    sala.onMessage('herida', ({ id, dano, vida, max, fuerte }) => {
       const b = this.bichos.get(id);
       if (!b) return;
       b.herido();
       b.mostrarVida(vida, max);
-      this.sonido?.efecto('impacto');
-      if (!b.def.huye) b.enojadaHasta = performance.now() + 20000;
+      this.sonido?.efecto(fuerte ? 'fuerte' : 'impacto');
+      const lado = this.local ? Math.sign(b.x - this.local.x) || 1 : 0;
+      const alto = b.def.alto * (b.cria ? CRIAS.escala : 1);
+      if (vida > 0) this.sangre.salpicar(b.x, b.y, alto * 0.55, { tipo: b.tipo, n: fuerte ? 9 : 3 + Math.min(4, dano), fuerza: fuerte ? 1.4 : 0.9, dir: lado });
+      if (fuerte && b.x && this.local && Math.hypot(b.x - this.local.x, b.y - this.local.y) < 300) this.cameras.main.shake(90, 0.004);
+      if (!b.def.huye && !b.def.manso && !b.cria) b.enojadaHasta = performance.now() + 20000;
       if (vida <= 0) b.muriendo = true;
       textoFlotante(this, b.x, b.y - b.def.alto - 6, `-${dano}`, '#ffd2d2');
     });
     sala.onMessage('mordida', ({ a, id, dano }) => {
-      this.bichos.get(id)?.atacar();
+      const quien = this.bichos.get(id);
+      quien?.atacar();
       const pj = this.jugadores.get(a);
       if (!pj) return;
       pj.herido();
+      this.sangre.salpicar(pj.x, pj.y, 30, { tipo: 'jugador', n: 3 + Math.min(7, Math.round(dano / 2)), fuerza: dano > 10 ? 1.3 : 1, dir: quien ? Math.sign(pj.x - quien.x) || 1 : 0 });
       textoFlotante(this, pj.x, pj.y - 70, `-${dano}`, '#ff6b6b');
       if (a === sala.sessionId) { this.cameras.main.shake(110, 0.0035); this.sonido?.efecto('dolor'); }
     });
@@ -356,6 +378,22 @@ export class Juego extends Phaser.Scene {
       if (!pj) return;
       if (b) pj.dir = b.x >= pj.x ? 1 : -1;
       pj.golpear();
+    });
+    sala.onMessage('dash', ({ quien }) => {   // otro jugador hizo dash
+      const pj = this.jugadores.get(quien);
+      if (!pj) return;
+      for (let i = 0; i < 3; i++) this.time.delayedCall(i * 45, () => pj.estela());
+      this.polvo(pj.x, pj.y);
+    });
+    sala.onMessage('esquivo', ({ a }) => {
+      const pj = this.jugadores.get(a);
+      if (!pj) return;
+      textoFlotante(this, pj.x, pj.y - 70, '¡Esquivado!', '#bfe6ff');
+      if (a === sala.sessionId) this.sonido?.efecto('esquivo');
+    });
+    sala.onMessage('miedo', ({ texto }) => {
+      this.hud.aviso(texto, 4200);
+      this.sonido?.efecto('grunido');
     });
     sala.onMessage('disparo', ({ quien, id, proyectil }) => {
       const pj = this.jugadores.get(quien), b = this.bichos.get(id);
@@ -419,7 +457,8 @@ export class Juego extends Phaser.Scene {
 
   esPeligroso(b) {
     const a = b.def.agresivo;
-    return a === 'siempre' || (a === 'noche' && esDeNoche(this.sala.state.hora ?? 720)) || b.enojadaHasta > performance.now();
+    if (b.cria) return false;
+    return a === 'siempre' || (a === 'noche' && esDeNoche(this.sala.state.hora ?? 720)) || b.enojadaHasta > performance.now() || b.animo === 3;
   }
 
   // Oscurece de noche dejando luz alrededor de tu personaje. Es una capa encima del juego.
@@ -436,6 +475,7 @@ export class Juego extends Phaser.Scene {
     if (enLaCueva) { osc = zona === 'c' ? 0.9 : 0.94; r1 = luz ? 80 : 26; r2 = luz ? 290 : 115; }
     else if (abajo) { osc = zona === 'm' ? 0.6 : 0.45; r1 = luz ? 110 : 70; r2 = luz ? 340 : 260; }
     else if (!enCasa && this.local) { osc = oscuridad(hora) * 0.8; if (luz) { r1 = 90; r2 = 300; } }
+    this.luz = { osc, r1, r2, zona, enCasa };
     let estilo = 'o0';
     if (osc > 0.01) {
       const cam = this.cameras.main, z = cam.zoom / this.dpr;
@@ -451,6 +491,111 @@ export class Juego extends Phaser.Scene {
       this.capaNoche.style.opacity = '0';
     }
     this.estiloNoche = estilo;
+  }
+
+  // Ojos que brillan en la oscuridad: los bichos peligrosos que están fuera de tu luz.
+  // A veces, de noche, "algo" te mira desde lejos y se va.
+  pintarOjos() {
+    const luz = this.luz, vistos = new Set();
+    if (this.local && luz && luz.osc > 0.35 && !luz.enCasa && luz.zona !== 'm' && luz.zona !== 'b') {
+      const cam = this.cameras.main, z = cam.zoom / this.dpr;
+      for (const b of this.bichos.values()) {
+        if (b.muriendo || b.def.acuatico || !this.esPeligroso(b)) continue;
+        const d = Math.hypot(b.x - this.local.x, b.y - this.local.y);
+        const borde = Math.max(luz.r1 * 1.6, luz.r2 * 0.8);   // donde ya casi no se ve
+        if (d < borde || d > 520) continue;
+        vistos.add(b.id);
+        const alto = b.def.alto * (b.cria ? CRIAS.escala : 1);
+        this.ponerOjos(b.id, (b.x - cam.worldView.x) * z, (b.y - alto * 0.72 - cam.worldView.y) * z, z, COLOR_OJOS[b.tipo] ?? '#ff3b3b', Math.min(1, (d - borde) / 60));
+      }
+      // algo te mira
+      const ahora = performance.now();
+      if (!this.ojosFalsos && luz.osc > 0.5 && Math.random() < 0.0012) {
+        const ang = Math.random() * Math.PI * 2, r = 190 + Math.random() * 120;
+        this.ojosFalsos = { x: this.local.x + Math.cos(ang) * r, y: this.local.y + Math.sin(ang) * r * 0.7 - 20, hasta: ahora + 2600 };
+        if (Math.random() < 0.5) this.sonido?.efecto('crujido');
+      }
+      if (this.ojosFalsos) {
+        const f = this.ojosFalsos;
+        if (ahora > f.hasta || Math.hypot(f.x - this.local.x, f.y - this.local.y) < luz.r2 * 0.9) this.ojosFalsos = null;
+        else { vistos.add('falsos'); this.ponerOjos('falsos', (f.x - cam.worldView.x) * z, (f.y - cam.worldView.y) * z, z, '#ffe27a', Math.min(1, (f.hasta - ahora) / 500)); }
+      }
+    }
+    for (const [id, el] of this.ojosVistos) if (!vistos.has(id)) { el.remove(); this.ojosVistos.delete(id); }
+  }
+
+  ponerOjos(id, x, y, z, color, opacidad) {
+    let el = this.ojosVistos.get(id);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'ojos';
+      el.innerHTML = '<i></i><i></i>';
+      el.style.animationDelay = `${-Math.random() * 4}s`;
+      this.capaOjos.appendChild(el);
+      this.ojosVistos.set(id, el);
+    }
+    el.style.setProperty('--c', color);
+    el.style.setProperty('--t', `${Math.max(3, Math.round(4 * z))}px`);
+    el.style.setProperty('--sep', `${Math.round(5 * z)}px`);
+    el.style.opacity = opacidad.toFixed(2);
+    el.style.transform = `translate(${Math.round(x - 7 * z)}px, ${Math.round(y)}px)`;
+  }
+
+  // Sonidos que no sabes de dónde vienen: de noche afuera y siempre en las cuevas.
+  ambiente() {
+    const ahora = performance.now(), luz = this.luz;
+    if (ahora < this.proximoAmbiente || !luz || luz.enCasa) return;
+    this.proximoAmbiente = ahora + 16000 + Math.random() * 26000;
+    if (luz.zona === 'c' || luz.zona === 'p' || luz.zona === 'a') {
+      this.sonido?.efecto(['goteo', 'goteo', 'susurro', 'crujido'][Math.floor(Math.random() * 4)]);
+    } else if (!luz.zona && luz.osc > 0.4) {
+      this.sonido?.efecto(['ulular', 'aullido', 'crujido', 'ulular'][Math.floor(Math.random() * 4)]);
+    }
+  }
+
+  // Vida muy baja: pantalla roja que late, colores apagados y el corazón se oye.
+  revisarCritico(dt) {
+    const vida = this.sala.state.jugadores.get(this.sala.sessionId)?.vida ?? 100;
+    const critico = vida > 0 && vida <= 10;
+    if (critico !== this.critico) { this.critico = critico; document.body.classList.toggle('critico', critico); }
+    if (!critico) return;
+    this.relojLatido -= dt;
+    if (this.relojLatido <= 0) { this.relojLatido = 950; this.sonido?.efecto('latido'); }
+  }
+
+  // Dash: avanza rápido hacia donde caminas (o hacia donde miras), con siluetas atrás.
+  dash() {
+    const yo = this.local;
+    const ahora = performance.now();
+    if (!yo || this.dashando || yo.enBarca || this.colocando || ahora - this.ultimoDash < DASH.espera) return;
+    if ((this.sala.state.jugadores.get(this.sala.sessionId)?.vida ?? 0) <= 0) return;
+    let { x, y } = this.controles.leer();
+    if (!x && !y) { x = this.mirada.x || yo.dir; y = this.mirada.y; }
+    const d = Math.hypot(x, y) || 1;
+    this.ultimoDash = ahora;
+    this.dashando = { vx: x / d, vy: y / d, resta: DASH.duracion, estela: 0 };
+    this.sala.send('dash');
+    this.sonido?.efecto('dash');
+    this.polvo(yo.x, yo.y);
+  }
+
+  moverDash(yo, dt) {
+    const dd = this.dashando, paso = DASH.distancia * Math.min(dt, dd.resta) / DASH.duracion;
+    const [nx, ny] = this.mundo.mover(yo.x, yo.y, dd.vx * paso, dd.vy * paso, this.agotados, this.bloqueadas, false);
+    yo.mov = true;
+    yo.x = nx; yo.y = ny;
+    if (Math.abs(dd.vx) > 0.2) yo.dir = dd.vx > 0 ? 1 : -1;
+    dd.estela -= dt;
+    if (dd.estela <= 0) { dd.estela = 40; yo.estela(); }
+    dd.resta -= dt;
+    if (dd.resta <= 0) this.dashando = null;
+  }
+
+  polvo(x, y) {
+    for (let i = 0; i < 5; i++) {
+      const c = this.add.circle(x + (Math.random() - 0.5) * 16, y - 2, 4 + Math.random() * 4, 0xe9dcc4, 0.85).setDepth(y - 1);
+      this.tweens.add({ targets: c, x: c.x + (Math.random() - 0.5) * 30, y: c.y - 6 - Math.random() * 8, scale: 0.2, alpha: 0, duration: 380 + Math.random() * 200, onComplete: () => c.destroy() });
+    }
   }
 
   // ---------- construcciones ----------
@@ -1207,7 +1352,7 @@ export class Juego extends Phaser.Scene {
       const alc = CLASES[this.local.clase].ataque.alcance + 12;
       let pegado = null, pegadoD = Math.min(64, alc);
       for (const b of this.bichos.values()) {
-        if (b.muriendo || b.def.intocable || !this.esPeligroso(b)) continue;
+        if (b.muriendo || !this.esPeligroso(b)) continue;
         const d = Math.hypot(b.x - x, b.y - y);
         if (d < pegadoD) { pegado = b; pegadoD = d; }
       }
@@ -1220,13 +1365,19 @@ export class Juego extends Phaser.Scene {
     const at = CLASES[this.local.clase].ataque;
     let bicho = null, bichoD = Infinity, lejana = null, lejanaD = Infinity;
     for (const b of this.bichos.values()) {
-      if (b.muriendo || b.def.intocable) continue;
+      if (b.muriendo) continue;
       const d = Math.hypot(b.x - x, b.y - y);
       if (d > at.alcance + 12) continue;
-      if (d <= 70 || this.esPeligroso(b)) { if (d < bichoD) { bicho = b; bichoD = d; } }
+      // los animales tranquilos (y las crías) van después de árboles y rocas: atacarlos es tu decisión
+      const tranquilo = !this.esPeligroso(b) && (b.cria || b.def.manso || b.def.huye || b.def.sigue);
+      if ((d <= 70 && !tranquilo) || this.esPeligroso(b)) { if (d < bichoD) { bicho = b; bichoD = d; } }
       else if (d < lejanaD) { lejana = b; lejanaD = d; }
     }
-    const apuntar = (b) => ({ tipo: herrMano === 'lana' && b.tipo === 'oveja' ? 'trasquilar' : 'atacar', bicho: b, x: b.x, y: b.y, alto: b.def.alto + 10 });
+    const apuntar = (b) => ({
+      tipo: herrMano === 'lana' && b.tipo === 'oveja' && !b.cria ? 'trasquilar' : 'atacar',
+      cazar: !this.esPeligroso(b) && !b.def.mascota && b.def.suelta.length > 0,
+      bicho: b, x: b.x, y: b.y, alto: b.def.alto * (b.cria ? CRIAS.escala : 1) + 10,
+    });
     if (bicho) return apuntar(bicho);
     if (enBarca) {   // en el agua: pescar, atacar lo que nade cerca o bajar a tierra
       if (lejana) return apuntar(lejana);
@@ -1278,12 +1429,18 @@ export class Juego extends Phaser.Scene {
     if (!o) return;
     const ahora = performance.now();
     if (o.tipo === 'atacar') {
+      // combo de 3 (igual que en el servidor): el 2.º y el 3.º salen más rápido; el 3.º pega más
       const at = CLASES[this.local.clase].ataque;
-      if (ahora - this.ultimoAtaque < at.espera) return;
+      const desde = ahora - this.ultimoAtaque;
+      const espera = at.espera * (this.combo === 3 ? COMBO.descanso : this.combo >= 1 ? COMBO.rapido : 1);
+      if (desde < espera) return;
+      this.combo = this.combo >= 1 && this.combo < 3 && desde <= at.espera + COMBO.ventana ? this.combo + 1 : 1;
       this.ultimoAtaque = ahora;
       this.local.dir = o.bicho.x >= this.local.x ? 1 : -1;
       this.local.golpear();
       this.sonido?.efecto('ataque');
+      if (this.combo > 1) textoFlotante(this, this.local.x + this.local.dir * 18, this.local.y - 64, this.combo === 3 ? '¡x3!' : 'x2', this.combo === 3 ? '#ffd34d' : '#fff8ec');
+      if (this.combo === 3) this.local.golpe = 1.25;
       if (at.tipo === 'lejos') this.lanzarProyectil(this.local, o.bicho, at.proyectil, at.area);
       this.sala.send('atacar', { id: o.bicho.id });
       return;
@@ -1395,8 +1552,9 @@ export class Juego extends Phaser.Scene {
     const dt = Math.min(dtReal, 50);
     const yo = this.local;
     if (yo) {
-      const v = this.controles.leer();
-      if (v.x || v.y) {
+      const v = this.dashando ? { x: 0, y: 0 } : this.controles.leer();
+      if (this.dashando) this.moverDash(yo, dt);
+      else if (v.x || v.y) {
         const paso = (yo.enBarca ? VELOCIDAD_BARCA : VELOCIDAD) * dt / 1000;
         const [nx, ny] = this.mundo.mover(yo.x, yo.y, v.x * paso, v.y * paso, this.agotados, this.bloqueadas, !!yo.enBarca);
         yo.mov = nx !== yo.x || ny !== yo.y;
@@ -1407,6 +1565,10 @@ export class Juego extends Phaser.Scene {
       } else {
         yo.mov = false;
       }
+      if (this.controles.esTactil) this.controles.dashListo(performance.now() - this.ultimoDash >= DASH.espera);
+      // con el botón apretado sigues pegando (el combo pone el ritmo)
+      if (this.controles.presionada && this.objetivo?.tipo === 'atacar') this.accion();
+      this.revisarCritico(dt);
       this.envio += dt;
       const u = this.ultimoEnvio;
       if (this.envio >= 50 && (!u || u.x !== yo.x || u.y !== yo.y || u.dir !== yo.dir || u.mov !== yo.mov)) {
@@ -1427,7 +1589,7 @@ export class Juego extends Phaser.Scene {
       }
       this.pintarMarco(o);
       const herr = o?.tipo === 'golpear' ? this.herramientaPara(o.rec.tipo) : o?.tipo === 'talarPlanta' ? this.herramientaPara('arbol') : null;
-      let etiqueta = o ? (o.tipo === 'golpear' || o.tipo === 'talarPlanta' ? (herr ? (ITEMS[herr].herramienta === 'arbol' ? 'Talar' : 'Picar') : 'Golpear') : ETIQUETA[o.tipo]) : '';
+      let etiqueta = o ? (o.tipo === 'golpear' || o.tipo === 'talarPlanta' ? (herr ? (ITEMS[herr].herramienta === 'arbol' ? 'Talar' : 'Picar') : 'Golpear') : o.cazar ? 'Cazar' : ETIQUETA[o.tipo]) : '';
       const movible = !this.colocando && this.movibleDelante();
       const quitable = movible && this.estructuras.get(movible)?.tipo !== 'casa';
       if (this.controles.esTactil && this.botonMover.hidden === !!movible) this.botonMover.hidden = !movible;
@@ -1442,13 +1604,21 @@ export class Juego extends Phaser.Scene {
       }
     }
 
-    for (const p of this.jugadores.values()) {
+    for (const [sid, p] of this.jugadores) {
       if (p !== yo) p.interpolar(dt);
       p.actualizar(dt);
+      // los muy heridos van dejando gotas
+      const vida = this.sala.state.jugadores.get(sid)?.vida ?? 100;
+      if (vida > 0 && vida <= 10 && !p.enBarca) {
+        const resta = (this.goteos.get(sid) ?? 0) - dt;
+        if (resta <= 0) { this.sangre.goteo(p.x, p.y); this.goteos.set(sid, p.mov ? 380 : 950); } else this.goteos.set(sid, resta);
+      }
     }
     for (const b of this.bichos.values()) b.actualizar(dt);
     this.pintarJefe();
     this.pintarNoche();
+    this.pintarOjos();
+    this.ambiente();
     this.sincronizarPuntos();
     const tt = this.time.now / 1000;
     for (const { c, p } of this.marcasPuntos.values()) c.y = p.y - 82 + Math.sin(tt * 3 + p.x) * 3;

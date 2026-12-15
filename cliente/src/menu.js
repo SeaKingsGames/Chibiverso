@@ -39,6 +39,9 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
     caja.checked = prendido();
     caja.addEventListener('change', () => { if (alternarAjuste() !== caja.checked) caja.checked = prendido(); });
   }
+  const cajaSangre = $('#ajuste-sangre');
+  cajaSangre.checked = localStorage.getItem('chibi-sangre') !== '0';
+  cajaSangre.addEventListener('change', () => localStorage.setItem('chibi-sangre', cajaSangre.checked ? '1' : '0'));
   function pintarLugar() {
     const donde = mundoActual ? mundoActual.nombre : 'Mundo global';
     $('#menu-mundo').textContent = `🌍 ${donde} · ${jugadores === 1 ? '1 jugador' : `${jugadores} jugadores`} aquí`;

@@ -12,7 +12,7 @@ import {
   TILE, VELOCIDAD, ALCANCE, ALCANCE_RECOGER, ESPERA_GOLPE, CASILLAS_INVENTARIO, CASILLAS_TOTALES, vaEnBarra,
   COLORES_PUNTO, MAX_PUNTOS, MUNDO, PLANTAS, TRASQUILAR, PESCA, ZONA_SIN_CONSTRUIR, VELOCIDAD_BARCA, BARCOS, CRIATURAS, JEFE, MISION, AMULETO,
   CLASES, ITEMS, RECURSOS, RECETAS, STATS, SEMILLA_POR_DEFECTO, ESTRUCTURAS, RADIO_JUGADOR,
-  VELOCIDAD_PROYECTIL, horaDelJuego, EXCAVAR, HORNO, COMBUSTIBLE, COLA_HORNO, CUEVAS,
+  VELOCIDAD_PROYECTIL, horaDelJuego, EXCAVAR, HORNO, COMBUSTIBLE, COLA_HORNO, CUEVAS, DASH, COMBO, CRIAS,
 } from '../../compartido/reglas.js';
 
 const limpiarNombre = (n) => String(n ?? '').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 16) || 'Viajero';
@@ -39,6 +39,13 @@ function inventarioValido(inv) {
     limpio[libre] = c; limpio[i] = null;
   }
   return limpio;
+}
+
+// especie -> hasta cuándo te teme; solo lo que sigue vigente
+function miedoValido(m) {
+  const r = {}, ahora = Date.now();
+  if (m && typeof m === 'object') for (const [k, v] of Object.entries(m)) if (CRIATURAS[k] && Number.isFinite(v) && v > ahora) r[k] = Math.min(v, ahora + 3600000);
+  return r;
 }
 
 function puntosValidos(lista) {
@@ -100,6 +107,7 @@ export class SalaMundo extends Room {
     this.onMessage('mover', (client, m) => this.alMover(client, m));
     this.onMessage('golpear', (client, m) => this.alGolpear(client, m));
     this.onMessage('atacar', (client, m) => this.alAtacar(client, m));
+    this.onMessage('dash', (client) => this.alDash(client));
     this.onMessage('excavar', (client) => this.alExcavar(client));
     this.onMessage('abrirHorno', (client, m) => this.alAbrirHorno(client, m));
     this.onMessage('hornear', (client, m) => this.alHornear(client, m));
@@ -140,7 +148,14 @@ export class SalaMundo extends Room {
       this.onMessage('prueba', (client, m) => {
         const j = this.state.jugadores.get(client.sessionId);
         if (Number.isInteger(m?.hora)) this.horaFija = m.hora;
-        if (j && m?.tipo) this.fauna.crear(m.tipo, j.x + (m.dx ?? 50), j.y + (m.dy ?? 0));
+        if (j && m?.tipo) { const id = this.fauna.crear(m.tipo, j.x + (m.dx ?? 50), j.y + (m.dy ?? 0)); if (m.familia) this.fauna.agregarCrias(id, true); }
+        if (j && Number.isFinite(m?.vida)) { const p = this.privado.get(client.sessionId); p.vida = m.vida; j.vida = Math.ceil(m.vida); }
+        if (j && m?.matar) {   // { tipo, cria }: el más cercano de ese tipo
+          let mejor = null, md = Infinity;
+          for (const b of this.fauna.bichos.values()) if (b.tipo === m.matar.tipo && !!b.cria === !!m.matar.cria) { const d = Math.hypot(b.x - j.x, b.y - j.y); if (d < md) { md = d; mejor = b; } }
+          if (mejor) this.fauna.danar(mejor.id, 999, client.sessionId);
+        }
+        if (m?.crecerCrias) for (const b of this.fauna.bichos.values()) if (b.cria) b.creceAdulto = 0;
         if (m?.sinFauna) this.fauna.revisarPoblacion = () => {};
         if (Number.isFinite(m?.ir?.x) && Number.isFinite(m?.ir?.y)) this.teletransportar(client, m.ir.x, m.ir.y);
         if (m?.crecer) { for (const pl of this.plantas.values()) pl.plantada -= 3600000; this.proximoCrecer = 0; }
@@ -183,7 +198,9 @@ export class SalaMundo extends Room {
       id,
       inv: inventarioValido(g?.inv),
       presupuesto: VELOCIDAD * 0.5,   // px que puede avanzar (anti velocidad)
-      ultimoGolpe: 0, ultimoBeber: 0, ultimoAtaque: 0,
+      ultimoGolpe: 0, ultimoBeber: 0, ultimoAtaque: 0, combo: 0,
+      ultimoDash: 0, dashHasta: 0, dashExtra: 0, invulnerable: 0,
+      miedo: miedoValido(g?.miedo),   // especie -> hasta cuándo te teme (mataste crías o mascotas)
       equipado: Number.isInteger(g?.equipado) ? g.equipado : -1,   // casilla de la herramienta en la mano
       puntos: puntosValidos(g?.puntos),   // puntos de referencia del mapa
       cama: typeof g?.cama === 'string' ? g.cama : null,   // cama donde reapareces
@@ -221,7 +238,7 @@ export class SalaMundo extends Room {
     try {
       this.datos.guardar(p.id, {
         v: 1, nombre: j.nombre, clase: j.clase, x: j.x, y: j.y,
-        vida: Math.max(1, p.vida), comida: p.comida, agua: p.agua, inv: p.inv, equipado: p.equipado, saqueados: [...p.saqueados], puntos: p.puntos, cama: p.cama, barca: !!j.barca, mision: p.mision,
+        vida: Math.max(1, p.vida), comida: p.comida, agua: p.agua, inv: p.inv, equipado: p.equipado, saqueados: [...p.saqueados], puntos: p.puntos, cama: p.cama, barca: !!j.barca, mision: p.mision, miedo: p.miedo,
       });
     } catch (e) {
       console.error('No se pudo guardar', p.id, e);
@@ -267,8 +284,11 @@ export class SalaMundo extends Room {
     if (!j || !p || !m || !Number.isFinite(m.x) || !Number.isFinite(m.y)) return;
     const dist = Math.hypot(m.x - j.x, m.y - j.y);
     const libre = j.barca ? this.mundo.posicionAgua(m.x, m.y) : this.mundo.posicionLibre(m.x, m.y, this.state.agotados, this.bloqueadas);
-    if (dist <= p.presupuesto + 2 && libre) {
-      p.presupuesto -= dist;
+    const extra = Date.now() < p.dashHasta ? p.dashExtra : 0;   // lo que el dash deja avanzar de más
+    if (dist <= p.presupuesto + extra + 2 && libre) {
+      const usa = Math.min(dist, p.presupuesto);
+      p.presupuesto -= usa;
+      if (dist > usa) p.dashExtra = Math.max(0, p.dashExtra - (dist - usa));
       j.x = m.x; j.y = m.y;
     } else if (dist > 0.5) {
       client.send('corregir', { x: j.x, y: j.y });
@@ -329,39 +349,71 @@ export class SalaMundo extends Room {
   }
 
   // ---------- combate ----------
+  // Combo de 3: el 2.º y el 3.º salen más rápido si llegan a tiempo; el 3.º pega más y empuja.
   alAtacar(client, m) {
     const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
     if (!j || !p || typeof m?.id !== 'string' || p.vida <= 0) return;
     const b = this.fauna.bichos.get(m.id);
-    if (!b || enInterior(j.x, j.y) || CRIATURAS[b.tipo].intocable) return;
+    if (!b || enInterior(j.x, j.y)) return;
     const at = CLASES[j.clase].ataque;
-    const ahora = Date.now();
-    if (ahora - p.ultimoAtaque < at.espera - 60) return;   // un poco de margen por la red
+    const ahora = Date.now(), desde = ahora - p.ultimoAtaque;
+    const espera = at.espera * (p.combo === 3 ? COMBO.descanso : p.combo >= 1 ? COMBO.rapido : 1);
+    if (desde < espera - 60) return;   // un poco de margen por la red
     const d = Math.hypot(b.x - j.x, b.y - j.y);
     if (d > at.alcance + 24) return;
+    p.combo = p.combo >= 1 && p.combo < 3 && desde <= at.espera + COMBO.ventana ? p.combo + 1 : 1;
     p.ultimoAtaque = ahora;
     j.dir = b.x >= j.x ? 1 : -1;
-    const sid = client.sessionId;
-    const dano = this.contar(p.inv, 'amuleto') ? Math.round(at.dano * AMULETO.dano) : at.dano;
+    const sid = client.sessionId, fuerte = p.combo === 3;
+    let dano = this.contar(p.inv, 'amuleto') ? Math.round(at.dano * AMULETO.dano) : at.dano;
+    if (fuerte) dano = Math.round(dano * COMBO.dano);
+    const golpe = { x: j.x, y: j.y, fuerte };
     if (at.tipo === 'cerca') {
-      this.broadcast('ataco', { quien: sid, id: m.id }, { except: client });
-      this.fauna.danar(m.id, dano, sid);
+      this.broadcast('ataco', { quien: sid, id: m.id, combo: p.combo }, { except: client });
+      this.fauna.danar(m.id, dano, sid, golpe);
       return;
     }
     // lo lanzado tarda en llegar; el daño cae donde está la criatura al llegar
-    this.broadcast('disparo', { quien: sid, id: m.id, proyectil: at.proyectil }, { except: client });
+    this.broadcast('disparo', { quien: sid, id: m.id, proyectil: at.proyectil, combo: p.combo }, { except: client });
     const x0 = b.x, y0 = b.y;
     this.clock.setTimeout(() => {
       const blanco = this.fauna.bichos.get(m.id);
       const x = blanco ? blanco.x : x0, y = blanco ? blanco.y : y0;
-      if (at.area) for (const id of this.fauna.enCirculo(x, y, at.area)) this.fauna.danar(id, dano, sid);
-      else if (blanco) this.fauna.danar(m.id, dano, sid);
+      if (at.area) for (const id of this.fauna.enCirculo(x, y, at.area)) this.fauna.danar(id, dano, sid, golpe);
+      else if (blanco) this.fauna.danar(m.id, dano, sid, golpe);
     }, (d / VELOCIDAD_PROYECTIL) * 1000);
+  }
+
+  // Dash: avanza de golpe y por un instante no te pueden herir.
+  alDash(client) {
+    const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
+    if (!j || !p || p.vida <= 0 || j.barca) return;
+    const ahora = Date.now();
+    if (ahora - p.ultimoDash < DASH.espera - 80) return;
+    p.ultimoDash = ahora;
+    p.dashHasta = ahora + DASH.duracion + 450;
+    p.dashExtra = DASH.distancia + 8;
+    p.invulnerable = ahora + DASH.invulnerable + 80;
+    this.broadcast('dash', { quien: client.sessionId }, { except: client });
+  }
+
+  // Mataste crías o mascotas: esa especie te teme un rato (y los perros te gruñen).
+  alTemer(sid, esp, mascota) {
+    const p = this.privado.get(sid), c = this.clients.getById(sid);
+    if (!p) return;
+    const ahora = Date.now(), hasta = ahora + CRIAS.miedo * 1000;
+    const nuevo = !(p.miedo[esp] > ahora) || (mascota && !(p.miedo.perro > ahora));
+    p.miedo[esp] = hasta;
+    if (mascota) p.miedo.perro = hasta;
+    if (!nuevo || !c) return;
+    const plural = CRIATURAS[esp]?.plural ?? esp;
+    c.send('miedo', { texto: mascota ? (esp === 'perro' ? 'Los perros te gruñen…' : `Los ${plural} te temen y los perros te gruñen…`) : `Los ${plural} ahora te tienen miedo…` });
   }
 
   herirJugador(sid, dano, quien) {
     const j = this.state.jugadores.get(sid), p = this.privado.get(sid);
     if (!j || !p || p.vida <= 0) return;
+    if (Date.now() < p.invulnerable) { this.broadcast('esquivo', { a: sid }); return; }   // lo esquivaste con el dash
     const real = Math.max(1, Math.round(dano * (CLASES[j.clase].defensa ?? 1) * (this.contar(p.inv, 'amuleto') ? AMULETO.defensa : 1)));
     p.vida -= real;
     j.vida = Math.max(0, Math.ceil(p.vida));
@@ -699,7 +751,7 @@ export class SalaMundo extends Room {
   alTrasquilar(client, m) {
     const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
     const b = this.fauna.bichos.get(m?.id);
-    if (!j || !p || !b || b.tipo !== 'oveja' || Math.hypot(b.x - j.x, b.y - j.y) > ALCANCE + 24) return;
+    if (!j || !p || !b || b.tipo !== 'oveja' || b.cria || Math.hypot(b.x - j.x, b.y - j.y) > ALCANCE + 24) return;
     const ahora = Date.now();
     if (ahora - p.ultimoGolpe < ESPERA_GOLPE) return;
     p.ultimoGolpe = ahora;

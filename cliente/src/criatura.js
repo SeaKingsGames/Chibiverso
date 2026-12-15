@@ -1,6 +1,6 @@
 // Una criatura en pantalla. El servidor dice dónde está; aquí se suaviza el
 // movimiento y se anima según el tipo (rebota, salta, camina o aletea).
-import { CRIATURAS } from '../../compartido/reglas.js';
+import { CRIATURAS, CRIAS } from '../../compartido/reglas.js';
 import { ESCALA } from './personaje.js';
 
 const ORIGEN = 92 / 110;   // los pies quedan en (60, 92) del dibujo
@@ -20,13 +20,19 @@ export class Bicho {
     this.lanzar = 0;
     this.muriendo = false;
     this.enojadaHasta = 0;
-    this.escala = ESCALA * this.def.escala;
+    this.cria = !!c.cria;
+    this.animo = c.animo | 0;   // 0 normal · 1 llora · 2 asustada · 3 gruñe
+    this.proximaLagrima = 0;
+    this.escala = ESCALA * this.def.escala * (this.cria ? CRIAS.escala : 1);
 
-    const e = this.def.escala;
-    this.sombra = escena.add.ellipse(0, -1, 30 * e, 9 * e, 0x000000, 0.16);
+    const e = this.def.escala * (this.cria ? CRIAS.escala : 1);
+    this.sombra = escena.add.ellipse(0, -1, 30 * e, 9 * e, 0x000000, 0.22);
+    // lo que siente, arriba de la cabeza: gota de susto o marca de enojo
+    this.marca = escena.add.text(0, 0, '', { fontFamily: 'Fredoka, sans-serif', fontSize: '20px', fontStyle: '700', color: '#ff4d4d', stroke: '#2b1d2e', strokeThickness: 5 })
+      .setOrigin(0.5, 1).setResolution(2).setVisible(false);
     this.img = escena.add.image(0, 0, `bicho-${c.tipo}`).setOrigin(0.5, ORIGEN).setScale(this.escala);
     this.cuerpo = escena.add.container(0, 0, [this.img]);
-    this.raiz = escena.add.container(c.x, c.y, [this.sombra, this.cuerpo]).setAlpha(0);
+    this.raiz = escena.add.container(c.x, c.y, [this.sombra, this.cuerpo, this.marca]).setAlpha(0);
     escena.tweens.add({ targets: this.raiz, alpha: 1, duration: 400 });
     if (this.def.acuatico) this.sombra.setVisible(false);
     if (this.def.delMar) {   // el cangrejo sale del mar: salpicón y va subiendo
@@ -43,8 +49,20 @@ export class Bicho {
     if (c.tipo !== this.tipo) {   // la oveja trasquilada (o con lana otra vez) cambia de dibujo
       this.tipo = c.tipo;
       this.def = CRIATURAS[c.tipo];
-      this.escala = ESCALA * this.def.escala;
+      this.escala = ESCALA * this.def.escala * (this.cria ? CRIAS.escala : 1);
       this.img.setTexture(`bicho-${c.tipo}`);
+    }
+    if (!!c.cria !== this.cria) {   // creció
+      this.cria = !!c.cria;
+      const antes = this.escala;
+      this.escala = ESCALA * this.def.escala * (this.cria ? CRIAS.escala : 1);
+      this.escena.tweens.addCounter({ from: antes, to: this.escala, duration: 900, ease: 'Back.easeOut', onUpdate: (tw) => { this.escala = tw.getValue(); } });
+      this.sombra.setScale(this.cria ? 1 : 1 / CRIAS.escala);
+    }
+    if ((c.animo | 0) !== this.animo) {
+      this.animo = c.animo | 0;
+      if (this.animo === 3) this.escena.sonido?.efecto('grunido');
+      if (this.animo === 1 && this.cria) this.escena.sonido?.efecto('gemido');
     }
     this.objetivo.x = c.x; this.objetivo.y = c.y;
     this.dir = c.dir || 1;
@@ -126,6 +144,19 @@ export class Bicho {
       this.img.setTexture(Math.floor(this.t * 9) % 2 ? 'bicho-murcielago-2' : 'bicho-murcielago');
       y = -18 + Math.sin(this.t * 3) * 4;
     }
+    if (this.animo === 1) {   // llora: sollozos y lágrimas
+      sy *= 1 + Math.sin(this.t * 14) * 0.035;
+      giro += Math.sin(this.t * 3) * 0.05;
+      if (this.t > this.proximaLagrima) {
+        this.proximaLagrima = this.t + 0.22 + Math.random() * 0.2;
+        this.escena.sangre?.lagrima(this.x, this.y, this.def.alto * this.escala / (ESCALA * this.def.escala), this.dir);
+      }
+    } else if (this.animo === 3) {   // gruñe: tiembla
+      x += Math.sin(this.t * 40) * 1.2;
+    }
+    const marca = this.animo === 2 ? '💧' : this.animo === 3 ? '!' : '';
+    if (this.marca.text !== marca) this.marca.setText(marca).setVisible(!!marca);
+    if (marca) this.marca.setPosition(0, -this.def.alto * (this.cria ? CRIAS.escala : 1) - 6 + Math.sin(this.t * 6) * 2);
     if (this.lanzar > 0) {   // se lanza hacia adelante al atacar
       x += Math.sin(Math.PI * (1 - this.lanzar)) * 9 * this.dir;
       this.lanzar = Math.max(0, this.lanzar - dt / 220);
@@ -136,9 +167,24 @@ export class Bicho {
     if (this.barra) this.barra.setPosition(this.x, this.y - this.def.alto - 12);
   }
 
-  // Al morir hace "puf"; si solo se aleja, se desvanece.
+  // Al morir: los que sangran caen de lado y se desvanecen sobre un charco;
+  // los de hueso, cristal o baba se deshacen en "puf". Si solo se aleja, se desvanece.
   morir() {
     const { escena } = this;
+    const alto = this.def.alto * (this.cria ? CRIAS.escala : 1);
+    const mat = escena.sangre?.material(this.tipo);
+    if (escena.sangre && mat?.mancha && mat.color !== 0xfff8ec && !this.def.acuatico) {
+      escena.sangre.salpicar(this.x, this.y, alto * 0.5, { tipo: this.tipo, n: 10, fuerza: 1.3, charco: 9 + alto * 0.12 });
+      this.sombra.setVisible(false);
+      this.marca.setVisible(false);
+      this.raiz.setDepth(this.y - 1);
+      escena.tweens.add({ targets: this.cuerpo, rotation: this.dir * -1.45, y: -2, duration: 260, ease: 'Quad.easeIn' });
+      this.img.setTint(0xb8a8a8);
+      escena.tweens.add({ targets: this.raiz, alpha: 0, delay: 1100, duration: 900, onComplete: () => this.destruir() });
+      this.barra?.destroy(); this.barra = null;
+      return;
+    }
+    escena.sangre?.salpicar(this.x, this.y, alto * 0.5, { tipo: this.tipo, n: 9, fuerza: 1.2 });
     for (let i = 0; i < 7; i++) {
       const ang = (i / 7) * Math.PI * 2;
       const c = escena.add.circle(this.x, this.y - this.def.alto / 2, 5 + Math.random() * 4, 0xfff8ec).setStrokeStyle(3, 0x2b1d2e).setDepth(this.y + 1);

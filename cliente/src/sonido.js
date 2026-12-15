@@ -77,6 +77,18 @@ export function crearSonido() {
     retumbo: () => { tono({ f: 90, f2: 38, dur: 0.5, tipo: 'sawtooth', vol: 0.3, filtro: 500 }); ruido({ dur: 0.45, tipo: 'lowpass', f: 420, vol: 0.55 }); },
     invocar: () => arpegio([392, 370, 349, 311, 262], 0.14, 'sawtooth', 0.12),
     victoria: () => arpegio([523, 659, 784, 1047, 1319], 0.1, 'triangle', 0.22),
+    // combate y suspenso
+    dash: () => { ruido({ dur: 0.18, f: 400, f2: 2400, q: 0.8, vol: 0.32 }); tono({ f: 180, f2: 90, dur: 0.12, vol: 0.12 }); },
+    fuerte: () => { tono({ f: 140, f2: 55, dur: 0.18, tipo: 'square', vol: 0.18, filtro: 900 }); ruido({ dur: 0.12, tipo: 'lowpass', f: 900, vol: 0.45 }); },
+    esquivo: () => tono({ f: 900, f2: 1400, dur: 0.09, tipo: 'triangle', vol: 0.12 }),
+    latido: () => { tono({ f: 62, f2: 45, dur: 0.14, vol: 0.55, filtro: 220 }); tono({ f: 58, f2: 42, dur: 0.16, vol: 0.4, en: 0.22, filtro: 200 }); },
+    gemido: () => [0, 0.32, 0.7].forEach((en, i) => tono({ f: 1250 - i * 90, f2: 760 - i * 60, dur: 0.24, tipo: 'triangle', vol: 0.09, en })),
+    grunido: () => { tono({ f: 88, f2: 72, dur: 0.6, tipo: 'sawtooth', vol: 0.16, filtro: 420 }); ruido({ dur: 0.55, tipo: 'lowpass', f: 300, vol: 0.18 }); },
+    ulular: () => [0, 0.5, 0.75].forEach((en) => tono({ f: 410, f2: 360, dur: 0.32, vol: 0.07, en, ataque: 0.06 })),
+    aullido: () => { tono({ f: 330, f2: 620, dur: 0.7, tipo: 'triangle', vol: 0.06, ataque: 0.25 }); tono({ f: 620, f2: 410, dur: 1.1, tipo: 'triangle', vol: 0.06, en: 0.65, ataque: 0.1 }); },
+    crujido: () => [0, 0.13, 0.3, 0.38].forEach((en) => ruido({ dur: 0.07, tipo: 'highpass', f: 1800 + Math.random() * 1500, vol: 0.12, en })),
+    goteo: () => { tono({ f: 1500, f2: 700, dur: 0.06, vol: 0.12 }); tono({ f: 1300, f2: 600, dur: 0.05, vol: 0.06, en: 0.5 }); },
+    susurro: () => ruido({ dur: 1.6, f: 500, f2: 900, q: 3, vol: 0.09 }),
     plantar: () => { ruido({ dur: 0.08, tipo: 'lowpass', f: 500, vol: 0.35 }); tono({ f: 500, f2: 720, dur: 0.1, vol: 0.12, en: 0.05 }); },
   };
 

@@ -95,6 +95,7 @@ addEventListener('keydown', (e) => {
 const controles = crearControles({
   alAccion: () => escena()?.accion(),
   alNumero: (i) => escena()?.usar(i),
+  alDash: () => escena()?.dash(),
 });
 const dpr = Math.min(2, window.devicePixelRatio || 1);
 

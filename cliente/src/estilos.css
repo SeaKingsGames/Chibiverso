@@ -158,6 +158,20 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 .accion { position: absolute; right: 22px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 74px); width: 96px; height: 96px; border-radius: 50%; border: 4px solid var(--tinta); background: var(--boton); font-family: Fredoka, sans-serif; font-weight: 700; font-size: 17px; color: var(--tinta); pointer-events: auto; touch-action: none; box-shadow: 0 5px 0 var(--tinta); }
 .accion:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--tinta); }
 .accion.apagado { opacity: .5; }
+.dash { position: absolute; right: 132px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 70px); width: 58px; height: 58px; border-radius: 50%; border: 4px solid var(--tinta); background: #bfe6ff; pointer-events: auto; touch-action: none; box-shadow: 0 4px 0 var(--tinta); display: grid; place-items: center; padding: 0; }
+.dash svg { width: 28px; height: 28px; }
+.dash:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--tinta); }
+.dash.recargando { opacity: .45; }
+/* ---------- ambiente: contraste, viñeta, ojos en la oscuridad y vida crítica ---------- */
+#juego canvas { filter: contrast(1.08) saturate(1.06); transition: filter .6s; }
+body.critico #juego canvas { filter: contrast(1.14) saturate(.35) brightness(.92); }
+#vineta { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 48%, rgba(18, 8, 26, 0) 52%, rgba(18, 8, 26, .38) 100%); transition: background .6s; }
+body.critico #vineta { background: radial-gradient(ellipse at 50% 48%, rgba(120, 0, 18, 0) 38%, rgba(120, 0, 18, .62) 100%); animation: pulso-critico .95s ease-in-out infinite; }
+@keyframes pulso-critico { 0%, 100% { opacity: .7; } 25% { opacity: 1; } 45% { opacity: .78; } 60% { opacity: .95; } }
+#ojos { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.ojos { position: absolute; left: 0; top: 0; display: flex; gap: var(--sep, 6px); transition: opacity .4s; will-change: transform; }
+.ojos i { width: var(--t, 5px); height: var(--t, 5px); border-radius: 50%; background: var(--c, #ff3b3b); box-shadow: 0 0 6px 2px var(--c, #ff3b3b); animation: parpadeo 4.5s infinite; }
+@keyframes parpadeo { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 
 /* ---------- avisos ---------- */
 #aviso { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); pointer-events: none; font-family: Fredoka, sans-serif; font-size: 20px; font-weight: 600; background: var(--crema); border: 3px solid var(--tinta); border-radius: 14px; padding: 8px 16px; opacity: 0; transition: opacity .25s; text-align: center; max-width: 90vw; }
@@ -181,6 +195,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
   .estado { margin-top: 4px; min-height: 18px; }
   .joystick { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 6px); left: max(18px, env(safe-area-inset-left)); width: 116px; height: 116px; }
   .accion { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 10px); right: max(18px, env(safe-area-inset-right)); width: 88px; height: 88px; }
+  .dash { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 8px); right: calc(max(18px, env(safe-area-inset-right)) + 100px); width: 54px; height: 54px; }
   .stats { padding: 5px 8px; gap: 3px; }
   .columna-izq { left: max(10px, env(safe-area-inset-left)); gap: 4px; }
       #quitar { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 82px); }

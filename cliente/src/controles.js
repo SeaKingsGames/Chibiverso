@@ -1,6 +1,7 @@
 // Teclado en PC y joystick + botón en celular. Devuelve un vector de -1 a 1.
-export function crearControles({ alAccion, alNumero }) {
+export function crearControles({ alAccion, alNumero, alDash }) {
   const teclas = new Set();
+  let presionada = false;   // el botón de acción sigue apretado (para seguir pegando)
   const vector = { x: 0, y: 0 };
   const tactil = { x: 0, y: 0, activo: false };
 
@@ -8,12 +9,17 @@ export function crearControles({ alAccion, alNumero }) {
     if (e.target instanceof HTMLInputElement) return;
     const k = e.key.toLowerCase();
     teclas.add(k);
-    if ((k === ' ' || k === 'e') && !e.repeat) { e.preventDefault(); alAccion(); }
+    if ((k === ' ' || k === 'e') && !e.repeat) { e.preventDefault(); presionada = true; alAccion(); }
+    if (k === 'shift' && !e.repeat) alDash();
     if (/^[0-9]$/.test(k) && !e.repeat) alNumero(k === '0' ? 9 : Number(k) - 1);
     if (k.startsWith('arrow') || k === ' ') e.preventDefault();
   });
-  addEventListener('keyup', (e) => teclas.delete(e.key.toLowerCase()));
-  addEventListener('blur', () => teclas.clear());
+  addEventListener('keyup', (e) => {
+    const k = e.key.toLowerCase();
+    teclas.delete(k);
+    if (k === ' ' || k === 'e') presionada = false;
+  });
+  addEventListener('blur', () => { teclas.clear(); presionada = false; });
 
   const esTactil = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
   if (esTactil) {
@@ -39,11 +45,16 @@ export function crearControles({ alAccion, alNumero }) {
     base.addEventListener('pointerup', soltar);
     base.addEventListener('pointercancel', soltar);
     const boton = document.getElementById('accion');
-    boton.addEventListener('pointerdown', (e) => { e.preventDefault(); alAccion(); });
+    boton.addEventListener('pointerdown', (e) => { e.preventDefault(); presionada = true; alAccion(); });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) boton.addEventListener(ev, () => { presionada = false; });
+    document.getElementById('dash').addEventListener('pointerdown', (e) => { e.preventDefault(); alDash(); });
   }
 
   return {
     esTactil,
+    get presionada() { return presionada; },
+    // el botón de dash se apaga mientras recarga
+    dashListo(listo) { const b = document.getElementById('dash'); if (b.classList.contains('recargando') === listo) b.classList.toggle('recargando', !listo); },
     leer() {
       if (tactil.activo) { vector.x = tactil.x; vector.y = tactil.y; return vector; }
       let x = 0, y = 0;

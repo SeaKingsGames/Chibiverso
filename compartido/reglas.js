@@ -183,18 +183,22 @@ export const VELOCIDAD_BARCA = 190;
 // huye: escapa de los jugadores · vision: px a los que te ve · dano/alcance/espera: su ataque
 // suelta: [item, mínimo, máximo] · escala: tamaño del dibujo · solo de noche: murciélago
 export const CRIATURAS = {
-  conejo:     { nombre: 'Conejito', vida: 3, velocidad: 75, huye: true, suelta: [['carne', 1, 2]], escala: 0.85, alto: 30 },
+  // crias: [mín, máx] de crías con las que aparece · protege: ataca a quien lastime a sus crías
+  // mascota: matarla hace que los perros te gruñan · plural: para los avisos
+  conejo:     { nombre: 'Conejito', plural: 'conejos', vida: 3, velocidad: 75, huye: true, crias: [1, 3], suelta: [['carne', 1, 2]], escala: 0.85, alto: 30 },
   gelatina:   { nombre: 'Gelatina', vida: 6, velocidad: 42, agresivo: 'noche', vision: 150, dano: 6, alcance: 24, espera: 1100, suelta: [['gel', 1, 2]], escala: 0.9, alto: 34 },
   hongo:      { nombre: 'Hongo gruñón', vida: 9, velocidad: 52, agresivo: 'siempre', vision: 125, dano: 9, alcance: 26, espera: 1250, suelta: [['seta', 1, 2], ['gel', 0, 1]], escala: 1, alto: 46 },
-  oveja:      { nombre: 'Oveja', vida: 4, velocidad: 46, manso: true, suelta: [['carne', 1, 2], ['lana', 1, 1]], escala: 0.95, alto: 40 },
-  'oveja-pelada': { nombre: 'Oveja', vida: 4, velocidad: 52, manso: true, suelta: [['carne', 1, 2]], escala: 0.9, alto: 34 },
-  // animales que solo dan vida: no se pueden atacar
-  perro:      { nombre: 'Perrito', vida: 5, velocidad: 72, manso: true, intocable: true, sigue: true, suelta: [], escala: 0.9, alto: 36 },
-  gato:       { nombre: 'Gatito', vida: 5, velocidad: 60, manso: true, intocable: true, suelta: [], escala: 0.85, alto: 32 },
-  pajaro:     { nombre: 'Pajarito', vida: 2, velocidad: 130, huye: true, intocable: true, suelta: [], escala: 0.7, alto: 26 },
-  pececito:   { nombre: 'Pececito', vida: 2, velocidad: 50, manso: true, intocable: true, suelta: [], escala: 0.7, alto: 30 },
+  oveja:      { nombre: 'Oveja', plural: 'ovejas', vida: 4, velocidad: 46, manso: true, crias: [1, 2], suelta: [['carne', 1, 2], ['lana', 1, 1]], escala: 0.95, alto: 40 },
+  'oveja-pelada': { nombre: 'Oveja', plural: 'ovejas', vida: 4, velocidad: 52, manso: true, suelta: [['carne', 1, 2]], escala: 0.9, alto: 34 },
+  // mascotas: no dan nada; tú decides. Si le hacen daño a sus crías, defienden.
+  perro:      { nombre: 'Perrito', plural: 'perros', vida: 5, velocidad: 72, manso: true, mascota: true, sigue: true, protege: true, crias: [1, 2],
+    vision: 170, dano: 4, alcance: 24, espera: 1100, suelta: [], escala: 0.9, alto: 36 },
+  gato:       { nombre: 'Gatito', plural: 'gatos', vida: 5, velocidad: 60, manso: true, mascota: true, crias: [1, 2], suelta: [], escala: 0.85, alto: 32 },
+  pajaro:     { nombre: 'Pajarito', plural: 'pájaros', vida: 2, velocidad: 130, huye: true, suelta: [['carne', 0, 1]], escala: 0.7, alto: 26 },
+  pececito:   { nombre: 'Pececito', plural: 'pececitos', vida: 2, velocidad: 50, manso: true, suelta: [['pez-mar', 0, 1]], escala: 0.7, alto: 30 },
   // los lobos cazan ovejas y conejos; de noche también a ti
-  lobo:       { nombre: 'Lobo', vida: 8, velocidad: 84, agresivo: 'noche', vision: 170, dano: 7, alcance: 26, espera: 1000, caza: ['oveja', 'oveja-pelada', 'conejo'], danoPresa: 3, suelta: [['carne', 1, 2]], escala: 1, alto: 40 },
+  lobo:       { nombre: 'Lobo', plural: 'lobos', vida: 8, velocidad: 84, agresivo: 'noche', vision: 170, dano: 7, alcance: 26, espera: 1000, caza: ['oveja', 'oveja-pelada', 'conejo'], danoPresa: 3,
+    protege: true, crias: [1, 2], suelta: [['carne', 1, 2]], escala: 1, alto: 40 },
   esqueleto:  { nombre: 'Esqueleto', vida: 12, velocidad: 60, agresivo: 'siempre', vision: 190, dano: 12, alcance: 28, espera: 1100, suelta: [['hueso', 1, 2]], escala: 1, alto: 54 },
   // del mar
   tiburon:    { nombre: 'Tiburón', vida: 10, velocidad: 96, agresivo: 'siempre', vision: 230, dano: 8, alcance: 30, espera: 1600, acuatico: true, suelta: [['pez-mar', 2, 3]], escala: 1, alto: 30 },
@@ -206,6 +210,16 @@ export const CRIATURAS = {
     suelta: [['gema-rey', 1, 1], ['lingote-oro', 2, 4], ['cristal', 2, 4]], escala: 2, alto: 120 },
   murcielago: { nombre: 'Murciélago', vida: 4, velocidad: 92, agresivo: 'siempre', vision: 210, dano: 5, alcance: 26, espera: 900, suelta: [['gel', 0, 1]], escala: 0.9, alto: 60, noche: true },
 };
+// Crías: siguen a su mamá y a los `crece` segundos son adultas. vida: parte de la vida del adulto.
+// Si alguien mata a una cría o a una mascota, esa especie le tiene miedo `miedo` segundos.
+export const CRIAS = { probabilidad: 0.7, escala: 0.6, vida: 0.4, crece: 360, llora: 6, miedo: 300 };
+
+// Dash: distancia en px, duración en ms, espera entre dashes y tiempo sin recibir daño.
+export const DASH = { distancia: 100, duracion: 150, espera: 900, invulnerable: 230 };
+// Combo de 3: el 2.º y 3.º golpe salen más rápido (rapido × espera) si llegan a tiempo (ventana ms);
+// el 3.º pega más (dano ×), empuja (px) y aturde (ms); después hay que esperar un poco más (descanso ×).
+export const COMBO = { ventana: 500, rapido: 0.7, dano: 1.6, empuje: 38, aturde: 450, descanso: 1.3 };
+
 // Aparecen alrededor de cada jugador, fuera de la pantalla, y se van cuando nadie está cerca.
 // En casillas. zonaSegura: alrededor del punto de aparición no entran las agresivas.
 export const POBLACION = { radio: 24, cercaMin: 15, cercaMax: 22, lejos: 38, dia: 7, noche: 11, zonaSegura: 10, maximo: 160, cueva: 5, fondo: 7, tiburones: 2 };

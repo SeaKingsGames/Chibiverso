@@ -75,6 +75,18 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
 - **Combate por clase.** `CLASES[...].ataque`: guerrero golpea fuerte y recibe menos daño, arquero dispara
   lejos, mago lanza magia que pega en área, científica lanza frascos en área y la sanadora cura el doble
   con pociones (y también a quien esté cerca). El daño lo decide el servidor.
+  **Combo de 3** (`COMBO`): el 2.º y 3.º golpe salen más rápido si llegan a tiempo; el 3.º pega ×1.6,
+  empuja y aturde. Con el botón apretado sigues pegando. **Dash** (`DASH`, Shift o el botón »): avanza de
+  golpe y por un instante no te hieren (el servidor da distancia extra y tiempo sin daño; sale «¡Esquivado!»).
+- **Animales y decisiones.** Todos se pueden atacar, también perros, gatos y pájaros; los tranquilos
+  quedan después de árboles y rocas en el botón de acción («Cazar»). Conejos, ovejas, perros, gatos y
+  lobos aparecen con crías (`crias`, `CRIAS`) que siguen a su mamá y crecen. Al morir uno, sus crías
+  lloran junto a él y los demás huyen; perros y lobos (`protege`) atacan a quien lastima a sus crías. Si
+  matas crías o mascotas, esa especie te teme 5 minutos (`miedo` en el guardado) y los perros te gruñen.
+- **Sangre y suspenso** (`cliente/src/sangre.js`). Gotas y manchas que se desvanecen; huesos, cristal o
+  baba según el bicho. Con 10 de vida o menos: pantalla roja que late, colores apagados, latido y rastro
+  de gotas. De noche, los ojos de los bichos peligrosos brillan fuera de tu luz y hay sonidos lejanos.
+  La sangre se apaga en Menú → Ajustes (`chibi-sangre`).
 - **Barra y mochila.** El inventario tiene 40 casillas: 0–9 son la barra y 10–39 la mochila. En la barra
   solo va lo que se usa (`vaEnBarra` en `compartido/reglas.js`); lo que recoges va solo a donde toca.
   Los guardados viejos pasan sus materiales a la mochila al entrar.

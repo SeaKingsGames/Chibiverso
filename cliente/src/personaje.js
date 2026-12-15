@@ -61,6 +61,13 @@ export class Personaje {
   }
 
   // Parpadeo rojo al recibir daño.
+  // Silueta que se queda atrás al hacer dash.
+  estela() {
+    const g = this.escena.add.image(this.x, this.y + this.cuerpo.y, `${this.clase}-tronco`).setOrigin(0.5, ORIGEN_Y)
+      .setScale(ESCALA * this.dir, ESCALA).setTint(0xbfe6ff).setAlpha(0.5).setDepth(this.y - 1);
+    this.escena.tweens.add({ targets: g, alpha: 0, duration: 260, onComplete: () => g.destroy() });
+  }
+
   herido() {
     for (const parte of Object.values(this.partes)) parte.setTint(0xff7070);
     this.escena.time.delayedCall(150, () => { for (const parte of Object.values(this.partes)) parte.clearTint(); });

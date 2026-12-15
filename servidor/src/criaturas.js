@@ -3,9 +3,11 @@
 // está cerca, así el mundo se siente vivo donde hay gente sin gastar de más.
 import { Criatura } from './estado.js';
 import { enInterior, enCueva, enMar, enProfundo, enAbismo } from '../../compartido/mundo.js';
-import { TILE, TERRENO, CRIATURAS, POBLACION, RADIO_JUGADOR, TRASQUILAR, CAPAS, JEFE, esDeNoche } from '../../compartido/reglas.js';
+import { TILE, TERRENO, CRIATURAS, POBLACION, RADIO_JUGADOR, TRASQUILAR, CAPAS, JEFE, CRIAS, COMBO, esDeNoche } from '../../compartido/reglas.js';
 
 const T = TILE;
+const especie = (tipo) => (tipo === 'oveja-pelada' ? 'oveja' : tipo);
+const azar = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 
 export class Fauna {
   constructor(sala) {
@@ -18,23 +20,121 @@ export class Fauna {
   get noche() { return esDeNoche(this.sala.state.hora); }
 
   agresiva(b) {
-    const def = CRIATURAS[b.tipo];
-    if (def.manso || def.intocable) return false;   // ovejas, perros, gatos y pajaritos nunca atacan
+    const def = CRIATURAS[b.tipo], ahora = Date.now();
+    if (b.cria) return false;
+    if (b.protege > ahora) return true;   // defiende a sus crías o te gruñe
+    if (def.manso) return false;          // ovejas, perros y gatos no atacan por su cuenta
     // en las cuevas todas atacan
-    return b.cueva !== null || def.agresivo === 'siempre' || (def.agresivo === 'noche' && this.noche) || b.enojada > Date.now();
+    return b.cueva !== null || def.agresivo === 'siempre' || (def.agresivo === 'noche' && this.noche) || b.enojada > ahora;
   }
 
-  crear(tipo, x, y, cueva = null) {
+  // cria: { madre, familia } para crear una cría
+  crear(tipo, x, y, cueva = null, cria = null) {
     const id = 'c' + this.siguiente++;
     const def = CRIATURAS[tipo];
+    const vida = cria ? Math.max(1, Math.round(def.vida * CRIAS.vida)) : def.vida;
     const s = new Criatura();
-    s.tipo = tipo; s.x = Math.round(x); s.y = Math.round(y); s.dir = Math.random() < 0.5 ? -1 : 1; s.vida = def.vida;
+    s.tipo = tipo; s.x = Math.round(x); s.y = Math.round(y); s.dir = Math.random() < 0.5 ? -1 : 1; s.vida = vida;
+    s.cria = !!cria; s.animo = 0;
     this.sala.state.criaturas.set(id, s);
+    const ahora = Date.now();
     this.bichos.set(id, {
-      id, tipo, x, y, vida: def.vida, s, destino: null, objetivo: null, cueva,
-      quieta: Date.now() + Math.random() * 2000, enojada: 0, asustada: 0, crece: 0, proximoAtaque: 0,
+      id, tipo, x, y, vida, max: vida, s, destino: null, objetivo: null, cueva,
+      quieta: ahora + Math.random() * 2000, enojada: 0, asustada: 0, crece: 0, proximoAtaque: 0,
+      cria: !!cria, madre: cria?.madre ?? null, familia: cria?.familia ?? null, creceAdulto: cria ? ahora + CRIAS.crece * 1000 : 0,
+      llora: 0, lloraEn: null, protege: 0, aturdida: 0,
     });
     return id;
+  }
+
+  // Algunas aparecen con sus crías alrededor.
+  agregarCrias(id, siempre = false) {
+    const b = this.bichos.get(id), def = CRIATURAS[b?.tipo];
+    if (!def?.crias || (!siempre && Math.random() > CRIAS.probabilidad)) return;
+    const { mundo, state, bloqueadas } = this.sala;
+    b.familia = id;
+    const n = azar(def.crias[0], def.crias[1]);
+    for (let k = 0; k < n; k++) {
+      for (let i = 0; i < 6; i++) {
+        const x = b.x + (Math.random() - 0.5) * 44, y = b.y + (Math.random() - 0.5) * 34;
+        if (!mundo.posicionLibre(x, y, state.agotados, bloqueadas)) continue;
+        this.crear(b.tipo, x, y, b.cueva, { madre: id, familia: id });
+        break;
+      }
+    }
+  }
+
+  crecer(b) {
+    const def = CRIATURAS[b.tipo];
+    b.cria = false; b.s.cria = false; b.madre = null;
+    b.vida = b.max = def.vida; b.s.vida = def.vida;
+  }
+
+  ponerAnimo(b, a) { if (b.s.animo !== a) b.s.animo = a; }
+
+  // ¿Le tiene miedo a alguien de los que andan cerca? (mataron crías o mascotas de su especie)
+  temidoPor(b, afuera, ahora) {
+    const esp = especie(b.tipo);
+    let temido = null, dt = 8 * T;
+    for (const o of afuera) {
+      const m = this.sala.privado.get(o.sid)?.miedo;
+      if (!m || !(m[esp] > ahora)) continue;
+      const d = Math.hypot(o.j.x - b.x, o.j.y - b.y);
+      if (d < dt) { dt = d; temido = o; }
+    }
+    return temido;
+  }
+
+  // El golpe fuerte del combo empuja y deja aturdida un momento.
+  empujar(b, x, y) {
+    const def = CRIATURAS[b.tipo];
+    if (def.jefe) return;
+    const { mundo, state, bloqueadas } = this.sala;
+    const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy) || 1;
+    for (let k = 0; k < 3; k++) {
+      const [nx, ny] = mundo.mover(b.x, b.y, (dx / d) * COMBO.empuje / 3, (dy / d) * COMBO.empuje / 3, state.agotados, bloqueadas, !!def.acuatico);
+      if (enInterior(nx, ny)) break;
+      b.x = nx; b.y = ny;
+    }
+    b.s.x = Math.round(b.x); b.s.y = Math.round(b.y);
+    b.aturdida = Date.now() + COMBO.aturde;
+    b.destino = null;
+  }
+
+  // Si lastiman a una cría o a alguien de la familia: los que defienden atacan, los demás huyen.
+  alertarFamilia(b, sid, ahora) {
+    if (!b.familia) return;
+    for (const o of this.bichos.values()) {
+      if (o === b || o.familia !== b.familia || Math.hypot(o.x - b.x, o.y - b.y) > 10 * T) continue;
+      if (CRIATURAS[o.tipo].protege && !o.cria && sid) { o.protege = ahora + 15000; o.objetivo = sid; }
+      else o.asustada = ahora + 8000;
+    }
+  }
+
+  // Al morir: sus crías lloran junto a ella, la mamá grita (o ataca si defiende) y los demás de su especie huyen.
+  alMorir(b, sid, ahora) {
+    const esp = especie(b.tipo), def = CRIATURAS[b.tipo];
+    for (const o of this.bichos.values()) {
+      if (o === b || Math.hypot(o.x - b.x, o.y - b.y) > 10 * T) continue;
+      const odef = CRIATURAS[o.tipo];
+      if (b.familia && o.familia === b.familia) {
+        if (o.cria) {
+          o.llora = ahora + CRIAS.llora * 1000;
+          o.lloraEn = { x: b.x + (Math.random() - 0.5) * 16, y: b.y + (Math.random() - 0.5) * 10 };
+          o.asustada = o.llora + 9000;
+        } else if (odef.protege && sid) {
+          o.llora = ahora + 1500; o.lloraEn = { x: o.x, y: o.y };
+          o.protege = o.llora + 20000; o.objetivo = sid;
+        } else {
+          o.llora = ahora + 2500; o.lloraEn = { x: b.x, y: b.y };
+          o.asustada = o.llora + 10000;
+        }
+        o.destino = null;
+      } else if (especie(o.tipo) === esp && !odef.agresivo) {
+        o.asustada = ahora + 8000;
+      }
+    }
+    if (sid && (b.cria || def.mascota)) this.sala.alTemer(sid, esp, !!def.mascota);
   }
 
   quitar(id) {
@@ -85,7 +185,9 @@ export class Fauna {
       if (CRIATURAS[tipo].agresivo && this.enZonaSegura(x, y)) continue;
       if (afuera.some(({ j }) => Math.hypot(j.x - x, j.y - y) < POBLACION.cercaMin * T * 0.85)) continue;
       if (!mundo.posicionLibre(x, y, state.agotados, bloqueadas)) continue;
-      return this.crear(tipo, x, y);
+      const id = this.crear(tipo, x, y);
+      this.agregarCrias(id);
+      return id;
     }
     return null;
   }
@@ -172,7 +274,7 @@ export class Fauna {
       const zp = !cv && !zm && enProfundo(j.x, j.y), za = !cv && !zm && !zp && enAbismo(j.x, j.y);
       let n = 0, tiburones = 0;
       for (const b of this.bichos.values()) {
-        if (Math.hypot(j.x - b.x, j.y - b.y) >= radio) continue;
+        if (Math.hypot(j.x - b.x, j.y - b.y) >= radio || b.cria) continue;
         n++;
         if (b.tipo === 'tiburon') tiburones++;
       }
@@ -198,9 +300,19 @@ export class Fauna {
       if (!cerca || dCerca > 30 * T) continue;   // nadie cerca: se queda dormida
 
       if (b.crece && ahora >= b.crece) { b.crece = 0; b.tipo = 'oveja'; b.s.tipo = 'oveja'; }   // le volvió a crecer la lana
+      if (b.cria && ahora >= b.creceAdulto) this.crecer(b);
+      if (ahora < b.aturdida) continue;   // aturdida por el golpe fuerte del combo
       if (def.jefe) this.jefe(b, def, ahora);
       let dx = 0, dy = 0, vel = def.velocidad;
+      // los perros le gruñen (y muerden) a quien mató mascotas
+      if (b.tipo === 'perro' && !b.cria && b.protege <= ahora) {
+        const g = afuera.find((o) => this.sala.privado.get(o.sid)?.miedo?.perro > ahora && Math.hypot(o.j.x - b.x, o.j.y - b.y) < def.vision && !this.enZonaSegura(o.j.x, o.j.y));
+        if (g) { b.protege = ahora + 1500; b.objetivo = g.sid; }
+      }
       const agresiva = this.agresiva(b);
+      const temido = agresiva ? null : this.temidoPor(b, afuera, ahora);
+      this.ponerAnimo(b, b.llora > ahora ? 1 : b.protege > ahora ? 3 : temido || b.asustada > ahora ? 2 : 0);
+      const madre = b.cria && b.madre ? this.bichos.get(b.madre) : null;
       // a quién puede alcanzar: los tiburones solo a quien va en barca; los de tierra, a quien no
       let presaJ = null, dPresaJ = Infinity;
       for (const o of afuera) {
@@ -208,11 +320,20 @@ export class Fauna {
         const d = Math.hypot(o.j.x - b.x, o.j.y - b.y);
         if (d < dPresaJ) { dPresaJ = d; presaJ = o; }
       }
-      if ((def.huye || b.asustada > ahora) && dCerca < 4.5 * T) {
+      if (b.llora > ahora) {   // se queda llorando junto a quien murió
+        const d = Math.hypot(b.lloraEn.x - b.x, b.lloraEn.y - b.y);
+        if (d < 0.7 * T) continue;
+        dx = b.lloraEn.x - b.x; dy = b.lloraEn.y - b.y; vel *= 0.7; b.destino = null;
+      } else if (temido) {   // huye de quien le tiene miedo, desde más lejos y más rápido
+        dx = b.x - temido.j.x; dy = b.y - temido.j.y; vel *= 1.3; b.destino = null;
+      } else if ((def.huye || b.asustada > ahora) && dCerca < 4.5 * T) {
         dx = b.x - cerca.j.x; dy = b.y - cerca.j.y; vel *= 1.25; b.destino = null;
-      } else if (def.sigue && dCerca < 7 * T && dCerca > 2.2 * T) {   // el perrito se te acerca
+      } else if (madre && !agresiva) {   // la cría sigue a su mamá
+        const dm = Math.hypot(madre.x - b.x, madre.y - b.y);
+        if (dm > 1.6 * T) { dx = madre.x - b.x; dy = madre.y - b.y; vel = Math.max(def.velocidad, CRIATURAS[madre.tipo].velocidad) * 1.1; b.destino = null; }
+      } else if (def.sigue && !b.cria && dCerca < 7 * T && dCerca > 2.2 * T) {   // el perrito se te acerca
         dx = cerca.j.x - b.x; dy = cerca.j.y - b.y; vel *= 0.9; b.destino = null;
-      } else if (def.caza && !(agresiva && presaJ && dPresaJ < (def.vision ?? 150)) && this.cazar(b, def, ahora, seg)) {
+      } else if (def.caza && !b.cria && !(agresiva && presaJ && dPresaJ < (def.vision ?? 150)) && this.cazar(b, def, ahora, seg)) {
         continue;
       } else if (agresiva) {
         // sigue a quien la hizo enojar o al más cercano que vea; en la zona segura nadie te ataca
@@ -237,7 +358,7 @@ export class Fauna {
       if (!dx && !dy) {   // pasear
         if (ahora < b.quieta) continue;
         if (!b.destino) {
-          const ang = Math.random() * Math.PI * 2, r = (1 + Math.random() * 3) * T;
+          const ang = Math.random() * Math.PI * 2, r = (madre ? 0.3 + Math.random() * 0.8 : 1 + Math.random() * 3) * T;
           b.destino = { x: b.x + Math.cos(ang) * r, y: b.y + Math.sin(ang) * r };
         }
         dx = b.destino.x - b.x; dy = b.destino.y - b.y;
@@ -295,22 +416,27 @@ export class Fauna {
     return ids;
   }
 
-  // Devuelve true si la criatura murió.
-  danar(id, dano, sid) {
+  // Devuelve true si la criatura murió. golpe: { x, y, fuerte } de dónde vino (el fuerte empuja).
+  danar(id, dano, sid, golpe = null) {
     const b = this.bichos.get(id);
     if (!b) return false;
-    const def = CRIATURAS[b.tipo];
+    const def = CRIATURAS[b.tipo], ahora = Date.now();
     b.vida -= dano;
     b.s.vida = Math.max(0, b.vida);
-    if (def.manso) b.asustada = Date.now() + 8000;
-    else if (!def.huye) { b.enojada = Date.now() + 20000; b.objetivo = sid; }
-    this.sala.broadcast('herida', { id, dano, vida: Math.max(0, b.vida), max: def.vida });
+    if (golpe?.fuerte && b.vida > 0) this.empujar(b, golpe.x, golpe.y);
+    if (b.cria || def.manso) { b.asustada = ahora + 8000; this.alertarFamilia(b, sid, ahora); }
+    else if (!def.huye) { b.enojada = ahora + 20000; b.objetivo = sid; }
+    else this.alertarFamilia(b, sid, ahora);
+    this.sala.broadcast('herida', { id, dano, vida: Math.max(0, b.vida), max: b.max, fuerte: !!golpe?.fuerte });
     if (b.vida > 0) return false;
     if (def.jefe) this.sala.alDerrotarJefe(b);
-    for (const [item, min, max] of def.suelta) {
-      const n = min + Math.floor(Math.random() * (max - min + 1));
+    // una cría da poquito
+    const suelta = b.cria ? def.suelta.slice(0, 1).map(([item]) => [item, 0, 1]) : def.suelta;
+    for (const [item, min, max] of suelta) {
+      const n = azar(min, max);
       for (let i = 0; i < n; i++) this.sala.soltarCerca(item, b.x, b.y);
     }
+    this.alMorir(b, sid, ahora);
     this.quitar(id);
     return true;
   }
