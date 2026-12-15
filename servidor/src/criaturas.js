@@ -2,7 +2,7 @@
 // pantalla), pasean, persiguen o huyen, y sueltan cosas al morir. Se van cuando nadie
 // está cerca, así el mundo se siente vivo donde hay gente sin gastar de más.
 import { Criatura } from './estado.js';
-import { TILE, TERRENO, CRIATURAS, POBLACION, RADIO_JUGADOR, TRASQUILAR, CAPAS, JEFE, CRIAS, COMBO, esDeNoche } from '../../compartido/reglas.js';
+import { TILE, TERRENO, CRIATURAS, POBLACION, RADIO_JUGADOR, TRASQUILAR, CAPAS, JEFE, CRIAS, COMBO, PUEBLO, esDeNoche } from '../../compartido/reglas.js';
 
 const T = TILE;
 const especie = (tipo) => (tipo === 'oveja-pelada' ? 'oveja' : tipo);
@@ -166,6 +166,12 @@ export class Fauna {
       let mar = false;
       for (let j = -2; j <= 2 && !mar; j++) for (let i = -2; i <= 2; i++) if (mundo.esAgua(mundo.tile(tx + i, ty + j)) && mundo.esMar(tx + i, ty + j)) { mar = true; break; }
       if (mar && r < (this.noche ? 0.6 : 0.3)) return 'cangrejo';
+    }
+    // en el Pueblo olvidado, de noche, salen zombis y esqueletos; de día rondan pájaros
+    const { pueblo } = this.sala;
+    if (pueblo && Math.hypot((tx + 0.5) * T - pueblo.x, (ty + 0.5) * T - pueblo.y) < PUEBLO.radio * T) {
+      if (this.noche) return r < 0.42 ? 'zombi' : r < 0.78 ? 'esqueleto' : 'murcielago';
+      return r < 0.45 ? 'pajaro' : r < 0.6 ? 'gato' : null;
     }
     // cada bioma tiene sus bichos
     const { mundo } = this.sala;
@@ -369,16 +375,25 @@ export class Fauna {
         b.objetivo = obj?.sid ?? null;
         if (obj) {
           const d = Math.hypot(obj.j.x - b.x, obj.j.y - b.y);
-          b.s.dir = obj.j.x >= b.x ? 1 : -1;
-          if (d <= def.alcance + RADIO_JUGADOR) {
-            if (ahora >= b.proximoAtaque) {
-              b.proximoAtaque = ahora + def.espera;
-              if (this.sala.herirJugador(obj.sid, def.dano, b.id) && def.veneno) this.sala.envenenar(obj.sid, def.veneno);
-            }
-            continue;
+          if (!b.lanzada) b.s.dir = obj.j.x >= b.x ? 1 : -1;
+          if (def.pisoton && this.pisotear(b, def, d, ahora)) continue;
+          if (def.embestida) {
+            const e = this.embestir(b, def, obj, d, ahora);
+            if (e === 'quieta') continue;
+            if (e) { dx = e.dx; dy = e.dy; vel = def.embestida.vel; }
           }
-          dx = obj.j.x - b.x; dy = obj.j.y - b.y; b.destino = null;
-        }
+          if (!dx && !dy) {   // (si va lanzada, sigue derecho)
+            if (d <= def.alcance + RADIO_JUGADOR) {
+              if (ahora >= b.proximoAtaque) {
+                b.proximoAtaque = ahora + def.espera;
+                if (this.sala.herirJugador(obj.sid, def.dano, b.id) && def.veneno) this.sala.envenenar(obj.sid, def.veneno);
+              }
+              continue;
+            }
+            dx = obj.j.x - b.x; dy = obj.j.y - b.y;
+          }
+          b.destino = null;
+        } else { b.carga = null; b.lanzada = null; }
       }
       if (!dx && !dy) {   // pasear
         if (ahora < b.quieta) continue;
@@ -393,13 +408,69 @@ export class Fauna {
       const largo = Math.hypot(dx, dy) || 1, paso = vel * seg;
       const [nx, ny] = mundo.mover(b.x, b.y, (dx / largo) * paso, (dy / largo) * paso, state.agotados, bloqueadas, !!def.acuatico);
       const atorada = (nx === b.x && ny === b.y) || this.sala.mundo.enInterior(nx, ny) || (agresiva && !def.huye && this.enZonaSegura(nx, ny));
-      if (atorada) { b.destino = null; b.quieta = ahora + 600; continue; }
+      if (atorada) { b.destino = null; b.quieta = ahora + 600; b.lanzada = null; continue; }
+      if (b.lanzada && !b.lanzada.pego) {   // lanzado: al que alcance en el camino le pega (una vez)
+        for (const o of afuera) {
+          if (o.j.barca || Math.hypot(o.j.x - nx, o.j.y - ny) > def.alcance + RADIO_JUGADOR) continue;
+          b.lanzada.pego = true;
+          this.sala.herirJugador(o.sid, def.embestida.dano, b.id);
+          break;
+        }
+      }
       b.x = nx; b.y = ny;
       if (Math.abs(dx) > 1) b.s.dir = dx > 0 ? 1 : -1;
       const rx = Math.round(nx), ry = Math.round(ny);
       if (b.s.x !== rx) b.s.x = rx;
       if (b.s.y !== ry) b.s.y = ry;
     }
+  }
+
+  // Embestida: cuando estás a media distancia se queda quieta temblando (aviso) y luego se lanza
+  // en línea recta hacia donde estabas. Devuelve 'quieta', la dirección del lanzamiento o null.
+  embestir(b, def, obj, d, ahora) {
+    const e = def.embestida;
+    if (b.lanzada) {
+      if (ahora < b.lanzada.hasta) return { dx: b.lanzada.dx, dy: b.lanzada.dy };
+      b.lanzada = null;
+      b.proximoAtaque = ahora + 500;
+      return null;
+    }
+    if (b.carga) {
+      if (ahora < b.carga.hasta) return 'quieta';
+      const L = Math.hypot(b.carga.x - b.x, b.carga.y - b.y) || 1;
+      b.lanzada = { dx: (b.carga.x - b.x) / L, dy: (b.carga.y - b.y) / L, hasta: ahora + (e.distancia + 40) / e.vel * 1000, pego: false };
+      b.carga = null;
+      return { dx: b.lanzada.dx, dy: b.lanzada.dy };
+    }
+    if (d > def.alcance + RADIO_JUGADOR + 24 && d < e.distancia && ahora >= (b.proximaEmbestida ?? 0)) {
+      b.carga = { hasta: ahora + e.carga, x: obj.j.x, y: obj.j.y };
+      b.proximaEmbestida = ahora + e.cada;
+      this.sala.broadcast('carga', { id: b.id, en: e.carga });
+      return 'quieta';
+    }
+    return null;
+  }
+
+  // Pisotón del gólem: círculo rojo de aviso a su alrededor y, al llenarse, golpe en área.
+  pisotear(b, def, d, ahora) {
+    const p = def.pisoton;
+    if (b.pisando) return ahora < b.pisando;   // mientras se prepara no se mueve
+    if (d > p.radio + RADIO_JUGADOR || ahora < (b.proximoPisoton ?? ahora + 1200)) {
+      b.proximoPisoton ??= ahora + 1200;
+      return false;
+    }
+    b.proximoPisoton = ahora + p.cada;
+    b.pisando = ahora + p.aviso;
+    const x = b.x, y = b.y;
+    this.sala.broadcast('golpeJefe', { id: b.id, x, y, r: p.radio, en: p.aviso });
+    this.sala.clock.setTimeout(() => {
+      b.pisando = 0;
+      if (!this.bichos.has(b.id)) return;
+      this.sala.state.jugadores.forEach((o, sid) => {
+        if (!o.barca && Math.hypot(o.x - x, o.y - y) <= p.radio + RADIO_JUGADOR) this.sala.herirJugador(sid, p.dano, b.id);
+      });
+    }, p.aviso);
+    return true;
   }
 
   // Escupe ácido hacia donde estás ahora: si te mueves (o haces dash) lo esquivas.

@@ -123,7 +123,7 @@ export const ITEMS = {
 // Lo que se construye sobre la grilla. ancho/alto en casillas.
 // La casa tiene la puerta en la casilla del centro de abajo y un interior propio.
 export const ESTRUCTURAS = {
-  casa:  { nombre: 'Casa de madera', ancho: 3, alto: 2, puerta: 1, maximoPorJugador: 1 },
+  casa:  { nombre: 'Casa de madera', ancho: 3, alto: 2, puerta: 1, maximoPorJugador: 1, casa: true },
   cofre: { nombre: 'Cofre', ancho: 1, alto: 1, casillas: 15, interior: true },
   horno: { nombre: 'Horno', ancho: 1, alto: 1, interior: true },
   cama:  { nombre: 'Cama', ancho: 1, alto: 2, interior: true },
@@ -136,6 +136,21 @@ export const ESTRUCTURAS = {
   mesa:   { nombre: 'Mesa', ancho: 1, alto: 1, interior: true, pieza: true },
   banca:  { nombre: 'Banca', ancho: 1, alto: 1, interior: true, pieza: true },
   fogata: { nombre: 'Fogata', ancho: 1, alto: 1, pieza: true, calor: true },   // calienta y alumbra
+  // del Pueblo olvidado (las pone el servidor; nadie las puede quitar)
+  'casa-vieja': { nombre: 'Casa abandonada', ancho: 3, alto: 2, puerta: 1, casa: true, pueblo: true },
+  pozo:   { nombre: 'Pozo', ancho: 2, alto: 1, pueblo: true, agua: true },   // agua dulce
+  'cerca-rota': { nombre: 'Cerca rota', ancho: 1, alto: 1, pueblo: true },
+  lapida: { nombre: 'Lápida', ancho: 1, alto: 1, pueblo: true },
+  farol:  { nombre: 'Farol', ancho: 1, alto: 1, pueblo: true },   // de noche alumbra (poquito)
+  letrero: { nombre: 'Letrero', ancho: 1, alto: 1, pueblo: true },
+  'cofre-olvidado': { nombre: 'Cofre olvidado', ancho: 1, alto: 1, interior: true, pueblo: true },   // cada quien lo vacía una vez
+};
+// El Pueblo olvidado del mundo global: casas abandonadas con un cofre adentro, un pozo, un panteón
+// y faroles. De noche salen zombis y esqueletos a menos de `radio` casillas del pozo.
+export const PUEBLO = {
+  nombre: 'Pueblo olvidado', radio: 20,
+  botin: [['pan', 1, 2, 0.5], ['semillas', 2, 4, 0.5], ['antorcha', 1, 3, 0.6], ['botella-agua', 1, 2, 0.5], ['lingote', 1, 2, 0.35],
+    ['pocion', 1, 1, 0.4], ['lana', 1, 3, 0.4], ['hueso', 1, 3, 0.5], ['tijeras', 1, 1, 0.12]],
 };
 export const INTERIOR = { ancho: 9, alto: 7, puerta: 4 };   // casillas; la puerta va en la pared de abajo
 export const ZONA_SIN_CONSTRUIR = 4;                       // casillas alrededor del punto de aparición
@@ -229,15 +244,19 @@ export const CRIATURAS = {
   // los lobos cazan ovejas y conejos; de noche también a ti
   lobo:       { nombre: 'Lobo', plural: 'lobos', vida: 8, velocidad: 84, agresivo: 'noche', vision: 170, dano: 8, alcance: 26, espera: 1000, caza: ['oveja', 'oveja-pelada', 'conejo'], danoPresa: 3,
     protege: true, crias: [1, 2], suelta: [['carne', 1, 2]], escala: 1, alto: 40 },
-  esqueleto:  { nombre: 'Esqueleto', vida: 12, velocidad: 60, agresivo: 'siempre', vision: 190, dano: 12, alcance: 28, espera: 1100, suelta: [['hueso', 1, 2]], escala: 1, alto: 54 },
+  // embestida: se prepara (tiembla y brilla) y se lanza hacia donde estás; esquívala con dash
+  esqueleto:  { nombre: 'Esqueleto', vida: 16, velocidad: 60, agresivo: 'siempre', vision: 200, dano: 12, alcance: 30, espera: 1100, suelta: [['hueso', 1, 2]], escala: 1.35, alto: 74,
+    embestida: { distancia: 150, carga: 520, cada: 3600, vel: 390, dano: 15 } },
   // del mar
   tiburon:    { nombre: 'Tiburón', vida: 10, velocidad: 96, agresivo: 'siempre', vision: 230, dano: 8, alcance: 30, espera: 1600, acuatico: true, suelta: [['pez-mar', 2, 3]], escala: 1, alto: 30 },
   cangrejo:   { nombre: 'Cangrejo', vida: 5, velocidad: 58, agresivo: 'noche', vision: 140, dano: 5, alcance: 24, espera: 1000, suelta: [['carne', 1, 1]], escala: 0.85, alto: 28, delMar: true },
   medusa:     { nombre: 'Medusa', vida: 4, velocidad: 34, agresivo: 'siempre', vision: 150, dano: 6, alcance: 24, espera: 1200, suelta: [['gel', 1, 2]], escala: 0.9, alto: 44 },
   // en lo hondo de las cuevas
-  golem:      { nombre: 'Gólem de cristal', vida: 18, velocidad: 40, agresivo: 'siempre', vision: 170, dano: 14, alcance: 30, espera: 1400, suelta: [['fragmento', 1, 1], ['cristal', 0, 1]], escala: 1.1, alto: 62 },
+  // pisotón: golpe en área avisado con un círculo rojo
+  golem:      { nombre: 'Gólem de cristal', vida: 30, velocidad: 34, agresivo: 'siempre', vision: 180, dano: 15, alcance: 42, espera: 1500, suelta: [['fragmento', 1, 1], ['cristal', 0, 1]], escala: 1.75, alto: 104,
+    pisoton: { radio: 74, aviso: 900, cada: 5200, dano: 18 } },
   'rey-cristal': { nombre: 'Rey de Cristal', vida: 140, velocidad: 52, agresivo: 'siempre', vision: 420, dano: 16, alcance: 44, espera: 1500, jefe: true,
-    suelta: [['gema-rey', 1, 1], ['lingote-oro', 2, 4], ['cristal', 2, 4]], escala: 2, alto: 120 },
+    suelta: [['gema-rey', 1, 1], ['lingote-oro', 2, 4], ['cristal', 2, 4]], escala: 2.6, alto: 156 },
   // escupe ácido desde lejos: se queda a distancia; el ácido deja un charco que quema
   sapo:       { nombre: 'Sapo ácido', plural: 'sapos', vida: 7, velocidad: 46, agresivo: 'siempre', vision: 260, dano: 3, alcance: 24, espera: 1200,
     distancia: [110, 190], escupe: { dano: 9, cada: 2400, vel: 240, radio: 22 }, charco: { dura: 4500, dano: 2, cada: 600, radio: 26 },
@@ -255,8 +274,9 @@ export const CRIATURAS = {
     caza: ['pinguino'], danoPresa: 3, protege: true, crias: [1, 2], suelta: [['carne', 1, 2]], escala: 1, alto: 40 },
   pinguino:   { nombre: 'Pingüino', plural: 'pingüinos', vida: 3, velocidad: 46, manso: true, crias: [1, 2], suelta: [['carne', 1, 1], ['pluma', 0, 1]], escala: 0.85, alto: 36 },
   // bioma muerto
-  zombi:      { nombre: 'Zombi', plural: 'zombis', vida: 15, velocidad: 36, agresivo: 'siempre', vision: 170, dano: 9, alcance: 26, espera: 1300, suelta: [['hueso', 0, 1], ['carne', 0, 1]], escala: 1, alto: 56 },
-  'esqueleto-fuego': { nombre: 'Esqueleto de fuego', plural: 'esqueletos', vida: 12, velocidad: 64, agresivo: 'siempre', vision: 200, dano: 11, alcance: 28, espera: 1100, suelta: [['hueso', 1, 2], ['carbon', 0, 1]], escala: 1, alto: 54 },
+  zombi:      { nombre: 'Zombi', plural: 'zombis', vida: 16, velocidad: 36, agresivo: 'siempre', vision: 170, dano: 10, alcance: 28, espera: 1300, suelta: [['hueso', 0, 1], ['carne', 0, 1]], escala: 1.18, alto: 66 },
+  'esqueleto-fuego': { nombre: 'Esqueleto de fuego', plural: 'esqueletos', vida: 16, velocidad: 64, agresivo: 'siempre', vision: 210, dano: 11, alcance: 30, espera: 1100, suelta: [['hueso', 1, 2], ['carbon', 0, 1]], escala: 1.35, alto: 74,
+    embestida: { distancia: 150, carga: 480, cada: 3400, vel: 400, dano: 14 } },
   'gelatina-lava': { nombre: 'Gelatina de lava', plural: 'gelatinas', vida: 8, velocidad: 40, agresivo: 'siempre', vision: 150, dano: 8, alcance: 24, espera: 1100, suelta: [['gel', 1, 2], ['carbon', 0, 1]], escala: 0.95, alto: 34 },
   murcielago: { nombre: 'Murciélago', vida: 4, velocidad: 92, agresivo: 'siempre', vision: 210, dano: 5, alcance: 26, espera: 900, suelta: [['gel', 0, 1]], escala: 0.9, alto: 60, noche: true },
 };

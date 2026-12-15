@@ -165,6 +165,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 .luz-fuego { position: absolute; left: 0; top: 0; border-radius: 50%; mix-blend-mode: screen; pointer-events: none;
   background: radial-gradient(circle, rgba(255, 196, 110, .75) 0, rgba(255, 150, 60, .35) 32%, rgba(255, 120, 40, 0) 70%); animation: titilar 1.3s ease-in-out infinite; }
 @keyframes titilar { 0%, 100% { filter: brightness(1); } 40% { filter: brightness(1.18); } 70% { filter: brightness(.9); } }
+/* faroles del Pueblo olvidado: luz verdosa que parpadea feo */
+.luz-farol { position: absolute; left: 0; top: 0; border-radius: 50%; mix-blend-mode: screen; pointer-events: none;
+  background: radial-gradient(circle, rgba(226, 255, 150, .6) 0, rgba(180, 230, 110, .25) 35%, rgba(160, 220, 90, 0) 70%); animation: farol 3.2s steps(1) infinite; }
+@keyframes farol { 0%, 61%, 66%, 100% { filter: brightness(1); } 62% { filter: brightness(.25); } 64% { filter: brightness(.7); } 65% { filter: brightness(.1); } 88% { filter: brightness(.85); } }
+/* cristales y hongos que brillan en las cuevas (el color va en el fondo, desde el juego) */
+.luz-cristal { position: absolute; left: 0; top: 0; border-radius: 50%; mix-blend-mode: screen; pointer-events: none; animation: latir-cristal 2.6s ease-in-out infinite; }
+@keyframes latir-cristal { 0%, 100% { filter: brightness(.75); } 50% { filter: brightness(1.15); } }
 .dash { position: absolute; right: 132px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 70px); width: 58px; height: 58px; border-radius: 50%; border: 4px solid var(--tinta); background: #bfe6ff; pointer-events: auto; touch-action: none; box-shadow: 0 4px 0 var(--tinta); display: grid; place-items: center; padding: 0; }
 .dash svg { width: 28px; height: 28px; }
 .dash:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--tinta); }
@@ -175,6 +182,14 @@ body.critico #juego canvas { filter: contrast(1.14) saturate(.35) brightness(.92
 #vineta { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 48%, rgba(18, 8, 26, 0) 52%, rgba(18, 8, 26, .38) 100%); transition: background .6s; }
 body.critico #vineta { background: radial-gradient(ellipse at 50% 48%, rgba(120, 0, 18, 0) 38%, rgba(120, 0, 18, .62) 100%); animation: pulso-critico .95s ease-in-out infinite; }
 @keyframes pulso-critico { 0%, 100% { opacity: .7; } 25% { opacity: 1; } 45% { opacity: .78; } 60% { opacity: .95; } }
+/* bajo el agua: rayos de luz que bajan de la superficie y se mecen */
+#rayos { position: fixed; inset: -10% -20%; pointer-events: none; opacity: 0; transition: opacity .8s; mix-blend-mode: screen;
+  background:
+    linear-gradient(105deg, transparent 0 14%, rgba(190, 240, 255, .13) 16% 20%, transparent 23% 38%, rgba(190, 240, 255, .1) 40% 46%, transparent 49% 63%, rgba(190, 240, 255, .14) 65% 68%, transparent 71% 82%, rgba(190, 240, 255, .08) 84% 88%, transparent 91%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, rgba(0, 0, 0, .6) 45%, transparent 85%); mask-image: linear-gradient(to bottom, #000 0, rgba(0, 0, 0, .6) 45%, transparent 85%);
+  animation: rayos 9s ease-in-out infinite; }
+body.bajo-agua #rayos { opacity: 1; }
+@keyframes rayos { 0%, 100% { transform: translateX(0) skewX(0deg); } 50% { transform: translateX(4%) skewX(-4deg); } }
 #ojos { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 .ojos { position: absolute; left: 0; top: 0; display: flex; gap: var(--sep, 6px); transition: opacity .4s; will-change: transform; }
 .ojos i { width: var(--t, 5px); height: var(--t, 5px); border-radius: 50%; background: var(--c, #ff3b3b); box-shadow: 0 0 6px 2px var(--c, #ff3b3b); animation: parpadeo 4.5s infinite; }

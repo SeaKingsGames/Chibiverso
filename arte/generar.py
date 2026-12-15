@@ -1045,9 +1045,161 @@ def icono_app(personaje):
             subprocess.run(["rsvg-convert", "-w", str(tam), "-h", str(tam), os.path.join(base, fuente), "-o", os.path.join(base, nombre)], check=True)
 
 
+VPOZO = "0 0 128 128"   # pozo: 2x1 casillas (64 por casilla), base en y=122
+VFAROL = "0 0 40 80"    # farol: 1 casilla, alto; base en y=76
+
+
+def pueblo_y_amenazas():
+    """Pueblo olvidado (casas abandonadas, pozo, cerca rota, lápidas, farol y letrero)
+    y bichos más amenazantes: esqueleto y gólem rediseñados."""
+    # ---------- casa abandonada ----------
+    tabla, tabla_d = "#8a6a55", "#6b4f3d"
+    tablas = "".join(f'<path d="M16,{y} L104,{y}" stroke="{tabla_d}" stroke-width="2.5"/>' for y in (76, 88, 100, 112, 124))
+    def ventana_tapiada(x):
+        return (f'<rect x="{x}" y="80" width="20" height="18" rx="2" fill="#1f2430" stroke="{OL}" stroke-width="4"/>'
+                f'<path d="M{x - 3},83 L{x + 23},95 M{x - 3},95 L{x + 23},84" stroke="{OL}" stroke-width="7"/>'
+                f'<path d="M{x - 3},83 L{x + 23},95 M{x - 3},95 L{x + 23},84" stroke="#9c7a5b" stroke-width="3.5"/>')
+    hiedra = ('<path d="M14,132 C20,118 12,106 18,94 C24,84 16,74 22,66" stroke="#3f7a3a" stroke-width="3" fill="none"/>' +
+              "".join(el(x, y, 4, 2.6, "#5c9a45", 1.8, f'transform="rotate({r} {x} {y})"') for x, y, r in ((18, 120, -30), (15, 104, 25), (21, 90, -20), (19, 76, 30), (24, 68, -10))) +
+              '<path d="M104,134 C98,124 106,116 100,106" stroke="#3f7a3a" stroke-width="3" fill="none"/>' +
+              "".join(el(x, y, 4, 2.6, "#5c9a45", 1.8, f'transform="rotate({r} {x} {y})"') for x, y, r in ((102, 126, 20), (104, 114, -25))))
+    telarana = '<path d="M14,64 L30,64 M14,64 L14,80 M14,64 L26,76 M18,64 Q19,70 14,70 M24,64 Q24,74 14,76" stroke="#e8e4dc" stroke-width="1.4" fill="none" opacity=".8"/>'
+    casa_vieja = ('<ellipse cx="60" cy="135" rx="58" ry="6" fill="#000" opacity=".18"/>' +
+                  # chimenea rota
+                  pa("M84,46 L84,22 L88,18 L91,24 L94,16 L97,22 L97,46 Z", "#8d8f96", 4) +
+                  f'<rect x="12" y="62" width="96" height="72" rx="4" fill="{tabla}" stroke="{OL}" stroke-width="5"/>' + tablas +
+                  # tabla que falta: hueco oscuro
+                  pa("M78,102 L104,104 L104,113 L78,111 Z", "#241a1f", 0) +
+                  ventana_tapiada(20) + ventana_tapiada(80) +
+                  # puerta caída a medio abrir
+                  pa("M48,134 L48,104 Q60,94 72,104 L72,134 Z", "#16101a", 4) +
+                  pa("M50,134 L56,102 Q64,98 70,106 L66,134 Z", "#5e4230", 3.5) +
+                  f'<path d="M56,112 L66,114 M54,124 L66,125" stroke="#3f2b20" stroke-width="2"/>' +
+                  el(60, 136, 15, 3.5, "#8d8f96", 3) +
+                  hiedra + telarana +
+                  # techo con hoyos y musgo
+                  pa("M2,70 L60,12 L118,70 Q60,78 2,70 Z", "#7a4a3c", 5) +
+                  "".join(f'<path d="M{60 - w},{y} L{60 + w},{y}" stroke="#5e362b" stroke-width="2.5"/>' for y, w in ((36, 22), (48, 34), (60, 46))) +
+                  pa("M70,38 L84,40 L80,52 L66,50 Z", "#1a1216", 3) + f'<path d="M68,44 L82,46" stroke="#5e4230" stroke-width="2.5"/>' +
+                  pa("M30,54 L40,52 L42,60 L32,62 Z", "#1a1216", 3) +
+                  el(46, 30, 9, 4, "#6b8a3a", 0) + el(22, 62, 10, 4, "#6b8a3a", 0) + el(94, 60, 8, 3.5, "#6b8a3a", 0) +
+                  f'<path d="M20,64 L60,24" stroke="#fff" stroke-width="2.5" opacity=".15"/>')
+    write("objetos/casa-vieja.svg", wrap(VCASA, casa_vieja))
+
+    # ---------- pozo (2 casillas) ----------
+    piedra = lambda x, y, w, c="#9aa3ae": f'<rect x="{x}" y="{y}" width="{w}" height="13" rx="5" fill="{c}" stroke="{OL}" stroke-width="3"/>'
+    pozo = ('<ellipse cx="64" cy="121" rx="54" ry="7" fill="#000" opacity=".18"/>' +
+            f'<rect x="24" y="22" width="9" height="78" rx="3" fill="#7a5238" stroke="{OL}" stroke-width="4"/>' +
+            f'<rect x="95" y="22" width="9" height="78" rx="3" fill="#7a5238" stroke="{OL}" stroke-width="4"/>' +
+            pa("M12,30 L64,6 L116,30 L108,34 L64,15 L20,34 Z", "#6b4535", 4) + pa("M82,16 L92,21 L88,27 L78,22 Z", "#1a1216", 0) +
+            line_ol("M28,44 L100,44", "#a8693a", 5) +
+            '<path d="M64,44 L64,70" stroke="#c9b48a" stroke-width="2.5"/>' +
+            pa("M57,70 L71,70 L69,82 L59,82 Z", "#8b5a34", 3) +
+            el(64, 86, 42, 12, "#1d3442", 4) + el(64, 88, 34, 7, "#2f6f8f", 0) + '<path d="M44,86 Q52,83 60,86" stroke="#9fd8ef" stroke-width="2" fill="none" opacity=".7"/>' +
+            piedra(20, 88, 26) + piedra(48, 92, 32) + piedra(82, 88, 26) + piedra(16, 102, 30, "#8a929d") + piedra(48, 106, 32, "#8a929d") + piedra(82, 102, 30, "#8a929d") +
+            el(30, 100, 7, 3, "#6b8a3a", 0) + el(98, 112, 8, 3, "#6b8a3a", 0))
+    write("objetos/pozo.svg", wrap(VPOZO, pozo))
+
+    # ---------- cerca rota, lápida, farol y letrero ----------
+    cerca_rota = (f'<path d="M0,30 L18,30" stroke="{OL}" stroke-width="7"/><path d="M0,30 L18,30" stroke="#8a6a55" stroke-width="3.5"/>' +
+                  f'<path d="M24,32 L40,46" stroke="{OL}" stroke-width="7"/><path d="M24,32 L40,46" stroke="#8a6a55" stroke-width="3.5"/>' +
+                  f'<path d="M0,42 L40,42" stroke="{OL}" stroke-width="7"/><path d="M0,42 L40,42" stroke="#8a6a55" stroke-width="3.5"/>' +
+                  f'<g transform="rotate(9 20 52)"><rect x="14" y="18" width="12" height="34" rx="3" fill="#6b4f3d" stroke="{OL}" stroke-width="3"/>' +
+                  pa("M14,20 L17,13 L21,17 L26,12 L26,20 Z", "#6b4f3d", 3) + '</g>' +
+                  el(8, 50, 6, 2.5, "#6b8a3a", 0))
+    write("objetos/cerca-rota.svg", wrap(VMURO, cerca_rota))
+    lapida = ('<ellipse cx="32" cy="58" rx="22" ry="5" fill="#000" opacity=".2"/>' +
+              el(32, 56, 22, 6, "#6e5a44", 3) +
+              f'<g transform="rotate(-6 32 56)">' + pa("M16,56 L16,24 Q32,6 48,24 L48,56 Z", "#a3a8b0", 4) +
+              f'<path d="M32,22 L32,42 M25,29 L39,29" stroke="#6f757e" stroke-width="3.5"/>' +
+              '<path d="M42,20 L38,30 L42,36" stroke="#6f757e" stroke-width="2" fill="none"/>' +
+              el(22, 50, 6, 3, "#6b8a3a", 0) + '</g>')
+    write("objetos/lapida.svg", wrap(VCOFRE, lapida))
+    halo = '<radialGradient id="farol-luz"><stop offset="0" stop-color="#eaff9e" stop-opacity=".9"/><stop offset="1" stop-color="#eaff9e" stop-opacity="0"/></radialGradient>'
+    farol = ('<ellipse cx="20" cy="75" rx="12" ry="3" fill="#000" opacity=".2"/>' +
+             f'<rect x="17" y="24" width="6" height="52" rx="2" fill="#4a3a40" stroke="{OL}" stroke-width="3"/>' +
+             f'<path d="M20,24 L20,14 L30,14" stroke="{OL}" stroke-width="5" fill="none"/><path d="M20,24 L20,14 L30,14" stroke="#4a3a40" stroke-width="2" fill="none"/>' +
+             '<circle cx="30" cy="26" r="12" fill="url(#farol-luz)"/>' +
+             pa("M24,18 L36,18 L35,32 L25,32 Z", "#d9f27a", 3) + pa("M23,18 L30,12 L37,18 Z", "#4a3a40", 3) +
+             '<path d="M28,21 L31,26 L29,30" stroke="#8a9a4a" stroke-width="1.6" fill="none"/>' +
+             f'<rect x="12" y="72" width="16" height="5" rx="2" fill="#4a3a40" stroke="{OL}" stroke-width="2.5"/>')
+    write("objetos/farol.svg", wrap(VFAROL, farol, halo))
+    letrero = ('<ellipse cx="32" cy="59" rx="18" ry="4" fill="#000" opacity=".18"/>' +
+               f'<rect x="28" y="26" width="8" height="33" rx="2" fill="#6b4f3d" stroke="{OL}" stroke-width="3"/>' +
+               f'<g transform="rotate(-7 32 22)">' + pa("M6,10 L58,10 L56,34 L8,34 Z", "#9c7a5b", 3.5) +
+               '<path d="M12,18 L40,18 M12,26 L50,26" stroke="#5e4230" stroke-width="3"/><path d="M44,10 L40,20 L46,24" stroke="#5e4230" stroke-width="2" fill="none"/>' + '</g>')
+    write("objetos/letrero.svg", wrap(VCOFRE, letrero))
+
+    # ---------- esqueleto: más alto, cráneo agrietado, ojos rojos que brillan y espada oxidada ----------
+    hueso, hueso_d = "#efe9dc", "#c9c0ae"
+    brillo = '<radialGradient id="esq-ojo"><stop offset="0" stop-color="#ff5a5a" stop-opacity=".95"/><stop offset="1" stop-color="#ff5a5a" stop-opacity="0"/></radialGradient>'
+    hueso_l = lambda d, w=4: f'<path d="{d}" stroke="{OL}" stroke-width="{w + 4}" stroke-linecap="round" fill="none"/><path d="{d}" stroke="{hueso}" stroke-width="{w}" stroke-linecap="round" fill="none"/>'
+    esq = (el(60, 92, 26, 4.5, "#000", 0, 'opacity=".2"') +
+           hueso_l("M53,72 L50,82 L52,90") + hueso_l("M67,72 L70,82 L69,90") + ci(50, 82, 3, hueso, 2.5) + ci(70, 82, 3, hueso, 2.5) +
+           el(49, 91, 7, 3.5, hueso, 2.5) + el(71, 91, 7, 3.5, hueso, 2.5) +
+           pa("M50,68 L70,68 L66,76 L54,76 Z", hueso, 3) +
+           # trapo viejo atado a la cintura
+           pa("M46,64 L74,64 L76,72 L70,70 L66,78 L60,71 L54,79 L50,70 L44,73 Z", "#5b4a60", 3) +
+           hueso_l("M60,42 L60,66", 4) +
+           "".join(f'<path d="M60,{y} Q{60 - w},{y + 2} {60 - w + 2},{y + 6} M60,{y} Q{60 + w},{y + 2} {60 + w - 2},{y + 6}" stroke="{OL}" stroke-width="6.5" fill="none" stroke-linecap="round"/>'
+                   f'<path d="M60,{y} Q{60 - w},{y + 2} {60 - w + 2},{y + 6} M60,{y} Q{60 + w},{y + 2} {60 + w - 2},{y + 6}" stroke="{hueso}" stroke-width="3" fill="none" stroke-linecap="round"/>'
+                   for y, w in ((46, 13), (52, 14), (58, 12))) +
+           # brazo izquierdo colgando con garras
+           hueso_l("M47,46 L38,58 L36,70", 3.5) + f'<path d="M36,70 L32,76 M36,70 L36,78 M36,70 L40,76" stroke="{OL}" stroke-width="2.5" stroke-linecap="round"/>' +
+           # brazo derecho con espada oxidada y mellada
+           hueso_l("M73,46 L82,56 L86,64", 3.5) +
+           pa("M84,66 L108,26 L112,30 L90,70 Z", "#8e9bab", 3) + pa("M96,48 L99,44 L101,48 Z", "#5b4a60", 0) + pa("M103,36 L106,33 L107,37 Z", "#5b4a60", 0) +
+           el(100, 44, 2.5, 1.8, "#b0643c", 0) + el(93, 56, 2.2, 1.6, "#b0643c", 0) +
+           f'<path d="M80,64 L92,72" stroke="{OL}" stroke-width="7" stroke-linecap="round"/><path d="M80,64 L92,72" stroke="#6b4f3d" stroke-width="3" stroke-linecap="round"/>' +
+           # cráneo
+           ci(60, 28, 19, hueso) + pa("M48,38 Q60,52 72,38 L70,46 Q60,52 50,46 Z", hueso, 3) +
+           f'<path d="M66,10 L63,17 L67,21 L64,26" stroke="{OL}" stroke-width="2" fill="none"/>' +
+           el(52, 28, 6, 6.5, OL, 0) + el(68, 28, 6, 6.5, OL, 0) +
+           '<circle cx="52" cy="28" r="9" fill="url(#esq-ojo)"/><circle cx="68" cy="28" r="9" fill="url(#esq-ojo)"/>' +
+           ci(52, 28, 2.6, "#ff5a5a", 0) + ci(68, 28, 2.6, "#ff5a5a", 0) +
+           f'<path d="M47,22 L56,25 M73,22 L64,25" stroke="{OL}" stroke-width="3"/>' +
+           pa("M60,34 L57,38 L63,38 Z", OL, 0) +
+           f'<path d="M52,44 L68,44 M54,41 L54,47 M57,41 L57,47 M60,41 L60,47 M63,41 L63,47 M66,41 L66,47" stroke="{OL}" stroke-width="1.6"/>' +
+           f'<path d="M45,20 Q50,12 58,11" stroke="#fff" stroke-width="2.5" fill="none" opacity=".7"/>')
+    write("criaturas/esqueleto.svg", wrap(VO, esq, brillo))
+
+    # ---------- gólem: encorvado, puños enormes, picos de cristal y un núcleo que brilla ----------
+    def cristal(x, y, h, color, ang=0):
+        return (f'<g transform="rotate({ang} {x} {y})">' + pa(f"M{x - 6},{y} L{x - 4},{y - h} L{x},{y - h - 8} L{x + 4},{y - h} L{x + 6},{y} Z", color, 3) +
+                f'<path d="M{x},{y - h - 6} L{x},{y - 2}" stroke="#fff" stroke-width="2" opacity=".6"/></g>')
+    def golem(corona=False):
+        nucleo = '<radialGradient id="gol-nucleo"><stop offset="0" stop-color="#bff8ff" stop-opacity="1"/><stop offset=".45" stop-color="#9ff2ff" stop-opacity=".7"/><stop offset="1" stop-color="#9ff2ff" stop-opacity="0"/></radialGradient>'
+        cuerpo = ('<ellipse cx="60" cy="93" rx="44" ry="6" fill="#000" opacity=".22"/>' +
+                  f'<rect x="36" y="74" width="17" height="19" rx="5" fill="#6e7fa3" stroke="{OL}" stroke-width="{SW}"/>' +
+                  f'<rect x="67" y="74" width="17" height="19" rx="5" fill="#6e7fa3" stroke="{OL}" stroke-width="{SW}"/>' +
+                  cristal(30, 46, 14, "#c58cff", -28) + cristal(22, 52, 9, "#9ff2ff", -40) +
+                  cristal(90, 46, 16, "#9ff2ff", 26) + cristal(98, 52, 9, "#c58cff", 40) +
+                  pa("M26,40 L94,40 L100,62 L92,80 L28,80 L20,62 Z", "#8a9bc2") +
+                  '<path d="M40,50 L46,58 L42,66 M78,48 L74,58 L80,64" stroke="#9ff2ff" stroke-width="2.5" fill="none" opacity=".85"/>' +
+                  '<circle cx="60" cy="60" r="16" fill="url(#gol-nucleo)"/>' +
+                  pa("M54,60 L60,50 L66,60 L60,70 Z", "#9ff2ff", 3) + '<path d="M60,52 L60,66" stroke="#fff" stroke-width="2" opacity=".8"/>' +
+                  # brazos y puños enormes
+                  pa("M22,44 L10,58 L12,76 L22,72 L28,56 Z", "#6e7fa3", SW) +
+                  pa("M98,44 L110,58 L108,76 L98,72 L92,56 Z", "#6e7fa3", SW) +
+                  f'<rect x="2" y="70" width="24" height="22" rx="8" fill="#7b8db5" stroke="{OL}" stroke-width="{SW}"/>' +
+                  f'<rect x="94" y="70" width="24" height="22" rx="8" fill="#7b8db5" stroke="{OL}" stroke-width="{SW}"/>' +
+                  f'<path d="M8,78 L20,78 M100,78 L112,78" stroke="{OL}" stroke-width="2.5"/>' +
+                  cristal(14, 71, 6, "#9ff2ff") + cristal(106, 71, 6, "#c58cff") +
+                  # cabeza hundida entre los hombros, ceño y ojos que brillan
+                  f'<rect x="44" y="22" width="32" height="24" rx="8" fill="#8a9bc2" stroke="{OL}" stroke-width="{SW}"/>' +
+                  pa("M42,30 L60,35 L78,30 L76,26 L60,30 L44,26 Z", "#6e7fa3", 3) +
+                  el(52, 37, 4.2, 3, "#bff8ff", 2.5) + el(68, 37, 4.2, 3, "#bff8ff", 2.5) +
+                  f'<path d="M53,43 L57,41 L63,41 L67,43" stroke="{OL}" stroke-width="3" fill="none"/>')
+        if corona:
+            cuerpo += pa("M44,24 L47,8 L54,17 L60,4 L66,17 L73,8 L76,24 Z", "#ffd34d", 3.5) + ci(60, 13, 3.5, "#ff5a5a", 2)
+        return wrap(VO, cuerpo, nucleo)
+    write("criaturas/golem.svg", golem())
+    write("criaturas/rey-cristal.svg", golem(True).replace("#8a9bc2", "#a98ad0").replace("#6e7fa3", "#7d5fa8").replace("#7b8db5", "#8e6fb8"))
+
+
 if __name__ == "__main__":
     pieces = [guerrero(), sanadora(), mago(), arquero(), cientifica(), arbol()]
-    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); construccion_y_profundidades(); sapo_y_pluma(); biomas(); icono_app(pieces[0])
+    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); construccion_y_profundidades(); sapo_y_pluma(); pueblo_y_amenazas(); biomas(); icono_app(pieces[0])
     # hoja de prueba con todo junto (no se publica)
     inner = ""
     for i, p in enumerate(pieces):

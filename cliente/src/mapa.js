@@ -79,10 +79,10 @@ export function crearMapa({ alCrear, alBorrar }) {
     }
     for (const h of datos.casas) {   // casas: cuadrito con techo
       const [x, y] = aLienzo(h.x, h.y);
-      ctx.fillStyle = h.mia ? '#ffd34d' : '#c98a4b'; ctx.strokeStyle = '#2b1d2e'; ctx.lineWidth = 2.5;
+      ctx.fillStyle = h.mia ? '#ffd34d' : h.vieja ? '#8d8f96' : '#c98a4b'; ctx.strokeStyle = '#2b1d2e'; ctx.lineWidth = 2.5;
       ctx.fillRect(x - 6, y - 6, 12, 9); ctx.strokeRect(x - 6, y - 6, 12, 9);
       ctx.beginPath(); ctx.moveTo(x - 9, y - 5); ctx.lineTo(x, y - 13); ctx.lineTo(x + 9, y - 5); ctx.closePath();
-      ctx.fillStyle = '#e2563f'; ctx.fill(); ctx.stroke();
+      ctx.fillStyle = h.vieja ? '#7a4a3c' : '#e2563f'; ctx.fill(); ctx.stroke();
     }
     for (const p of datos.puntos) { const [x, y] = aLienzo(p.x, p.y); rombo(x, y, 10, p.color); }
     if (nuevo) { const [x, y] = aLienzo(nuevo.x, nuevo.y); rombo(x, y, 10, color, 0.75); }

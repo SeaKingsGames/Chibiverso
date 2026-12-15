@@ -103,14 +103,23 @@ export function pintarChunk(mundo, cx, cy, crearCanvas) {
         const t = Math.min(1, (lg - 0.2) / 0.4), col = hd > 0.5 ? C.lagoHondo : C.lago;
         r += (col[0] - r) * t; g += (col[1] - g) * t; b += (col[2] - b) * t;
       }
+      const lv = lava ? lava[i00] * w00 + lava[i10] * w10 + lava[i01] * w01 + lava[i11] * w11 : 0;
       if (lava) {   // la lava: naranja, más clara en el centro
-        const lv = lava[i00] * w00 + lava[i10] * w10 + lava[i01] * w01 + lava[i11] * w11;
         if (lv > 0.2) {
           let t = Math.min(1, (lv - 0.2) / 0.3);
           r += (C.lava[0] - r) * t; g += (C.lava[1] - g) * t; b += (C.lava[2] - b) * t;
           t = corte(0.85, lv);
           r += (C.lavaClara[0] - r) * t; g += (C.lavaClara[1] - g) * t; b += (C.lavaClara[2] - b) * t;
         }
+      }
+      // espuma pegada a la orilla y una onda más afuera (en el agua, no en la lava)
+      if (lt > 0.06 && lt < 0.36 && lv < 0.1) {
+        const wx = ox * TILE + x, wy = oy * TILE + y;
+        const ola = 0.5 + 0.5 * Math.sin(wx * 0.2 + Math.sin(wy * 0.13) * 2.2) * Math.sin(wy * 0.17 + Math.sin(wx * 0.07) * 1.7);
+        let e = 0;
+        if (lt > 0.17) e = Math.min(1, (lt - 0.17) / 0.1) * (0.38 + 0.5 * ola) * (ola > 0.32 || lt > 0.27 ? 1 : 0.35);
+        else if (lt > 0.07 && lt < 0.13) e = (1 - Math.abs(lt - 0.1) / 0.03) * 0.4 * ola;
+        r += (255 - r) * e; g += (255 - g) * e; b += (255 - b) * e;
       }
       if (lt > 0.33) {
         let t = corte(0.363, lt);   // outline de unos 3.5 px

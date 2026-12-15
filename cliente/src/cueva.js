@@ -11,6 +11,68 @@ const PALETAS = {
   abismo:   { pared: '#2b1d3d', mancha: '#231733', borde: '#120b1c', piso: '#5b4e72', cara: '#3d2f55', piedra: '#7d6f96', grieta: '#463a5c' },
 };
 
+// Cristales que brillan en las paredes y hongos luminosos en el piso (salen de la semilla).
+// x, y: posición local en px dentro de la cueva. El juego les pone luz encima de la oscuridad.
+const BRILLOS = {
+  cueva:    { cristal: 0.12, colores: ['#7de3ff', '#b98cff', '#7de3ff'], hongo: 0.045, colorHongo: '#7dffb0' },
+  profundo: { cristal: 0.16, colores: ['#6fb8ff', '#7dffd6', '#9ff2ff'], hongo: 0.06, colorHongo: '#7dd6ff' },
+  abismo:   { cristal: 0.24, colores: ['#ff8fd1', '#c58cff', '#9ff2ff'], hongo: 0.03, colorHongo: '#ff8fd1' },
+};
+export function brillosDe(c, semilla, estilo = 'cueva') {
+  const B = BRILLOS[estilo], { W, H, g } = c, T = TILE, lista = [];
+  const piso = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !g[y * W + x];
+  for (let y = 1; y < H - 2; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      if (!piso(x, y)) continue;
+      const h = hash2(semilla + 70 + c.i, x, y), j = hash2(semilla + 71 + c.i, x, y);
+      const color = B.colores[Math.floor(hash2(semilla + 72, x, y) * B.colores.length)];
+      if (!piso(x, y - 1) && h < B.cristal) lista.push({ tipo: 'cristal', x: x * T + 6 + j * 20, y: y * T + 9, color, tam: 0.8 + j * 0.6, lado: 0 });
+      else if (!piso(x - 1, y) && h < B.cristal * 0.6) lista.push({ tipo: 'cristal', x: x * T + 4, y: y * T + 10 + j * 14, color, tam: 0.65 + j * 0.4, lado: 1 });
+      else if (!piso(x + 1, y) && h < B.cristal * 0.6) lista.push({ tipo: 'cristal', x: x * T + T - 4, y: y * T + 10 + j * 14, color, tam: 0.65 + j * 0.4, lado: -1 });
+      else if (piso(x, y - 1) && (!piso(x - 1, y) || !piso(x + 1, y) || !piso(x, y + 1)) && h > 1 - B.hongo) {
+        lista.push({ tipo: 'hongo', x: x * T + 8 + j * 16, y: y * T + 14 + hash2(semilla + 73, x, y) * 10, color: B.colorHongo, tam: 0.8 + j * 0.4 });
+      }
+    }
+  }
+  return lista;
+}
+
+// Un racimo de cristales (lado 0: sale de la pared de arriba; 1/-1: de la pared izquierda/derecha).
+function dibujarCristal(ctx, b) {
+  const s = b.tam;
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  if (b.lado) ctx.rotate(b.lado * Math.PI / 2.4);
+  const halo = ctx.createRadialGradient(0, -6 * s, 2, 0, -6 * s, 26 * s);
+  halo.addColorStop(0, b.color + 'aa'); halo.addColorStop(1, b.color + '00');
+  ctx.fillStyle = halo; ctx.fillRect(-28 * s, -34 * s, 56 * s, 52 * s);
+  for (const [dx, h, w, a] of [[-6, 14, 4.5, -0.35], [5, 11, 4, 0.4], [0, 20, 5.5, 0]]) {
+    ctx.save(); ctx.translate(dx * s, 2 * s); ctx.rotate(a);
+    ctx.beginPath(); ctx.moveTo(-w * s, 0); ctx.lineTo(-w * s * 0.8, -h * s); ctx.lineTo(0, -(h + 6) * s); ctx.lineTo(w * s * 0.8, -h * s); ctx.lineTo(w * s, 0); ctx.closePath();
+    ctx.fillStyle = b.color; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = '#2b1d2e'; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(-w * s * 0.25, -2 * s); ctx.lineTo(-w * s * 0.25, -(h - 1) * s); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// Hongo luminoso: sombrerito que brilla.
+function dibujarHongo(ctx, b) {
+  const s = b.tam;
+  const halo = ctx.createRadialGradient(b.x, b.y - 6 * s, 1, b.x, b.y - 6 * s, 18 * s);
+  halo.addColorStop(0, b.color + '99'); halo.addColorStop(1, b.color + '00');
+  ctx.fillStyle = halo; ctx.fillRect(b.x - 20 * s, b.y - 26 * s, 40 * s, 36 * s);
+  ctx.lineWidth = 2.2; ctx.strokeStyle = '#2b1d2e';
+  ctx.fillStyle = '#e8e2d2';
+  ctx.beginPath(); ctx.roundRect(b.x - 2 * s, b.y - 7 * s, 4 * s, 8 * s, 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = b.color;
+  ctx.beginPath(); ctx.ellipse(b.x, b.y - 7 * s, 7 * s, 4.5 * s, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.8)';
+  ctx.beginPath(); ctx.arc(b.x - 2.5 * s, b.y - 9 * s, 1.2 * s, 0, Math.PI * 2); ctx.fill();
+}
+
 export function dibujarCueva(c, semilla, estilo = 'cueva') {
   const P = PALETAS[estilo];
   const { W, H, g, mid } = c;
@@ -65,6 +127,7 @@ export function dibujarCueva(c, semilla, estilo = 'cueva') {
       }
     }
   }
+  for (const b of brillosDe(c, semilla, estilo)) (b.tipo === 'cristal' ? dibujarCristal : dibujarHongo)(ctx, b);
   if (estilo !== 'cueva') return canvas;   // en las capas se sube por una escalera (es un dibujo aparte)
   // la salida: luz de afuera
   const sx = (mid + 0.5) * T, sy = (H - 1) * T + 6;

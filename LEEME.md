@@ -102,6 +102,21 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   de lava) y una regla (`BIOMAS`): calor de día en el desierto, frío en la tundra (se quita con abrigo,
   fogata cerca o antorcha) y lava que quema. El HUD muestra los efectos (`efectos`) y avisa al entrar.
   Fogata (`calor: true`): calienta a `CALOR_FOGATA` casillas y alumbra de noche.
+- **Pueblo olvidado** (solo el mundo global). `fundarPueblo()` lo pone una vez, la primera vez que se
+  crea la sala sin que exista (`servidor/src/pueblo.js`): busca un lugar a 32–72 casillas del inicio sin
+  nada de los jugadores cerca (`zonaLibre`) y guarda todo como construcciones del dueño `pueblo` (nadie
+  las puede mover ni quitar): 5 `casa-vieja` con interior oscuro (`dibujarInterior(true)`) y un
+  `cofre-olvidado` adentro (cada quien lo vacía una vez, botín `PUEBLO.botin`), `pozo` (agua dulce:
+  `aguaAqui`), faroles que parpadean de noche, panteón con lápidas y cerca rota, letrero y caminos de
+  tierra. De noche, a menos de `PUEBLO.radio` del pozo salen zombis y esqueletos; de día graznan cuervos.
+- **Bichos más amenazantes.** Esqueletos (y los de fuego) y gólems más grandes, con dibujo nuevo y
+  texturas al doble. Embestida (`def.embestida`): el esqueleto tiembla en rojo (`carga`) y se lanza en
+  línea recta; se esquiva con dash. Pisotón del gólem (`def.pisoton`): círculo rojo de aviso y golpe en
+  área (usa el mismo mensaje que el jefe, `golpeJefe`). Al verte, los peligrosos muestran «!».
+- **Cuevas, mar y buceo más bonitos** (`cliente/src/efectos.js`). Cristales en las paredes y hongos
+  luminosos (`brillosDe`, con luces `.luz-cristal` encima de la oscuridad), polvito que flota; espuma en
+  las orillas (`terreno.js`) y destellos y olitas en el agua; bajo el agua, rayos de luz (`#rayos`),
+  burbujas, plancton y algas que se mecen.
 - **Mundos infinitos** (los privados). La isla de inicio queda igual en medio y alrededor hay tierras
   sin fin: `elevacion()` mezcla la isla con un ruido de continentes (tierra firme y mar abierto) y las
   celdas de bioma lejanas toman el de su zona grande (3 × 3 celdas). En la práctica el mapa mide

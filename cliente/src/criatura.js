@@ -25,14 +25,19 @@ export class Bicho {
     this.cria = !!c.cria;
     this.animo = c.animo | 0;   // 0 normal · 1 llora · 2 asustada · 3 gruñe
     this.proximaLagrima = 0;
-    this.escala = ESCALA * this.def.escala * (this.cria ? CRIAS.escala : 1);
+    this.cargaHasta = 0;     // se prepara para embestir (tiembla y se pone roja)
+    this.pisoton = null;     // el gólem levanta el pie para el pisotón
+    this.alertaHasta = 0;    // "!" cuando te ve
+    this.estelaT = 0;
 
     const e = this.def.escala * (this.cria ? CRIAS.escala : 1);
     this.sombra = escena.add.ellipse(0, -1, 30 * e, 9 * e, 0x000000, 0.22);
     // lo que siente, arriba de la cabeza: gota de susto o marca de enojo
     this.marca = escena.add.text(0, 0, '', { fontFamily: 'Fredoka, sans-serif', fontSize: '20px', fontStyle: '700', color: '#ff4d4d', stroke: '#2b1d2e', strokeThickness: 5 })
       .setOrigin(0.5, 1).setResolution(2).setVisible(false);
-    this.img = escena.add.image(0, 0, `bicho-${c.tipo}`).setOrigin(0.5, ORIGEN).setScale(this.escala);
+    this.img = escena.add.image(0, 0, `bicho-${c.tipo}`).setOrigin(0.5, ORIGEN);
+    this.escala = this.escalaBase();
+    this.img.setScale(this.escala);
     this.cuerpo = escena.add.container(0, 0, [this.img]);
     this.raiz = escena.add.container(c.x, c.y, [this.sombra, this.cuerpo, this.marca]).setAlpha(0);
     escena.tweens.add({ targets: this.raiz, alpha: 1, duration: 400 });
@@ -51,13 +56,13 @@ export class Bicho {
     if (c.tipo !== this.tipo) {   // la oveja trasquilada (o con lana otra vez) cambia de dibujo
       this.tipo = c.tipo;
       this.def = CRIATURAS[c.tipo];
-      this.escala = ESCALA * this.def.escala * (this.cria ? CRIAS.escala : 1);
       this.img.setTexture(`bicho-${c.tipo}`);
+      this.escala = this.escalaBase();
     }
     if (!!c.cria !== this.cria) {   // creció
       this.cria = !!c.cria;
       const antes = this.escala;
-      this.escala = ESCALA * this.def.escala * (this.cria ? CRIAS.escala : 1);
+      this.escala = this.escalaBase();
       this.escena.tweens.addCounter({ from: antes, to: this.escala, duration: 900, ease: 'Back.easeOut', onUpdate: (tw) => { this.escala = tw.getValue(); } });
       this.sombra.setScale(this.cria ? 1 : 1 / CRIAS.escala);
     }
@@ -71,7 +76,27 @@ export class Bicho {
     this.vida = c.vida;
   }
 
+  // los dibujos grandes se cargan al doble: se compensa aquí
+  escalaBase() { return ESCALA * this.def.escala * (this.cria ? CRIAS.escala : 1) * (180 / (this.img.frame.width || 180)); }
+
   atacar() { this.lanzar = 1; }
+
+  // Embestida: tiembla y se pone roja antes de lanzarse.
+  cargar(en) {
+    this.cargaHasta = performance.now() + en;
+    this.alertaHasta = this.cargaHasta;
+    this.escena.sonido?.efecto(this.tipo.startsWith('esqueleto') ? 'hueso' : 'grunido');
+  }
+
+  // Pisotón: levanta el cuerpo durante el aviso y azota al final.
+  pisar(en) { this.pisoton = { t0: performance.now(), en }; }
+
+  // Te vio: "!" arriba de la cabeza.
+  alertar() {
+    this.alertaHasta = performance.now() + 900;
+    this.marca.setScale(0.3);
+    this.escena.tweens.add({ targets: this.marca, scale: 1, duration: 260, ease: 'Back.easeOut' });
+  }
 
   // el sapo se infla y escupe
   escupir() { this.inflar = 1; }
@@ -137,6 +162,11 @@ export class Bicho {
     } else if (this.tipo === 'cangrejo') {        // camina de lado
       x = Math.sin(this.t * 12) * 1.5 * this.mov;
       y = -Math.abs(Math.sin(this.t * 12)) * 2 * this.mov;
+    } else if (anim === 'golem' || anim === 'rey-cristal') {   // pasos pesados: se mece y aplasta un poco al pisar
+      const f = this.t * 5;
+      giro = Math.sin(f) * 0.05 * this.mov;
+      y = -Math.abs(Math.sin(f)) * 3 * this.mov;
+      sy = 1 - Math.abs(Math.cos(f)) * 0.04 * this.mov + Math.sin(this.t * 1.5) * 0.015;
     } else if (anim === 'esqueleto' || anim === 'zombi') {   // camina tambaleándose (el zombi, más lento)
       const f = this.t * (anim === 'zombi' ? 5 : 9);
       giro = Math.sin(f) * (anim === 'zombi' ? 0.14 : 0.1) * this.mov + (anim === 'zombi' ? 0.06 : 0);
@@ -182,7 +212,27 @@ export class Bicho {
     } else if (this.animo === 3) {   // gruñe: tiembla
       x += Math.sin(this.t * 40) * 1.2;
     }
-    const marca = this.animo === 2 ? '💧' : this.animo === 3 ? '!' : '';
+    const ahora = performance.now();
+    if (this.cargaHasta > ahora) {   // se prepara para embestir
+      x += Math.sin(this.t * 70) * 2.2;
+      sy *= 0.94; sx *= 1.04;
+      this.img.setTint(Math.floor(this.t * 14) % 2 ? 0xff6060 : 0xffffff);
+    } else if (this.cargaHasta) { this.cargaHasta = 0; this.img.clearTint(); }
+    if (this.pisoton) {   // sube durante el aviso y azota
+      const k = (ahora - this.pisoton.t0) / this.pisoton.en;
+      if (k >= 1.25) this.pisoton = null;
+      else if (k < 1) { y -= Math.sin(k * Math.PI * 0.5) * 12; sy *= 1 + k * 0.08; sx *= 1 - k * 0.04; this.img.setTint(k > 0.6 && Math.floor(this.t * 16) % 2 ? 0xff7070 : 0xffffff); }
+      else { sy *= 0.82; sx *= 1.12; this.img.clearTint(); }
+    }
+    // va muy rápido (embestida): deja una estela
+    const rapido = Math.hypot(this.objetivo.x - this.x, this.objetivo.y - this.y) > 18 && this.def.embestida;
+    if (rapido && ahora > this.estelaT) {
+      this.estelaT = ahora + 45;
+      const copia = this.escena.add.image(this.x, this.y + y, this.img.texture.key).setOrigin(0.5, ORIGEN).setScale(this.escala * this.dir, this.escala)
+        .setTint(0xff5050).setAlpha(0.45).setDepth(this.y - 1);
+      this.escena.tweens.add({ targets: copia, alpha: 0, duration: 260, onComplete: () => copia.destroy() });
+    }
+    const marca = this.cargaHasta > ahora ? '!!' : this.alertaHasta > ahora ? '!' : this.animo === 2 ? '💧' : this.animo === 3 ? '!' : '';
     if (this.marca.text !== marca) this.marca.setText(marca).setVisible(!!marca);
     if (marca) this.marca.setPosition(0, -this.def.alto * (this.cria ? CRIAS.escala : 1) - 6 + Math.sin(this.t * 6) * 2);
     if (this.lanzar > 0) {   // se lanza hacia adelante al atacar
