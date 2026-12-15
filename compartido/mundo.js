@@ -1,93 +1,109 @@
 // Mundo generado a partir de una semilla: el servidor y el cliente lo
 // calculan igual, así que el terreno nunca viaja por la red. Solo viajan
 // los cambios (recursos agotados, objetos en el suelo, jugadores).
-import { TILE, MUNDO, TERRENO, RECURSOS, RADIO_JUGADOR, ESTRUCTURAS, INTERIOR, ZONA_SIN_CONSTRUIR, CUEVAS, EXCAVAR, BUCEO, BARCOS, CAPAS } from './reglas.js';
+import { TILE, MUNDO, TERRENO, RECURSOS, RADIO_JUGADOR, ESTRUCTURAS, INTERIOR, ZONA_SIN_CONSTRUIR, CUEVAS, EXCAVAR, BUCEO, BARCOS, CAPAS, INFINITO } from './reglas.js';
 
-// Los interiores de las casas viven fuera de la isla, en una cuadrícula aparte:
-// entrar a una casa es moverse a su interior (como en Pokémon).
-const INT = { x: (MUNDO + 48) * TILE, y: 8 * TILE, columnas: 16, pasoX: (INTERIOR.ancho + 3) * TILE, pasoY: (INTERIOR.alto + 3) * TILE };
+// Las zonas especiales (interiores de las casas, cuevas, fondo marino, barcos hundidos y las capas
+// hondas) viven fuera del mapa, en columnas: entrar es moverse a su zona (como en Pokémon).
+// En la isla global hay pocas y van una debajo de otra; en los mundos infinitos hay una por
+// región, en una cuadrícula igual a la de las regiones del mapa, más allá del borde.
+const LADO_INF = INFINITO.region * INFINITO.regiones;
+const X0_INF = MUNDO / 2 - LADO_INF / 2;              // primera casilla del mundo infinito (también en y)
+const RX0 = X0_INF / INFINITO.region;                  // primera región
+export const INICIO_ZONAS = { global: MUNDO + 48, infinito: X0_INF + LADO_INF + 64 };
 
-// Las cuevas viven en otra zona, a la derecha de los interiores de las casas, una debajo de otra.
-const CUEVA = { tx: MUNDO + 48 + INT.columnas * (INTERIOR.ancho + 3) + 24, ty: 8, paso: CUEVAS.alto + 6 };
+function distribuir(infinito) {
+  const R = INFINITO.regiones;
+  const ZX = infinito ? INICIO_ZONAS.infinito : INICIO_ZONAS.global;
+  const INT = { x: ZX * TILE, y: 8 * TILE, columnas: 16, pasoX: (INTERIOR.ancho + 3) * TILE, pasoY: (INTERIOR.alto + 3) * TILE };
+  // tx: primera columna · paso: de una fila a otra · cols × filas: cuántas caben
+  const zona = (tx, ancho, alto, paso, cantidad) => {
+    const cols = infinito ? R : 1, filas = infinito ? R : cantidad;
+    return { tx, ty: 8, ancho, alto, paso, pasoX: ancho + 6, cols, filas, cantidad: cols * filas, fin: tx + (cols - 1) * (ancho + 6) + ancho };
+  };
+  const CUEVA = zona(ZX + INT.columnas * (INTERIOR.ancho + 3) + 24, CUEVAS.ancho, CUEVAS.alto, CUEVAS.alto + 6, CUEVAS.cantidad);
+  const MAR = zona(CUEVA.fin + 30, CUEVAS.ancho, CUEVAS.alto, CUEVAS.alto + 6, BUCEO.cantidad);
+  const BARCO = zona(MAR.fin + 30, BARCOS.ancho, BARCOS.alto, BARCOS.alto + 4, BUCEO.cantidad);
+  const PROFUNDO = zona(BARCO.fin + 30, CUEVAS.ancho, CUEVAS.alto, CUEVAS.alto + 6, CUEVAS.cantidad);
+  const ABISMO = zona(PROFUNDO.fin + 30, CUEVAS.ancho, CUEVAS.alto, CUEVAS.alto + 6, CUEVAS.cantidad);
 
-// El fondo marino de cada mancha de buceo y los barcos hundidos viven más a la derecha.
-const MAR = { tx: CUEVA.tx + CUEVAS.ancho + 30, ty: 8, paso: CUEVAS.alto + 6 };
-const BARCO = { tx: MAR.tx + CUEVAS.ancho + 30, ty: 8, paso: BARCOS.alto + 4 };
-
-function enZona(Z, cantidad, ancho, x, y) {
-  const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
-  if (tx < Z.tx - 1 || tx > Z.tx + ancho) return null;
-  const i = Math.floor((ty - Z.ty + 2) / Z.paso);
-  if (i < 0 || i >= cantidad) return null;
-  const o = { x: Z.tx * TILE, y: (Z.ty + i * Z.paso) * TILE };
-  return { i, lx: (x - o.x) / TILE, ly: (y - o.y) / TILE, o };
-}
-export const origenMar = (i) => ({ x: MAR.tx * TILE, y: (MAR.ty + i * MAR.paso) * TILE });
-export const enMar = (x, y) => enZona(MAR, BUCEO.cantidad, CUEVAS.ancho, x, y);
-export function puertaMar(i) {   // por donde se sube a la superficie (abajo al centro)
-  const o = origenMar(i);
-  return { x: o.x + (Math.floor(CUEVAS.ancho / 2) + 0.5) * TILE, y: o.y + (CUEVAS.alto - 1) * TILE };
-}
-export const origenBarco = (i) => ({ x: BARCO.tx * TILE, y: (BARCO.ty + i * BARCO.paso) * TILE });
-export const enBarco = (x, y) => enZona(BARCO, BUCEO.cantidad, BARCOS.ancho, x, y);
-export function puertaBarco(i) {
-  const o = origenBarco(i);
-  return { x: o.x + (Math.floor(BARCOS.ancho / 2) + 0.5) * TILE, y: o.y + (BARCOS.alto - 1) * TILE };
-}
-// Las capas hondas de cada cueva: Profundidades y Abismo (mismo tamaño que las cuevas).
-const PROFUNDO = { tx: BARCO.tx + BARCOS.ancho + 30, ty: 8, paso: CUEVAS.alto + 6 };
-const ABISMO = { tx: PROFUNDO.tx + CUEVAS.ancho + 30, ty: 8, paso: CUEVAS.alto + 6 };
-export const origenProfundo = (i) => ({ x: PROFUNDO.tx * TILE, y: (PROFUNDO.ty + i * PROFUNDO.paso) * TILE });
-export const origenAbismo = (i) => ({ x: ABISMO.tx * TILE, y: (ABISMO.ty + i * ABISMO.paso) * TILE });
-export const enProfundo = (x, y) => enZona(PROFUNDO, CUEVAS.cantidad, CUEVAS.ancho, x, y);
-export const enAbismo = (x, y) => enZona(ABISMO, CUEVAS.cantidad, CUEVAS.ancho, x, y);
-// Escalera de subida: abajo al centro, como la salida de la cueva.
-export function puertaCapa(o) { return { x: o.x + (Math.floor(CUEVAS.ancho / 2) + 0.5) * TILE, y: o.y + (CUEVAS.alto - 1) * TILE }; }
-// En qué zona especial está (x, y): cueva, profundo, abismo, mar, barco o null (isla y casas).
-export function zonaDe(x, y) {
-  if (x < (MUNDO + 48 + 16 * (INTERIOR.ancho + 3) + 23) * TILE) return null;
-  for (const [tipo, f] of [['cueva', enCueva], ['profundo', enProfundo], ['abismo', enAbismo], ['mar', enMar], ['barco', enBarco]]) {
-    const z = f(x, y);
-    if (z) return { tipo, ...z };
+  function origen(Z, i) {
+    const col = Math.floor(i / Z.filas), fila = i - col * Z.filas;
+    return { x: (Z.tx + col * Z.pasoX) * TILE, y: (Z.ty + fila * Z.paso) * TILE };
   }
-  return null;
+  // Si (x, y) cae en una zona de este tipo, devuelve cuál y la posición local en casillas.
+  function enZona(Z, x, y) {
+    const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+    if (tx < Z.tx - 1 || tx > Z.fin) return null;
+    const col = Math.floor((tx - Z.tx + 1) / Z.pasoX);
+    if (col < 0 || col >= Z.cols) return null;
+    const lt = tx - (Z.tx + col * Z.pasoX);
+    if (lt < -1 || lt > Z.ancho) return null;
+    const fila = Math.floor((ty - Z.ty + 2) / Z.paso);
+    if (fila < 0 || fila >= Z.filas) return null;
+    const i = col * Z.filas + fila, o = origen(Z, i);
+    return { i, lx: (x - o.x) / TILE, ly: (y - o.y) / TILE, o };
+  }
+  // por donde se sale (abajo al centro): cuevas, sus capas y el fondo marino
+  const abajoAlCentro = (o, ancho, alto) => ({ x: o.x + (Math.floor(ancho / 2) + 0.5) * TILE, y: o.y + (alto - 1) * TILE });
+
+  const z = {
+    INT, CUEVA,
+    origenCueva: (i) => origen(CUEVA, i),
+    enCueva: (x, y) => enZona(CUEVA, x, y),
+    puertaCueva: (i) => abajoAlCentro(origen(CUEVA, i), CUEVAS.ancho, CUEVAS.alto),
+    origenMar: (i) => origen(MAR, i),
+    enMar: (x, y) => enZona(MAR, x, y),
+    puertaMar: (i) => abajoAlCentro(origen(MAR, i), CUEVAS.ancho, CUEVAS.alto),
+    origenBarco: (i) => origen(BARCO, i),
+    enBarco: (x, y) => enZona(BARCO, x, y),
+    puertaBarco: (i) => abajoAlCentro(origen(BARCO, i), BARCOS.ancho, BARCOS.alto),
+    // Las capas hondas de cada cueva: Profundidades y Abismo (mismo tamaño que las cuevas).
+    origenProfundo: (i) => origen(PROFUNDO, i),
+    origenAbismo: (i) => origen(ABISMO, i),
+    enProfundo: (x, y) => enZona(PROFUNDO, x, y),
+    enAbismo: (x, y) => enZona(ABISMO, x, y),
+    origenInterior(lugar) {
+      return { x: INT.x + (lugar % INT.columnas) * INT.pasoX, y: INT.y + Math.floor(lugar / INT.columnas) * INT.pasoY };
+    },
+    // Si (x, y) está en algún interior, devuelve en cuál y en qué casilla local.
+    enInterior(x, y) {
+      if (x < INT.x - TILE) return null;
+      const cx = Math.floor((x - INT.x + TILE) / INT.pasoX), cy = Math.floor((y - INT.y + TILE) / INT.pasoY);
+      if (cx < 0 || cy < 0 || cx >= INT.columnas) return null;
+      const lugar = cy * INT.columnas + cx, o = z.origenInterior(lugar);
+      return { lugar, lx: (x - o.x) / TILE, ly: (y - o.y) / TILE, o };
+    },
+    // Puerta del interior (pared de abajo) y dónde aparece uno al entrar.
+    puertaInterior(lugar) {
+      const o = z.origenInterior(lugar);
+      return { x: o.x + INTERIOR.puerta * TILE + TILE / 2, y: o.y + (INTERIOR.alto - 1) * TILE };
+    },
+    // En qué zona especial está (x, y): cueva, profundo, abismo, mar, barco o null (mapa y casas).
+    zonaDe(x, y) {
+      if (x < (CUEVA.tx - 1) * TILE) return null;
+      for (const [tipo, f] of [['cueva', z.enCueva], ['profundo', z.enProfundo], ['abismo', z.enAbismo], ['mar', z.enMar], ['barco', z.enBarco]]) {
+        const r = f(x, y);
+        if (r) return { tipo, ...r };
+      }
+      return null;
+    },
+    // Abajo del agua (fondo o barco hundido): ahí se gasta el oxígeno.
+    bajoElAgua: (x, y) => !!(z.enMar(x, y) || z.enBarco(x, y)),
+  };
+  return z;
 }
 
-// Abajo del agua (fondo o barco hundido): ahí se gasta el oxígeno.
-export const bajoElAgua = (x, y) => !!(enMar(x, y) || enBarco(x, y));
-
-export function origenCueva(i) {
-  return { x: CUEVA.tx * TILE, y: (CUEVA.ty + i * CUEVA.paso) * TILE };
+// Mundos privados de antes de ser infinitos: los interiores de sus casas estaban junto a la isla.
+// Devuelve la x nueva de algo que estaba adentro de una casa, o null si no estaba en una casa.
+export function xDeCasaVieja(x) {
+  const ini = INICIO_ZONAS.global * TILE, fin = (INICIO_ZONAS.global + 16 * (INTERIOR.ancho + 3)) * TILE;
+  if (x < ini - TILE || x >= fin) return null;
+  return x + (INICIO_ZONAS.infinito - INICIO_ZONAS.global) * TILE;
 }
 
-// Si (x, y) está dentro de una cueva, devuelve cuál y la posición local en casillas.
-export function enCueva(x, y) {
-  const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
-  if (tx < CUEVA.tx - 1 || tx > CUEVA.tx + CUEVAS.ancho) return null;
-  const i = Math.floor((ty - CUEVA.ty + 2) / CUEVA.paso);
-  if (i < 0 || i >= CUEVAS.cantidad) return null;
-  const o = origenCueva(i);
-  return { i, lx: (x - o.x) / TILE, ly: (y - o.y) / TILE, o };
-}
-
-// Salida de la cueva (pared de abajo, al centro).
-export function puertaCueva(i) {
-  const o = origenCueva(i);
-  return { x: o.x + (Math.floor(CUEVAS.ancho / 2) + 0.5) * TILE, y: o.y + (CUEVAS.alto - 1) * TILE };
-}
-
-export function origenInterior(lugar) {
-  return { x: INT.x + (lugar % INT.columnas) * INT.pasoX, y: INT.y + Math.floor(lugar / INT.columnas) * INT.pasoY };
-}
-
-// Si (x, y) está en algún interior, devuelve en cuál y en qué casilla local.
-export function enInterior(x, y) {
-  if (x < INT.x - TILE) return null;
-  const cx = Math.floor((x - INT.x + TILE) / INT.pasoX), cy = Math.floor((y - INT.y + TILE) / INT.pasoY);
-  if (cx < 0 || cy < 0 || cx >= INT.columnas) return null;
-  const lugar = cy * INT.columnas + cx, o = origenInterior(lugar);
-  return { lugar, lx: (x - o.x) / TILE, ly: (y - o.y) / TILE, o };
-}
+// Escalera de subida de las capas: abajo al centro, como la salida de la cueva.
+export function puertaCapa(o) { return { x: o.x + (Math.floor(CUEVAS.ancho / 2) + 0.5) * TILE, y: o.y + (CUEVAS.alto - 1) * TILE }; }
 
 // Casillas que ocupa una estructura con su esquina superior izquierda en (tx, ty).
 export function casillasDe(tipo, tx, ty) {
@@ -100,12 +116,6 @@ export function casillasDe(tipo, tx, ty) {
 export function puertaCasa(tx, ty) {
   const d = ESTRUCTURAS.casa;
   return { x: (tx + d.puerta) * TILE + TILE / 2, y: (ty + d.alto) * TILE };
-}
-
-// Puerta del interior (pared de abajo) y dónde aparece uno al entrar.
-export function puertaInterior(lugar) {
-  const o = origenInterior(lugar);
-  return { x: o.x + INTERIOR.puerta * TILE + TILE / 2, y: o.y + (INTERIOR.alto - 1) * TILE };
 }
 
 export function hash2(semilla, x, y) {
@@ -141,15 +151,22 @@ export function idRecurso(tx, ty) { return tx + ',' + ty; }
 export const NOMBRES_BIOMA = ['pradera', 'desierto', 'tundra', 'muerto'];
 const CELDA_BIOMA = 60;
 
-// opciones.biomas: los mundos de los jugadores los tienen; el global es la isla de siempre.
+// opciones.biomas: los mundos de los jugadores, que además son infinitos (la isla de inicio en medio
+// y más tierras alrededor, que se generan por partes conforme se exploran). El global es la isla de siempre.
 export function crearMundo(semilla, opciones = {}) {
   const biomas = !!opciones.biomas;
-  const terreno = new Uint8Array(MUNDO * MUNDO);
-  const mapaBioma = new Uint8Array(MUNDO * MUNDO);
+  const infinito = biomas;
+  const Z = distribuir(infinito);
+  const { enInterior, enCueva, enMar, enBarco, enProfundo, enAbismo, zonaDe, origenCueva, origenMar, origenBarco, origenProfundo, origenAbismo } = Z;
   const c = MUNDO / 2;
+  // casillas que tiene el mapa (afuera es mar hondo)
+  const limites = infinito ? { x0: X0_INF, y0: X0_INF, x1: X0_INF + LADO_INF, y1: X0_INF + LADO_INF } : { x0: 0, y0: 0, x1: MUNDO, y1: MUNDO };
+  const dentro = (tx, ty) => tx >= limites.x0 && ty >= limites.y0 && tx < limites.x1 && ty < limites.y1;
+  const terreno = infinito ? null : new Uint8Array(MUNDO * MUNDO);
 
   // centro de cada celda (movido al azar) y su bioma
   const celdas = new Map();
+  const llaveCelda = (i, j) => (i + 2048) * 4096 + j + 2048;
   if (biomas) {
     const lista = [];
     const n = Math.ceil(MUNDO / CELDA_BIOMA);
@@ -160,14 +177,25 @@ export function crearMundo(semilla, opciones = {}) {
     lista.sort((a, b) => a.d - b.d);
     // orden al azar de los tres biomas especiales; se van alternando con pradera hacia afuera
     const especiales = [1, 2, 3].sort((a, b) => hash2(semilla + 45, a, 0) - hash2(semilla + 45, b, 0));
-    lista.forEach((cel, k) => { cel.b = k === 0 ? 0 : k % 4 === 0 ? 0 : especiales[(k - 1) % 4 === 3 ? 0 : (k - 1) % 4]; celdas.set(cel.i + ',' + cel.j, cel); });
+    lista.forEach((cel, k) => { cel.b = k === 0 ? 0 : k % 4 === 0 ? 0 : especiales[(k - 1) % 4 === 3 ? 0 : (k - 1) % 4]; celdas.set(llaveCelda(cel.i, cel.j), cel); });
+  }
+  // Más allá de la isla, cada celda toma el bioma de su zona grande (3 × 3 celdas), y alguna sale distinta.
+  function celda(i, j) {
+    const llave = llaveCelda(i, j);
+    let cel = celdas.get(llave);
+    if (cel || !infinito) return cel;
+    const x = (i + 0.2 + 0.6 * hash2(semilla + 43, i, j)) * CELDA_BIOMA, y = (j + 0.2 + 0.6 * hash2(semilla + 44, i, j)) * CELDA_BIOMA;
+    const h = hash2(semilla + 46, i, j) < 0.2 ? hash2(semilla + 47, i, j) : hash2(semilla + 48, Math.floor(i / 3), Math.floor(j / 3));
+    cel = { i, j, x, y, b: h < 0.4 ? 0 : h < 0.6 ? 1 : h < 0.8 ? 2 : 3 };
+    celdas.set(llave, cel);
+    return cel;
   }
   function biomaCalc(x, y) {
     const wx = x + (fbm(semilla + 41, x / 32, y / 32, 2) - 0.5) * 40, wy = y + (fbm(semilla + 42, x / 32, y / 32, 2) - 0.5) * 40;
     const ci = Math.floor(wx / CELDA_BIOMA), cj = Math.floor(wy / CELDA_BIOMA);
     let mejor = 0, md = Infinity;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-      const cel = celdas.get((ci + i) + ',' + (cj + j));
+      const cel = celda(ci + i, cj + j);
       if (!cel) continue;
       const d = (cel.x - wx) ** 2 + (cel.y - wy) ** 2;
       if (d < md) { md = d; mejor = cel.b; }
@@ -175,53 +203,98 @@ export function crearMundo(semilla, opciones = {}) {
     return mejor;
   }
 
-  for (let y = 0; y < MUNDO; y++) {
-    for (let x = 0; x < MUNDO; x++) {
-      const dx = (x - c) / c, dy = (y - c) / c;
-      const d = Math.min(1, Math.sqrt(dx * dx + dy * dy));
-      const e = fbm(semilla, x / 48, y / 48) * 0.9 + 0.42 - d * d * 0.85;
-      const m = fbm(semilla + 7777, x / 36, y / 36, 3);
-      const lago = fbm(semilla + 3333, x / 20, y / 20, 3);
-      const piedra = fbm(semilla + 5555, x / 16, y / 16, 3);
-      const b = biomas ? biomaCalc(x, y) : 0;
-      mapaBioma[y * MUNDO + x] = b;
-      let t;
-      if (e < 0.30) t = TERRENO.HONDA;
-      else if (e < 0.355) t = TERRENO.BAJA;
-      else if (e < 0.39) t = b === 2 ? TERRENO.NIEVE : b === 3 ? TERRENO.CENIZA : TERRENO.ARENA;
-      else if (b === 1) {   // desierto: arena, mesetas de roca y algún oasis con pasto alrededor
-        t = lago < 0.15 ? TERRENO.HONDA : lago < 0.18 ? TERRENO.BAJA : lago < 0.215 ? TERRENO.PASTO : piedra > 0.62 && e > 0.5 ? TERRENO.ROCA : TERRENO.ARENA;
-      } else if (b === 2) {   // tundra: nieve, lagos helados y piedra
-        t = lago < 0.25 ? TERRENO.HONDA : lago < 0.29 ? TERRENO.BAJA : piedra > 0.62 && e > 0.5 ? TERRENO.ROCA : TERRENO.NIEVE;
-      } else if (b === 3) {   // bioma muerto: ceniza y, donde habría lagos, lava
-        t = lago < 0.27 ? TERRENO.LAVA : piedra > 0.6 && e > 0.48 ? TERRENO.ROCA : TERRENO.CENIZA;
+  // Altura: la isla baja hacia el mar en sus orillas; en los mundos infinitos, más allá de la isla
+  // manda un ruido de continentes (tierra firme y mar abierto), mezclado suave con la isla.
+  function elevacion(x, y) {
+    const dx = (x - c) / c, dy = (y - c) / c;
+    const r = Math.sqrt(dx * dx + dy * dy), d = Math.min(1, r);
+    const isla = fbm(semilla, x / 48, y / 48) * 0.9 + 0.42 - d * d * 0.85;
+    if (!infinito || r < 0.85) return isla;
+    const cont = fbm(semilla + 600, x / 220, y / 220, 3);
+    const s = Math.max(0, Math.min(1, (0.6 - cont) / 0.16));
+    const lejos = isla + d * d * 0.85 - s * s * 0.85;
+    return isla + (lejos - isla) * suave(Math.min(1, (r - 0.85) / 0.55));
+  }
+  // Casilla tal como sale de la semilla: tipo + 16 × bioma + 128 si es agua de mar.
+  function calcular(x, y) {
+    const e = elevacion(x, y);
+    const m = fbm(semilla + 7777, x / 36, y / 36, 3);
+    const lago = fbm(semilla + 3333, x / 20, y / 20, 3);
+    const piedra = fbm(semilla + 5555, x / 16, y / 16, 3);
+    const b = biomas ? biomaCalc(x, y) : 0;
+    let t;
+    if (e < 0.30) return TERRENO.HONDA + 16 * b + 128;
+    else if (e < 0.355) return TERRENO.BAJA + 16 * b + 128;
+    else if (e < 0.39) t = b === 2 ? TERRENO.NIEVE : b === 3 ? TERRENO.CENIZA : TERRENO.ARENA;
+    else if (b === 1) {   // desierto: arena, mesetas de roca y algún oasis con pasto alrededor
+      t = lago < 0.15 ? TERRENO.HONDA : lago < 0.18 ? TERRENO.BAJA : lago < 0.215 ? TERRENO.PASTO : piedra > 0.62 && e > 0.5 ? TERRENO.ROCA : TERRENO.ARENA;
+    } else if (b === 2) {   // tundra: nieve, lagos helados y piedra
+      t = lago < 0.25 ? TERRENO.HONDA : lago < 0.29 ? TERRENO.BAJA : piedra > 0.62 && e > 0.5 ? TERRENO.ROCA : TERRENO.NIEVE;
+    } else if (b === 3) {   // bioma muerto: ceniza y, donde habría lagos, lava
+      t = lago < 0.27 ? TERRENO.LAVA : piedra > 0.6 && e > 0.48 ? TERRENO.ROCA : TERRENO.CENIZA;
+    }
+    else if (lago < 0.25) t = TERRENO.HONDA;   // lagos y estanques adentro
+    else if (lago < 0.29) t = TERRENO.BAJA;
+    else if (lago < 0.315) t = TERRENO.ARENA;
+    else if (piedra > 0.64 && e > 0.5) t = TERRENO.ROCA;   // pedregales tierra adentro
+    else t = m > 0.56 ? TERRENO.BOSQUE : TERRENO.PASTO;
+    return t + 16 * b;
+  }
+
+  // Isla global: se calcula toda de una vez. base: el terreno tal como salió de la semilla (los
+  // recursos se reparten sobre él); terreno: el de ahora, con lo que los jugadores han excavado.
+  const mapaBioma = infinito ? null : new Uint8Array(MUNDO * MUNDO);
+  if (!infinito) {
+    for (let y = 0; y < MUNDO; y++) {
+      for (let x = 0; x < MUNDO; x++) {
+        const v = calcular(x, y);
+        mapaBioma[y * MUNDO + x] = (v >> 4) & 7;
+        terreno[y * MUNDO + x] = v & 15;
       }
-      else if (lago < 0.25) t = TERRENO.HONDA;   // lagos y estanques adentro
-      else if (lago < 0.29) t = TERRENO.BAJA;
-      else if (lago < 0.315) t = TERRENO.ARENA;
-      else if (piedra > 0.64 && e > 0.5) t = TERRENO.ROCA;   // pedregales tierra adentro
-      else t = m > 0.56 ? TERRENO.BOSQUE : TERRENO.PASTO;
-      terreno[y * MUNDO + x] = t;
     }
   }
-  // base: el terreno tal como salió de la semilla (los recursos se reparten sobre él);
-  // terreno: el de ahora, con lo que los jugadores han excavado.
-  const base = terreno.slice();
+  const base = infinito ? null : terreno.slice();
+
+  // Mundo infinito: por chunks de 16 × 16 que se generan cuando se ocupan (y se olvidan los más
+  // viejos si son demasiados). Lo excavado se guarda aparte, así que no se pierde.
+  const chunks = new Map(), MAX_CHUNKS = 6000;
+  const cambios = new Map();
+  const llaveCasilla = (tx, ty) => (tx + 20000) * 50000 + (ty + 20000);
+  let ultimaLlave = NaN, ultimo = null;
+  function chunk(tx, ty) {
+    const cx = tx >> 4, cy = ty >> 4, llave = (cx + 4096) * 8192 + cy + 4096;
+    if (llave === ultimaLlave) return ultimo;
+    let ch = chunks.get(llave);
+    if (!ch) {
+      if (chunks.size >= MAX_CHUNKS) {
+        let n = 0;
+        for (const k of chunks.keys()) { chunks.delete(k); if (++n >= MAX_CHUNKS / 4) break; }
+      }
+      ch = { v: new Uint8Array(256), rec: new Array(256) };
+      for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) ch.v[j * 16 + i] = calcular(cx * 16 + i, cy * 16 + j);
+      chunks.set(llave, ch);
+    }
+    ultimaLlave = llave; ultimo = ch;
+    return ch;
+  }
+  const valor = (tx, ty) => chunk(tx, ty).v[(ty & 15) * 16 + (tx & 15)];
 
   function tile(tx, ty) {
-    if (tx >= CUEVA.tx - 1) return TERRENO.ROCA;   // dentro de las cuevas todo es roca
-    if (tx < 0 || ty < 0 || tx >= MUNDO || ty >= MUNDO) return TERRENO.HONDA;
-    return terreno[ty * MUNDO + tx];
+    if (tx >= Z.CUEVA.tx - 1) return TERRENO.ROCA;   // dentro de las cuevas todo es roca
+    if (!dentro(tx, ty)) return TERRENO.HONDA;
+    if (!infinito) return terreno[ty * MUNDO + tx];
+    if (cambios.size) { const t = cambios.get(llaveCasilla(tx, ty)); if (t !== undefined) return t; }
+    return valor(tx, ty) & 15;
   }
   function tileBase(tx, ty) {
-    if (tx < 0 || ty < 0 || tx >= MUNDO || ty >= MUNDO) return TERRENO.HONDA;
-    return base[ty * MUNDO + tx];
+    if (!dentro(tx, ty)) return TERRENO.HONDA;
+    return infinito ? valor(tx, ty) & 15 : base[ty * MUNDO + tx];
   }
   const esAgua = (t) => t === TERRENO.HONDA || t === TERRENO.BAJA;
   const bloquea = (t) => esAgua(t) || t === TERRENO.LAVA;   // por ahí no se camina ni se construye
   function bioma(tx, ty) {
     if (!biomas) return 'pradera';
-    if (tx >= 0 && ty >= 0 && tx < MUNDO && ty < MUNDO) return NOMBRES_BIOMA[mapaBioma[ty * MUNDO + tx]];
+    if (dentro(tx, ty)) return NOMBRES_BIOMA[infinito ? (valor(tx, ty) >> 4) & 7 : mapaBioma[ty * MUNDO + tx]];
     return NOMBRES_BIOMA[biomaCalc(tx, ty)];
   }
   // ¿Hay lava junto a (x, y)? (a una casilla)
@@ -233,8 +306,9 @@ export function crearMundo(semilla, opciones = {}) {
   }
 
   // El mar es el agua que toca la orilla del mapa (salada); lo demás son lagos (agua dulce).
-  const mar = new Uint8Array(MUNDO * MUNDO);
-  {
+  // En los mundos infinitos, el mar es el agua que sale de la altura y los lagos, la del ruido de lagos.
+  const mar = infinito ? null : new Uint8Array(MUNDO * MUNDO);
+  if (!infinito) {
     const cola = [];
     const meter = (x, y) => {
       if (x < 0 || y < 0 || x >= MUNDO || y >= MUNDO) return;
@@ -248,7 +322,7 @@ export function crearMundo(semilla, opciones = {}) {
       meter(x + 1, y); meter(x - 1, y); meter(x, y + 1); meter(x, y - 1);
     }
   }
-  const esMar = (tx, ty) => tx < 0 || ty < 0 || tx >= MUNDO || ty >= MUNDO || mar[ty * MUNDO + tx] === 1;
+  const esMar = (tx, ty) => !dentro(tx, ty) || (infinito ? valor(tx, ty) >= 128 : mar[ty * MUNDO + tx] === 1);
 
   const spawn = buscarSpawn();
 
@@ -256,10 +330,17 @@ export function crearMundo(semilla, opciones = {}) {
   // locales de un ruido para que nunca queden pegados entre sí.
   const cacheRecursos = new Map();
   function recurso(tx, ty) {
+    if (infinito && tx < Z.CUEVA.tx - 1) {   // en el mapa infinito se guardan en su chunk
+      if (!dentro(tx, ty)) return null;
+      const ch = chunk(tx, ty), k = (ty & 15) * 16 + (tx & 15);
+      if (ch.rec[k] === undefined) ch.rec[k] = recursoBase(tx, ty, (ch.v[k] >> 4) & 7);
+      return ch.rec[k];
+    }
     const id = idRecurso(tx, ty);
     if (cacheRecursos.has(id)) return cacheRecursos.get(id);
+    if (cacheRecursos.size > 200000) cacheRecursos.clear();
     let r = null;
-    if (tx >= CUEVA.tx - 1) {   // en una cueva o sus capas: vetas de mineral
+    if (tx >= Z.CUEVA.tx - 1) {   // en una cueva o sus capas: vetas de mineral
       const d = zonaDe(tx * TILE + TILE / 2, ty * TILE + TILE / 2);
       const datos = d && (d.tipo === 'cueva' ? cueva(d.i) : d.tipo === 'profundo' ? capa('profundo', d.i) : d.tipo === 'abismo' ? capa('abismo', d.i) : null);
       const v = datos && datos.vetas.get(Math.floor(d.lx) + ',' + Math.floor(d.ly));
@@ -267,6 +348,13 @@ export function crearMundo(semilla, opciones = {}) {
       cacheRecursos.set(id, r);
       return r;
     }
+    r = recursoBase(tx, ty, biomas ? mapaBioma[ty * MUNDO + tx] : 0);
+    cacheRecursos.set(id, r);
+    return r;
+  }
+  function recursoBase(tx, ty, b) {
+    const id = idRecurso(tx, ty);
+    let r = null;
     const t = tileBase(tx, ty);
     if (!esAgua(t) && Math.abs(tx - spawn.tx) + Math.abs(ty - spawn.ty) > 3) {
       const h = hash2(semilla + 11, tx, ty);
@@ -276,7 +364,6 @@ export function crearMundo(semilla, opciones = {}) {
           if ((i || j) && hash2(semilla + 11, tx + i, ty + j) >= h) { maximo = false; break; }
       if (maximo) {
         const p = hash2(semilla + 12, tx, ty), denso = hash2(semilla + 13, tx, ty);
-        const b = biomas ? mapaBioma[ty * MUNDO + tx] : 0;
         let tipo = null;
         if (t === TERRENO.ARENA && b === 1) { if (denso < 0.6) tipo = p < 0.18 ? 'cactus' : p < 0.28 ? 'arbusto-seco' : p < 0.36 ? 'roca' : null; }
         else if (t === TERRENO.NIEVE) {
@@ -296,7 +383,6 @@ export function crearMundo(semilla, opciones = {}) {
         }
       }
     }
-    cacheRecursos.set(id, r);
     return r;
   }
 
@@ -364,7 +450,7 @@ export function crearMundo(semilla, opciones = {}) {
         const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
         if (bloquea(tile(tx, ty))) return false;
         if (bloqueadas && bloqueadas.has(tx + ',' + ty)) return false;
-        if (fijas.has(tx + ',' + ty)) return false;
+        if (esFija(tx, ty)) return false;
       }
     }
     const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
@@ -385,7 +471,7 @@ export function crearMundo(semilla, opciones = {}) {
     const r = RADIO_JUGADOR + 2;
     for (const [px, py] of [[x - r, y - r * 0.6], [x + r, y - r * 0.6], [x - r, y + r * 0.6], [x + r, y + r * 0.6]]) {
       const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
-      if (tx < 0 || ty < 0 || tx >= MUNDO || ty >= MUNDO || !esAgua(tile(tx, ty))) return false;
+      if (!dentro(tx, ty) || !esAgua(tile(tx, ty))) return false;
     }
     return true;
   }
@@ -403,22 +489,22 @@ export function crearMundo(semilla, opciones = {}) {
   // otras construcciones y el punto de aparición. En interiores solo se ponen cofres.
   function sePuedeConstruir(tipo, tx, ty, bloqueadas) {
     const casillas = casillasDe(tipo, tx, ty);
-    if (tx >= CUEVA.tx - 1) return false;   // en cuevas, sus capas y el mar no se construye
-    const dentro = enInterior(tx * TILE + TILE / 2, ty * TILE + TILE / 2);
+    if (tx >= Z.CUEVA.tx - 1) return false;   // en cuevas, sus capas y el mar no se construye
+    const adentro = enInterior(tx * TILE + TILE / 2, ty * TILE + TILE / 2);
     for (const [cx, cy] of casillas) {
       if (bloqueadas && bloqueadas.has(cx + ',' + cy)) return false;
-      if (fijas.has(cx + ',' + cy)) return false;
-      if (dentro) {
+      if (esFija(cx, cy)) return false;
+      if (adentro) {
         if (!ESTRUCTURAS[tipo].interior) return false;
         const d = enInterior(cx * TILE + TILE / 2, cy * TILE + TILE / 2);
-        if (!d || d.lugar !== dentro.lugar) return false;
+        if (!d || d.lugar !== adentro.lugar) return false;
         const lx = Math.floor(d.lx), ly = Math.floor(d.ly);
         if (lx < 1 || lx > INTERIOR.ancho - 2 || ly < 1 || ly > INTERIOR.alto - 2) return false;   // también pegado a la pared de arriba
         if (lx === INTERIOR.puerta && ly === INTERIOR.alto - 2) return false;   // no tapar la puerta
         continue;
       }
       const t = tile(cx, cy);
-      if (bloquea(t) || cx < 0 || cy < 0 || cx >= MUNDO || cy >= MUNDO) return false;
+      if (bloquea(t) || !dentro(cx, cy)) return false;
       if (recurso(cx, cy)) return false;
       if (Math.abs(cx - spawn.tx) <= ZONA_SIN_CONSTRUIR && Math.abs(cy - spawn.ty) <= ZONA_SIN_CONSTRUIR) return false;
     }
@@ -432,7 +518,7 @@ export function crearMundo(semilla, opciones = {}) {
 
   // ¿Hay agua cerca? 'dulce' (lago), 'salada' (mar) o null. Adentro de casas y cuevas no hay.
   function aguaDe(x, y, distancia) {
-    if (x >= MUNDO * TILE || enInterior(x, y)) return null;
+    if (x >= limites.x1 * TILE || enInterior(x, y)) return null;
     const pasos = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
     let salada = false;
     for (const [a, b] of pasos) {
@@ -448,8 +534,9 @@ export function crearMundo(semilla, opciones = {}) {
   // ---------- excavar ----------
   // Lo que los jugadores excavaron: cambia la casilla (no los recursos, que salen del terreno base).
   function cambiarSuelo(tx, ty, t) {
-    if (tx < 0 || ty < 0 || tx >= MUNDO || ty >= MUNDO) return;
-    terreno[ty * MUNDO + tx] = t;
+    if (!dentro(tx, ty)) return;
+    if (infinito) cambios.set(llaveCasilla(tx, ty), t);
+    else terreno[ty * MUNDO + tx] = t;
   }
 
   // El tipo que más abunda alrededor: tierra (el pasto cuenta como tierra), roca o arena.
@@ -469,9 +556,9 @@ export function crearMundo(semilla, opciones = {}) {
   }
 
   function excavable(tx, ty, bloqueadas) {
-    if (tx < 0 || ty < 0 || tx >= MUNDO || ty >= MUNDO) return false;
+    if (!dentro(tx, ty)) return false;
     if (!EXCAVAR[tile(tx, ty)]) return false;
-    if (fijas.has(tx + ',' + ty) || (bloqueadas && bloqueadas.has(tx + ',' + ty))) return false;
+    if (esFija(tx, ty) || (bloqueadas && bloqueadas.has(tx + ',' + ty))) return false;
     if (recurso(tx, ty)) return false;
     if (Math.abs(tx - spawn.tx) <= ZONA_SIN_CONSTRUIR && Math.abs(ty - spawn.ty) <= ZONA_SIN_CONSTRUIR) return false;
     return true;
@@ -481,7 +568,7 @@ export function crearMundo(semilla, opciones = {}) {
   // Entradas fijas (3×2 casillas, como una casa): primero en los pedregales, lejos del inicio.
   const fijas = new Set();
   const cuevas = [];
-  {
+  if (!infinito) {
     const cand = [];
     for (let ty = 4; ty < MUNDO - 6; ty += 2) {
       for (let tx = 4; tx < MUNDO - 6; tx += 2) {
@@ -547,8 +634,10 @@ export function crearMundo(semilla, opciones = {}) {
     return { W, H, mid, g, dist, piso };
   }
 
+  const tope = (cache) => { if (cache.size > 48) cache.clear(); };
   function cueva(i) {
     if (cacheCuevas.has(i)) return cacheCuevas.get(i);
+    tope(cacheCuevas);
     const { W, H, mid, g, dist, piso } = generarZona(semilla + 9000 + i * 131);
     const o = origenCueva(i), otx = o.x / TILE, oty = o.y / TILE;
     const vecinos = (x, y) => { let c = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) c += 1 - g[(y + b) * W + x + a]; return c; };
@@ -607,6 +696,7 @@ export function crearMundo(semilla, opciones = {}) {
   function capa(tipo, i) {
     const llave = tipo + i;
     if (cacheCapas.has(llave)) return cacheCapas.get(llave);
+    tope(cacheCapas);
     const def = CAPAS[tipo];
     const { W, H, mid, g, dist, piso } = generarZona(semilla + (tipo === 'profundo' ? 21000 + i * 197 : 27000 + i * 211));
     const o = tipo === 'profundo' ? origenProfundo(i) : origenAbismo(i), otx = o.x / TILE, oty = o.y / TILE;
@@ -642,6 +732,7 @@ export function crearMundo(semilla, opciones = {}) {
   const cacheFondos = new Map();
   function fondo(i) {
     if (cacheFondos.has(i)) return cacheFondos.get(i);
+    tope(cacheFondos);
     const { W, H, mid, g, dist, piso } = generarZona(semilla + 15000 + i * 173);
     const o = origenMar(i);
     const libre = (x, y) => x >= 1 && y >= 1 && x < W - 1 && y < H - 2 && !g[y * W + x] && dist[y * W + x] >= 0;
@@ -670,6 +761,7 @@ export function crearMundo(semilla, opciones = {}) {
   const cacheBarcos = new Map();
   function barco(i) {
     if (cacheBarcos.has(i)) return cacheBarcos.get(i);
+    tope(cacheBarcos);
     const o = origenBarco(i), W = BARCOS.ancho, H = BARCOS.alto, mid = Math.floor(W / 2);
     const lugares = [];
     for (let y = 2; y <= H - 3; y++) for (let x = 1; x <= W - 2; x++) if (Math.abs(x - mid) > 1) lugares.push([x, y]);
@@ -688,7 +780,7 @@ export function crearMundo(semilla, opciones = {}) {
 
   // Manchas de buceo: agua honda del mar, a unas casillas de la orilla y lejos entre sí.
   const buceos = [];
-  {
+  if (!infinito) {
     const cand = [];
     for (let ty = 6; ty < MUNDO - 6; ty += 3)
       for (let tx = 6; tx < MUNDO - 6; tx += 3)
@@ -706,6 +798,93 @@ export function crearMundo(semilla, opciones = {}) {
       if (orilla < 4 || orilla > 12) continue;
       buceos.push({ i: buceos.length, tx, ty, x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE });
     }
+  }
+
+  // ---------- regiones del mundo infinito ----------
+  // Cada región (64 × 64) puede tener una entrada de cueva y una mancha de buceo; su número
+  // (columna × regiones + fila) es también el de su cueva, sus capas y su fondo marino.
+  const R = INFINITO.region, NR = INFINITO.regiones;
+  const enRango = (rx, ry) => rx >= RX0 && ry >= RX0 && rx < RX0 + NR && ry < RX0 + NR;
+  const numero = (rx, ry) => (rx - RX0) * NR + (ry - RX0);
+  const regionDe = (i) => Number.isInteger(i) && i >= 0 && i < NR * NR ? [Math.floor(i / NR) + RX0, (i % NR) + RX0] : null;
+  const cacheRegCuevas = new Map(), cacheRegBuceos = new Map();
+  function cuevaDeRegion(rx, ry) {
+    const llave = rx * 4096 + ry;
+    if (cacheRegCuevas.has(llave)) return cacheRegCuevas.get(llave);
+    let res = null;
+    if (enRango(rx, ry) && hash2(semilla + 24, rx, ry) < INFINITO.cuevas) {
+      for (let n = 0; n < 10 && !res; n++) {
+        const tx = rx * R + 4 + Math.floor(hash2(semilla + 200 + n, rx, ry) * (R - 10));
+        const ty = ry * R + 4 + Math.floor(hash2(semilla + 220 + n, rx, ry) * (R - 10));
+        if (Math.hypot(tx - spawn.tx, ty - spawn.ty) < 25) continue;
+        let ok = true;
+        for (let j = -1; j <= 3 && ok; j++)
+          for (let i = -1; i <= 3; i++)
+            if (bloquea(tileBase(tx + i, ty + j)) || recurso(tx + i, ty + j)) { ok = false; break; }
+        if (ok) res = { i: numero(rx, ry), tx, ty, puerta: { x: (tx + 1.5) * TILE, y: (ty + 2) * TILE } };
+      }
+    }
+    cacheRegCuevas.set(llave, res);
+    return res;
+  }
+  function buceoDeRegion(rx, ry) {
+    const llave = rx * 4096 + ry;
+    if (cacheRegBuceos.has(llave)) return cacheRegBuceos.get(llave);
+    let res = null;
+    if (enRango(rx, ry) && hash2(semilla + 240, rx, ry) < INFINITO.buceos) {
+      for (let n = 0; n < 10 && !res; n++) {
+        const tx = rx * R + 6 + Math.floor(hash2(semilla + 260 + n, rx, ry) * (R - 12));
+        const ty = ry * R + 6 + Math.floor(hash2(semilla + 280 + n, rx, ry) * (R - 12));
+        if (!esMar(tx, ty) || tileBase(tx, ty) !== TERRENO.HONDA) continue;
+        let ok = true;
+        for (let j = -2; j <= 2 && ok; j++) for (let i = -2; i <= 2; i++) if (tileBase(tx + i, ty + j) !== TERRENO.HONDA) { ok = false; break; }
+        if (!ok) continue;
+        let orilla = 99;
+        for (let r = 3; r <= 12 && orilla === 99; r++)
+          for (let j = -r; j <= r && orilla === 99; j++)
+            for (let i = -r; i <= r; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r && !esAgua(tileBase(tx + i, ty + j))) { orilla = r; break; }
+        if (orilla >= 4 && orilla <= 12) res = { i: numero(rx, ry), tx, ty, x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE };
+      }
+    }
+    cacheRegBuceos.set(llave, res);
+    return res;
+  }
+  // ¿La casilla es parte de una entrada de cueva (3 × 2)?
+  function esFija(tx, ty) {
+    if (!infinito) return fijas.has(tx + ',' + ty);
+    if (!dentro(tx, ty)) return false;
+    const cv = cuevaDeRegion(Math.floor(tx / R), Math.floor(ty / R));
+    return !!cv && tx >= cv.tx && tx < cv.tx + 3 && ty >= cv.ty && ty < cv.ty + 2;
+  }
+  function entradaCueva(i) {
+    if (!infinito) return Number.isInteger(i) ? cuevas[i] ?? null : null;
+    const r = regionDe(i);
+    return r && cuevaDeRegion(r[0], r[1]);
+  }
+  function entradaBuceo(i) {
+    if (!infinito) return Number.isInteger(i) ? buceos[i] ?? null : null;
+    const r = regionDe(i);
+    return r && buceoDeRegion(r[0], r[1]);
+  }
+  // Las que hay a menos de `radio` casillas de (x, y).
+  function cerca(lista, deRegion, x, y, radio) {
+    const tx = x / TILE, ty = y / TILE;
+    const lejos = (e) => Math.hypot(e.tx - tx, e.ty - ty) > radio;
+    if (!infinito) return lista.filter((e) => !lejos(e));
+    const res = [];
+    for (let ry = Math.floor((ty - radio) / R); ry <= Math.floor((ty + radio) / R); ry++)
+      for (let rx = Math.floor((tx - radio) / R); rx <= Math.floor((tx + radio) / R); rx++) {
+        const e = deRegion(rx, ry);
+        if (e && !lejos(e)) res.push(e);
+      }
+    return res;
+  }
+  // Las que caen dentro del chunk (cx, cy), para dibujarlas con él.
+  function enChunk(lista, deRegion, cx, cy) {
+    const es = (e) => e.tx >> 4 === cx && e.ty >> 4 === cy;
+    if (!infinito) return lista.filter(es);
+    const e = deRegion(Math.floor(cx * 16 / R), Math.floor(cy * 16 / R));
+    return e && es(e) ? [e] : [];
   }
 
   // Un piso libre al azar dentro de la cueva o del fondo marino (para que aparezcan criaturas).
@@ -732,9 +911,16 @@ export function crearMundo(semilla, opciones = {}) {
   }
 
   return {
-    semilla, biomas, bioma, lavaCerca, bloquea, tile, esAgua, esMar, recurso, spawn, posicionLibre, mover, aguaCerca, aguaDe, sePuedeConstruir,
-    cambiarSuelo, vecinoMasComun, excavable, cuevas, cueva, pisoCueva, fijas,
-    posicionAgua, buceos, fondo, barco, pisoMar, capa,
+    ...Z, semilla, biomas, infinito, limites, dentro, bioma, lavaCerca, bloquea, tile, esAgua, esMar, recurso, spawn, posicionLibre, mover, aguaCerca, aguaDe, sePuedeConstruir,
+    cambiarSuelo, vecinoMasComun, excavable, cueva, pisoCueva, esFija,
+    posicionAgua, fondo, barco, pisoMar, capa,
     pisoCapa: (tipo, i, cerca, rmin, rmax) => pisoZona(capa(tipo, i), cerca, rmin, rmax),
+    entradaCueva, entradaBuceo,
+    cuevasCerca: (x, y, radio = 24) => cerca(cuevas, cuevaDeRegion, x, y, radio),
+    buceosCerca: (x, y, radio = 24) => cerca(buceos, buceoDeRegion, x, y, radio),
+    cuevasEnChunk: (cx, cy) => enChunk(cuevas, cuevaDeRegion, cx, cy),
+    buceosEnChunk: (cx, cy) => enChunk(buceos, buceoDeRegion, cx, cy),
+    // ¿(x, y) está en el mapa (afuera, no en casas ni cuevas)?
+    enMapa: (x, y) => dentro(Math.floor(x / TILE), Math.floor(y / TILE)),
   };
 }

@@ -4,13 +4,13 @@ import { Room } from 'colyseus';
 import { randomUUID } from 'node:crypto';
 import { EstadoMundo, Jugador, Drop, Estructura, Planta } from './estado.js';
 import { Fauna } from './criaturas.js';
-import { crearMundo, casillasDe, puertaCasa, puertaInterior, enInterior, enCueva, puertaCueva, enMar, puertaMar, enBarco, puertaBarco, bajoElAgua, enProfundo, enAbismo, origenProfundo, origenAbismo, puertaCapa } from '../../compartido/mundo.js';
+import { crearMundo, casillasDe, puertaCasa, puertaCapa, xDeCasaVieja, INICIO_ZONAS } from '../../compartido/mundo.js';
 import {
   nuevaIdentidad, verificar, datosDe, mundoPorId, mundosDe, esMiembro, agregarMiembro, crearMundoPrivado, cambiarCodigo, limpiarCodigo, MAX_MUNDOS,
 } from './guardado.js';
 import {
   TILE, VELOCIDAD, ALCANCE, ALCANCE_RECOGER, ESPERA_GOLPE, CASILLAS_INVENTARIO, CASILLAS_TOTALES, vaEnBarra,
-  COLORES_PUNTO, MAX_PUNTOS, MUNDO, PLANTAS, TRASQUILAR, PESCA, ZONA_SIN_CONSTRUIR, VELOCIDAD_BARCA, BARCOS, CRIATURAS, JEFE, MISION, AMULETO,
+  COLORES_PUNTO, MAX_PUNTOS, PLANTAS, TRASQUILAR, PESCA, ZONA_SIN_CONSTRUIR, VELOCIDAD_BARCA, BARCOS, CRIATURAS, JEFE, MISION, AMULETO,
   CLASES, ITEMS, RECURSOS, RECETAS, STATS, SEMILLA_POR_DEFECTO, ESTRUCTURAS, RADIO_JUGADOR,
   VELOCIDAD_PROYECTIL, horaDelJuego, EXCAVAR, HORNO, COMBUSTIBLE, COLA_HORNO, CUEVAS, DASH, COMBO, CRIAS, BIOMAS, CALOR_FOGATA, TERRENO, esDeNoche,
 } from '../../compartido/reglas.js';
@@ -181,12 +181,18 @@ export class SalaMundo extends Room {
       if (!dueno) agregarMiembro(w.id, id);
     }
     const g = this.datos.cargar(id);
+    // Mundo privado de antes de ser infinito: si estabas en una casa, sigues ahí (su interior se movió
+    // más allá del borde); si estabas en una cueva o en el fondo del mar, vuelves al inicio.
+    if (g && this.registro && (g.v ?? 0) < 2 && Number.isFinite(g.x) && g.x >= (INICIO_ZONAS.global - 1) * TILE) {
+      const x = xDeCasaVieja(g.x);
+      if (x === null) g.x = g.y = NaN; else g.x = x;
+    }
 
     const j = new Jugador();
     j.nombre = limpiarNombre(opciones.nombre);
     j.clase = CLASES[opciones.clase] ? opciones.clase : 'guerrero';
     j.dir = 1; j.mov = false;
-    const interiorGuardado = g && Number.isFinite(g.x) ? enInterior(g.x, g.y) : null;
+    const interiorGuardado = g && Number.isFinite(g.x) ? this.mundo.enInterior(g.x, g.y) : null;
     const interiorExiste = !interiorGuardado || [...this.estructuras.values()].some((e) => e.tipo === 'casa' && e.lugar === interiorGuardado.lugar);
     const enBarcaGuardado = !!g?.barca && Number.isFinite(g.x) && this.mundo.posicionAgua(g.x, g.y);
     if (enBarcaGuardado) {
@@ -220,7 +226,7 @@ export class SalaMundo extends Room {
     this.enviarInventario(client);
     client.send('saqueados', [...p.saqueados]);
     client.send('puntos', p.puntos);
-    if (enProfundo(j.x, j.y) && p.mision === 0) p.mision = 1;
+    if (this.mundo.enProfundo(j.x, j.y) && p.mision === 0) p.mision = 1;
     this.actualizarMision(client, true);
     if (!g) this.guardarJugador(client.sessionId);
   }
@@ -240,7 +246,7 @@ export class SalaMundo extends Room {
     if (!j || !p) return;
     try {
       this.datos.guardar(p.id, {
-        v: 1, nombre: j.nombre, clase: j.clase, x: j.x, y: j.y,
+        v: 2, nombre: j.nombre, clase: j.clase, x: j.x, y: j.y,
         vida: Math.max(1, p.vida), comida: p.comida, agua: p.agua, inv: p.inv, equipado: p.equipado, saqueados: [...p.saqueados], puntos: p.puntos, cama: p.cama, barca: !!j.barca, mision: p.mision, miedo: p.miedo,
       });
     } catch (e) {
@@ -359,7 +365,7 @@ export class SalaMundo extends Room {
     const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
     if (!j || !p || typeof m?.id !== 'string' || p.vida <= 0) return;
     const b = this.fauna.bichos.get(m.id);
-    if (!b || enInterior(j.x, j.y)) return;
+    if (!b || this.mundo.enInterior(j.x, j.y)) return;
     const at = CLASES[j.clase].ataque;
     const ahora = Date.now(), desde = ahora - p.ultimoAtaque;
     const espera = at.espera * (p.combo === 3 ? COMBO.descanso : p.combo >= 1 ? COMBO.rapido : 1);
@@ -437,7 +443,7 @@ export class SalaMundo extends Room {
   efectosDelLugar(j, p, seg, ahora) {
     const efectos = [];
     if (p.veneno?.hasta > ahora) { p.vida -= p.veneno.dano * seg; efectos.push('veneno'); }
-    if (!this.mundo.biomas || j.barca || j.x >= MUNDO * TILE) return efectos;   // en casas, cuevas y el mar no cuenta
+    if (!this.mundo.biomas || j.barca || !this.mundo.enMapa(j.x, j.y)) return efectos;   // en casas, cuevas y el mar no cuenta
     const b = BIOMAS[this.mundo.bioma(Math.floor(j.x / TILE), Math.floor(j.y / TILE))];
     if (b.calor && !esDeNoche(this.state.hora)) { p.agua = Math.max(0, p.agua - STATS.bajaAgua * (b.calor - 1) * seg); efectos.push('calor'); }
     if (b.frio) {
@@ -553,10 +559,10 @@ export class SalaMundo extends Room {
       const tx = Math.floor(j.x / TILE), ty = Math.floor(j.y / TILE), llave = tx + ',' + ty;
       const pdef = PLANTAS[def.planta];
       const aviso = (texto) => client.send('aviso', { texto });
-      if (enInterior(j.x, j.y) || enCueva(j.x, j.y)) return aviso('Aquí no se puede plantar');
+      if (this.mundo.enInterior(j.x, j.y) || this.mundo.enCueva(j.x, j.y)) return aviso('Aquí no se puede plantar');
       if (Math.abs(tx - this.mundo.spawn.tx) <= ZONA_SIN_CONSTRUIR && Math.abs(ty - this.mundo.spawn.ty) <= ZONA_SIN_CONSTRUIR) return aviso('Tan cerca del inicio no se puede plantar');
       if (!pdef.suelo.includes(this.mundo.tile(tx, ty))) return aviso(def.planta === 'trigo' ? 'Las semillas van en tierra: excava el pasto primero' : 'Los brotes van en tierra o pasto');
-      if (this.plantas.has(llave) || this.ocupado.has(llave) || this.mundo.fijas.has(llave) || this.mundo.recurso(tx, ty)) return aviso('Ahí ya hay algo');
+      if (this.plantas.has(llave) || this.ocupado.has(llave) || this.mundo.esFija(tx, ty) || this.mundo.recurso(tx, ty)) return aviso('Ahí ya hay algo');
       c.n -= 1;
       if (c.n <= 0) p.inv[m.casilla] = null;
       const pl = { tipo: def.planta, tx, ty, plantada: Date.now() };
@@ -632,8 +638,7 @@ export class SalaMundo extends Room {
     const p = this.privado.get(client.sessionId);
     if (!p) return;
     if (p.puntos.length >= MAX_PUNTOS) return client.send('aviso', { texto: `Puedes tener hasta ${MAX_PUNTOS} puntos` });
-    const lado = MUNDO * TILE;
-    if (!Number.isFinite(m?.x) || !Number.isFinite(m?.y) || m.x < 0 || m.y < 0 || m.x > lado || m.y > lado) return;
+    if (!Number.isFinite(m?.x) || !Number.isFinite(m?.y) || !this.mundo.enMapa(m.x, m.y)) return;
     const color = COLORES_PUNTO.includes(m.color) ? m.color : COLORES_PUNTO[0];
     p.puntos.push({ id: randomUUID().slice(0, 8), nombre: limpiarPunto(m.nombre), color, x: Math.round(m.x), y: Math.round(m.y) });
     client.send('puntos', p.puntos);
@@ -722,7 +727,7 @@ export class SalaMundo extends Room {
     const ed = ESTRUCTURAS[e.tipo];
     const cx = (m.tx + ed.ancho / 2) * TILE, cy = (m.ty + ed.alto / 2) * TILE;
     if (Math.hypot(cx - j.x, cy - j.y) > 5 * TILE) return aviso('Acércate más a donde lo quieres poner');
-    const antes = enInterior((e.tx + 0.5) * TILE, (e.ty + 0.5) * TILE), despues = enInterior(cx, cy);
+    const antes = this.mundo.enInterior((e.tx + 0.5) * TILE, (e.ty + 0.5) * TILE), despues = this.mundo.enInterior(cx, cy);
     if ((antes?.lugar ?? null) !== (despues?.lugar ?? null)) return aviso('Solo se puede mover dentro del mismo lugar');
     const pasa = !!ed.pasable, set = pasa ? this.pisables : this.bloqueadas;
     const viejas = casillasDe(e.tipo, e.tx, e.ty), nuevas = casillasDe(e.tipo, m.tx, m.ty);
@@ -929,7 +934,7 @@ export class SalaMundo extends Room {
 
   alInvocar(client) {
     const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
-    const za = j && enAbismo(j.x, j.y);
+    const za = j && this.mundo.enAbismo(j.x, j.y);
     const altar = za && this.mundo.capa('abismo', za.i).altar;
     if (!altar || Math.hypot(j.x - altar.x, j.y - altar.y) > 60) return;
     const aviso = (texto) => client.send('aviso', { texto });
@@ -971,7 +976,7 @@ export class SalaMundo extends Room {
   // Subirse (con barca en el inventario, junto al agua) o bajarse (junto a tierra).
   alNavegar(client) {
     const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
-    if (!j || !p || enInterior(j.x, j.y) || enCueva(j.x, j.y) || bajoElAgua(j.x, j.y)) return;
+    if (!j || !p || this.mundo.enInterior(j.x, j.y) || this.mundo.enCueva(j.x, j.y) || this.mundo.bajoElAgua(j.x, j.y)) return;
     const aviso = (texto) => client.send('aviso', { texto });
     if (!j.barca) {
       if (this.contar(p.inv, 'barca') < 1) return aviso('Necesitas una barca (en Craftear)');
@@ -991,18 +996,18 @@ export class SalaMundo extends Room {
   // Bucear: en barca, sobre una mancha de agua honda, con escafandra.
   alBucear(client, m) {
     const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
-    const b = this.mundo.buceos[m?.i];
+    const b = this.mundo.entradaBuceo(m?.i);
     if (!j || !p || !b || !j.barca || Math.hypot(j.x - b.x, j.y - b.y) > 56) return;
     if (this.contar(p.inv, 'escafandra') < 1) return client.send('aviso', { texto: 'Necesitas una escafandra para bucear (en Craftear)' });
     j.barca = false;
     p.pesca = null;
-    const pm = puertaMar(b.i);
+    const pm = this.mundo.puertaMar(b.i);
     this.teletransportar(client, pm.x, pm.y - 40);
   }
 
   // ---------- pesca ----------
   puntoDeAgua(j) {
-    if (enInterior(j.x, j.y) || enCueva(j.x, j.y)) return null;
+    if (this.mundo.enInterior(j.x, j.y) || this.mundo.enCueva(j.x, j.y)) return null;
     const tx0 = Math.floor(j.x / TILE), ty0 = Math.floor(j.y / TILE);
     let mejor = null, md = Infinity;
     for (let dy = -3; dy <= 3; dy++) {
@@ -1075,7 +1080,7 @@ export class SalaMundo extends Room {
     });
     if (estorba) return aviso('Hay alguien parado ahí');
     if (casillasDe(tipo, m.tx, m.ty).some(([x, y]) => this.plantas.has(x + ',' + y))) return aviso('Ahí hay algo sembrado');
-    const dentro = enInterior(cx, cy);
+    const dentro = this.mundo.enInterior(cx, cy);
     if (dentro) {
       const casa = [...this.estructuras.values()].find((e) => e.tipo === 'casa' && e.lugar === dentro.lugar);
       if (!casa || casa.duenoId !== p.id) return aviso('Solo puedes poner cosas dentro de tu casa');
@@ -1100,70 +1105,72 @@ export class SalaMundo extends Room {
   alEntrar(client, m) {
     const j = this.state.jugadores.get(client.sessionId);
     if (m?.bajar) {   // escaleras: de la cueva a las Profundidades y de ahí al Abismo
-      const cv = j && enCueva(j.x, j.y), zp = j && !cv && enProfundo(j.x, j.y);
+      const cv = j && this.mundo.enCueva(j.x, j.y), zp = j && !cv && this.mundo.enProfundo(j.x, j.y);
       const b = cv ? this.mundo.cueva(cv.i).bajada : zp ? this.mundo.capa('profundo', zp.i).bajada : null;
       if (!b || Math.hypot(j.x - b.x, j.y - b.y) > 48) return;
-      const pc = puertaCapa(cv ? origenProfundo(cv.i) : origenAbismo(zp.i));
+      const pc = puertaCapa(cv ? this.mundo.origenProfundo(cv.i) : this.mundo.origenAbismo(zp.i));
       const p = this.privado.get(client.sessionId);
       if (cv && p.mision === 0) p.mision = 1;
       this.teletransportar(client, pc.x, pc.y - 40);
       return this.actualizarMision(client);
     }
     if (Number.isInteger(m?.barco)) {   // al barco hundido, desde el fondo marino
-      const zm = j && enMar(j.x, j.y);
+      const zm = j && this.mundo.enMar(j.x, j.y);
       const nf = zm && zm.i === m.barco && this.mundo.fondo(zm.i).naufragio;
       if (!nf || Math.hypot(j.x - nf.puerta.x, j.y - nf.puerta.y) > 60) return;
-      const pb = puertaBarco(zm.i);
+      const pb = this.mundo.puertaBarco(zm.i);
       return this.teletransportar(client, pb.x, pb.y - 38);
     }
     if (Number.isInteger(m?.cueva)) {
-      const c = this.mundo.cuevas[m.cueva];
+      const c = this.mundo.entradaCueva(m.cueva);
       if (!j || !c || Math.hypot(j.x - c.puerta.x, j.y - c.puerta.y) > 60) return;
-      const pc = puertaCueva(c.i);
+      const pc = this.mundo.puertaCueva(c.i);
       return this.teletransportar(client, pc.x, pc.y - 40);
     }
     const e = this.estructuras.get(m?.id);
     if (!j || !e || e.tipo !== 'casa') return;
     const puerta = puertaCasa(e.tx, e.ty);
     if (Math.hypot(j.x - puerta.x, j.y - puerta.y) > 60) return;
-    const pi = puertaInterior(e.lugar);
+    const pi = this.mundo.puertaInterior(e.lugar);
     this.teletransportar(client, pi.x, pi.y - 38);   // un paso adentro, para no salir sin querer
   }
 
   alSalir(client) {
     const j = this.state.jugadores.get(client.sessionId);
-    const zp = j && enProfundo(j.x, j.y), za = j && !zp && enAbismo(j.x, j.y);
+    const zp = j && this.mundo.enProfundo(j.x, j.y), za = j && !zp && this.mundo.enAbismo(j.x, j.y);
     if (zp || za) {   // subir la escalera: a la cueva o a las Profundidades, junto a la escalera de bajada
-      const pc = puertaCapa(zp ? origenProfundo(zp.i) : origenAbismo(za.i));
+      const pc = puertaCapa(zp ? this.mundo.origenProfundo(zp.i) : this.mundo.origenAbismo(za.i));
       if (Math.hypot(j.x - pc.x, j.y - pc.y) > 60) return;
       const b = zp ? this.mundo.cueva(zp.i).bajada : this.mundo.capa('profundo', za.i).bajada;
       return this.teletransportar(client, b.x, b.y + 30);
     }
-    const zb = j && enBarco(j.x, j.y);
+    const zb = j && this.mundo.enBarco(j.x, j.y);
     if (zb) {   // del barco hundido al fondo marino
-      const pb = puertaBarco(zb.i);
+      const pb = this.mundo.puertaBarco(zb.i);
       if (Math.hypot(j.x - pb.x, j.y - pb.y) > 60) return;
       const nf = this.mundo.fondo(zb.i).naufragio;
       return this.teletransportar(client, nf.puerta.x, nf.puerta.y + 18);
     }
-    const zm = j && enMar(j.x, j.y);
+    const zm = j && this.mundo.enMar(j.x, j.y);
     if (zm) {   // subir a la superficie, a la barca
-      const pm = puertaMar(zm.i);
+      const pm = this.mundo.puertaMar(zm.i);
       if (Math.hypot(j.x - pm.x, j.y - pm.y) > 60) return;
-      const b = this.mundo.buceos[zm.i];
+      const b = this.mundo.entradaBuceo(zm.i);
+      if (!b) { const s = this.puntoDeAparicion(); return this.teletransportar(client, s.x, s.y); }
       j.barca = true;
       return this.teletransportar(client, b.x, b.y);
     }
-    const cv = j && enCueva(j.x, j.y);
+    const cv = j && this.mundo.enCueva(j.x, j.y);
     if (cv) {
-      const pc = puertaCueva(cv.i);
+      const pc = this.mundo.puertaCueva(cv.i);
       if (Math.hypot(j.x - pc.x, j.y - pc.y) > 60) return;
-      const c = this.mundo.cuevas[cv.i];
+      const c = this.mundo.entradaCueva(cv.i);
+      if (!c) { const s = this.puntoDeAparicion(); return this.teletransportar(client, s.x, s.y); }
       return this.teletransportar(client, c.puerta.x, c.puerta.y + 16);
     }
-    const d = j && enInterior(j.x, j.y);
+    const d = j && this.mundo.enInterior(j.x, j.y);
     if (!d) return;
-    const pi = puertaInterior(d.lugar);
+    const pi = this.mundo.puertaInterior(d.lugar);
     if (Math.hypot(j.x - pi.x, j.y - pi.y) > 60) return;
     const casa = [...this.estructuras.values()].find((e) => e.tipo === 'casa' && e.lugar === d.lugar);
     if (!casa) { const s = this.puntoDeAparicion(); return this.teletransportar(client, s.x, s.y); }
@@ -1288,7 +1295,7 @@ export class SalaMundo extends Room {
   alAbrirOlvidado(client, m) {
     const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
     if (!j || !p || typeof m?.id !== 'string') return;
-    const cv = enCueva(j.x, j.y), zb = !cv && enBarco(j.x, j.y), zp = !cv && !zb && enProfundo(j.x, j.y);
+    const cv = this.mundo.enCueva(j.x, j.y), zb = !cv && this.mundo.enBarco(j.x, j.y), zp = !cv && !zb && this.mundo.enProfundo(j.x, j.y);
     const lista = cv ? this.mundo.cueva(cv.i).cofres : zb ? this.mundo.barco(zb.i).cofres : zp ? this.mundo.capa('profundo', zp.i).cofres : [];
     const cofre = lista.find((c) => c.id === m.id);
     if (!cofre || Math.hypot(j.x - cofre.x, j.y - cofre.y) > ALCANCE + 20) return;
@@ -1379,7 +1386,7 @@ export class SalaMundo extends Room {
       const vel = j.barca ? VELOCIDAD_BARCA : VELOCIDAD;
       p.presupuesto = Math.min(vel * 0.5, p.presupuesto + vel * seg * 1.25);
       // oxígeno: bajo el agua se gasta; sin aire, te ahogas
-      if (bajoElAgua(j.x, j.y)) {
+      if (this.mundo.bajoElAgua(j.x, j.y)) {
         p.oxigeno = Math.max(0, p.oxigeno - STATS.bajaOxigeno * seg);
         if (p.oxigeno <= 0) p.vida -= STATS.danoAhogo * seg;
       } else {

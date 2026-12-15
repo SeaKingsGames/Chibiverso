@@ -3,6 +3,10 @@
 export const TILE = 32;          // px por casilla
 export const CHUNK = 16;         // casillas por lado de cada chunk
 export const MUNDO = 256;        // casillas por lado del mundo (isla)
+// Mundos de los jugadores: infinitos. El mapa se reparte en regiones (cada una puede tener una
+// cueva y una mancha de buceo): 256 × 256 regiones de 64 casillas, con la isla de inicio en medio.
+// De punta a punta es más de una hora caminando.
+export const INFINITO = { region: 64, regiones: 256, cuevas: 0.6, buceos: 0.5 };
 export const VELOCIDAD = 140;    // px por segundo caminando
 export const RADIO_JUGADOR = 9;  // colisión en los pies
 export const ALCANCE = 50;       // px para golpear o beber

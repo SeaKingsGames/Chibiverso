@@ -9,6 +9,7 @@ import { createHmac, randomUUID, randomBytes, randomInt, timingSafeEqual } from 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { INICIO_ZONAS } from '../../compartido/mundo.js';
 
 const DIR = process.env.DATOS_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'datos');
 fs.mkdirSync(path.join(DIR, 'mundos'), { recursive: true });
@@ -133,7 +134,14 @@ const abiertos = new Map([[null, almacen(dbGlobal)]]);
 export function datosDe(mundoId = null) {
   if (!abiertos.has(mundoId)) {
     if (!/^[0-9a-f-]{36}$/.test(mundoId)) throw new Error('mundo-invalido');
-    abiertos.set(mundoId, almacen(abrirBase(path.join(DIR, 'mundos', `${mundoId}.db`))));
+    const db = abrirBase(path.join(DIR, 'mundos', `${mundoId}.db`));
+    // Versión 1: el mundo se volvió infinito y los interiores de las casas se movieron más allá del
+    // borde, así que los muebles de adentro se recorren lo mismo (una sola vez).
+    if (db.prepare('PRAGMA user_version').get().user_version < 1) {
+      db.prepare('UPDATE estructuras SET tx = tx + ? WHERE tx >= ?').run(INICIO_ZONAS.infinito - INICIO_ZONAS.global, INICIO_ZONAS.global - 1);
+      db.exec('PRAGMA user_version = 1');
+    }
+    abiertos.set(mundoId, almacen(db));
   }
   return abiertos.get(mundoId);
 }

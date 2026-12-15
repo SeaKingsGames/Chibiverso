@@ -2,7 +2,6 @@
 // pantalla), pasean, persiguen o huyen, y sueltan cosas al morir. Se van cuando nadie
 // está cerca, así el mundo se siente vivo donde hay gente sin gastar de más.
 import { Criatura } from './estado.js';
-import { enInterior, enCueva, enMar, enProfundo, enAbismo } from '../../compartido/mundo.js';
 import { TILE, TERRENO, CRIATURAS, POBLACION, RADIO_JUGADOR, TRASQUILAR, CAPAS, JEFE, CRIAS, COMBO, esDeNoche } from '../../compartido/reglas.js';
 
 const T = TILE;
@@ -94,7 +93,7 @@ export class Fauna {
     const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy) || 1;
     for (let k = 0; k < 3; k++) {
       const [nx, ny] = mundo.mover(b.x, b.y, (dx / d) * COMBO.empuje / 3, (dy / d) * COMBO.empuje / 3, state.agotados, bloqueadas, !!def.acuatico);
-      if (enInterior(nx, ny)) break;
+      if (this.sala.mundo.enInterior(nx, ny)) break;
       b.x = nx; b.y = ny;
     }
     b.s.x = Math.round(b.x); b.s.y = Math.round(b.y);
@@ -148,7 +147,7 @@ export class Fauna {
     const lista = [];
     this.sala.state.jugadores.forEach((j, sid) => {
       const p = this.sala.privado.get(sid);
-      if (p && p.vida > 0 && !enInterior(j.x, j.y)) lista.push({ sid, j });
+      if (p && p.vida > 0 && !this.sala.mundo.enInterior(j.x, j.y)) lista.push({ sid, j });
     });
     return lista;
   }
@@ -278,8 +277,8 @@ export class Fauna {
     const radio = POBLACION.radio * T;
     for (const { j } of afuera) {
       if (this.bichos.size >= POBLACION.maximo) break;
-      const cv = enCueva(j.x, j.y), zm = !cv && enMar(j.x, j.y);
-      const zp = !cv && !zm && enProfundo(j.x, j.y), za = !cv && !zm && !zp && enAbismo(j.x, j.y);
+      const cv = this.sala.mundo.enCueva(j.x, j.y), zm = !cv && this.sala.mundo.enMar(j.x, j.y);
+      const zp = !cv && !zm && this.sala.mundo.enProfundo(j.x, j.y), za = !cv && !zm && !zp && this.sala.mundo.enAbismo(j.x, j.y);
       let n = 0, tiburones = 0;
       for (const b of this.bichos.values()) {
         if (Math.hypot(j.x - b.x, j.y - b.y) >= radio || b.cria) continue;
@@ -393,7 +392,7 @@ export class Fauna {
       }
       const largo = Math.hypot(dx, dy) || 1, paso = vel * seg;
       const [nx, ny] = mundo.mover(b.x, b.y, (dx / largo) * paso, (dy / largo) * paso, state.agotados, bloqueadas, !!def.acuatico);
-      const atorada = (nx === b.x && ny === b.y) || enInterior(nx, ny) || (agresiva && !def.huye && this.enZonaSegura(nx, ny));
+      const atorada = (nx === b.x && ny === b.y) || this.sala.mundo.enInterior(nx, ny) || (agresiva && !def.huye && this.enZonaSegura(nx, ny));
       if (atorada) { b.destino = null; b.quieta = ahora + 600; continue; }
       b.x = nx; b.y = ny;
       if (Math.abs(dx) > 1) b.s.dir = dx > 0 ? 1 : -1;

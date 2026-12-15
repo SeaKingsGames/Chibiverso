@@ -1,6 +1,7 @@
-// Mapa de la isla con tus puntos de referencia. Se pinta en un canvas al abrirlo:
-// el terreno (con lo excavado), las cuevas, las casas, tus puntos y dónde estás.
-import { MUNDO, TILE, TERRENO, COLORES_PUNTO } from '../../compartido/reglas.js';
+// Mapa con tus puntos de referencia. Se pinta en un canvas al abrirlo: el terreno (con lo
+// excavado), las cuevas, las casas, tus puntos y dónde estás. En la isla global se ve completa;
+// en los mundos infinitos, la ventana de 256 casillas alrededor de ti (datos.ventana).
+import { TILE, TERRENO, COLORES_PUNTO } from '../../compartido/reglas.js';
 
 const $ = (s) => document.querySelector(s);
 const ESCALA = 3;   // px del lienzo por casilla
@@ -14,8 +15,9 @@ const NOMBRE_COLOR = ['Azul', 'Rojo', 'Amarillo', 'Verde', 'Morado', 'Rosa', 'Na
 
 export function crearMapa({ alCrear, alBorrar }) {
   const panel = $('#mapa'), lienzo = $('#mapa-lienzo'), ctx = lienzo.getContext('2d');
-  lienzo.width = lienzo.height = MUNDO * ESCALA;
-  const fondo = Object.assign(document.createElement('canvas'), { width: MUNDO, height: MUNDO });
+  const LADO = 256;
+  lienzo.width = lienzo.height = LADO * ESCALA;
+  const fondo = Object.assign(document.createElement('canvas'), { width: LADO, height: LADO });
   let datos = null, nuevo = null, color = COLORES_PUNTO[0], listaVista = null;
 
   // colores para elegir
@@ -36,21 +38,21 @@ export function crearMapa({ alCrear, alBorrar }) {
     muestras.appendChild(b);
   });
 
-  function pintarFondo(mundo) {
+  function pintarFondo(mundo, { x0, y0 }) {
     const fctx = fondo.getContext('2d');
-    const img = fctx.createImageData(MUNDO, MUNDO);
-    for (let y = 0; y < MUNDO; y++) {
-      for (let x = 0; x < MUNDO; x++) {
-        const t = mundo.tile(x, y);
+    const img = fctx.createImageData(LADO, LADO);
+    for (let j = 0; j < LADO; j++) {
+      for (let i = 0; i < LADO; i++) {
+        const x = x0 + i, y = y0 + j, t = mundo.tile(x, y);
         const c = mundo.esAgua(t) && !mundo.esMar(x, y) ? (t === TERRENO.HONDA ? LAGO_HONDO : LAGO) : COLOR[t];
-        const k = (y * MUNDO + x) * 4;
+        const k = (j * LADO + i) * 4;
         img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255;
       }
     }
     fctx.putImageData(img, 0, 0);
   }
 
-  const aLienzo = (x, y) => [(x / TILE) * ESCALA, (y / TILE) * ESCALA];
+  const aLienzo = (x, y) => [(x / TILE - datos.ventana.x0) * (lienzo.width / LADO), (y / TILE - datos.ventana.y0) * (lienzo.height / LADO)];
   function rombo(x, y, r, relleno, alfa = 1) {
     ctx.globalAlpha = alfa;
     ctx.beginPath();
@@ -125,7 +127,8 @@ export function crearMapa({ alCrear, alBorrar }) {
 
   lienzo.addEventListener('click', (e) => {
     const r = lienzo.getBoundingClientRect();
-    nuevo = { x: ((e.clientX - r.left) / r.width) * MUNDO * TILE, y: ((e.clientY - r.top) / r.height) * MUNDO * TILE };
+    const v = datos.ventana;
+    nuevo = { x: (v.x0 + ((e.clientX - r.left) / r.width) * LADO) * TILE, y: (v.y0 + ((e.clientY - r.top) / r.height) * LADO) * TILE };
     donde();
     pintar();
   });
@@ -146,14 +149,16 @@ export function crearMapa({ alCrear, alBorrar }) {
       nuevo = null;
       listaVista = null;
       donde();
-      pintarFondo(d.mundo);
+      pintarFondo(d.mundo, d.ventana);
       panel.hidden = false;
       pintar();
       pintarLista();
     },
     actualizar(d) {
       if (panel.hidden) return;
+      const movida = d.ventana.x0 !== datos.ventana.x0 || d.ventana.y0 !== datos.ventana.y0;
       datos = d;
+      if (movida) pintarFondo(d.mundo, d.ventana);   // te alejaste: se recorre la ventana
       pintar();
       pintarLista();
     },

@@ -102,10 +102,26 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   de lava) y una regla (`BIOMAS`): calor de día en el desierto, frío en la tundra (se quita con abrigo,
   fogata cerca o antorcha) y lava que quema. El HUD muestra los efectos (`efectos`) y avisa al entrar.
   Fogata (`calor: true`): calienta a `CALOR_FOGATA` casillas y alumbra de noche.
-- **Plan** (lo pidió Omar): mundos de jugadores infinitos; el global como centro con biomas cerrados
-  que se abren con eventos anunciados y dan planos para la cuenta (recetas que no se pueden conseguir
-  después, salvo en una tienda futura); más adelante, zona de minijuegos (estilo EggWars o Juegos del
-  Hambre) como salas aparte.
+- **Mundos infinitos** (los privados). La isla de inicio queda igual en medio y alrededor hay tierras
+  sin fin: `elevacion()` mezcla la isla con un ruido de continentes (tierra firme y mar abierto) y las
+  celdas de bioma lejanas toman el de su zona grande (3 × 3 celdas). En la práctica el mapa mide
+  `INFINITO.regiones × INFINITO.region` = 16 384 casillas por lado (`mundo.limites`); afuera es mar hondo.
+  El terreno se genera por chunks de 16 × 16 cuando se ocupan (`chunk()`, con tope de memoria) y lo
+  excavado se guarda aparte (`cambios`). El mar es el agua que sale de la altura; los lagos, la del ruido
+  de lagos. Cada región de 64 × 64 puede tener una entrada de cueva y una mancha de buceo
+  (`cuevaDeRegion`, `buceoDeRegion`); su número (columna × regiones + fila) es el de su cueva, sus capas
+  y su fondo marino. Las zonas especiales (casas, cuevas, fondo, barcos, capas) son de cada mundo
+  (`distribuir()`): en la isla global van junto a la isla como siempre; en los infinitos, en una
+  cuadrícula más allá del borde (`INICIO_ZONAS`). Por eso se usan como `mundo.enCueva(x, y)`,
+  `mundo.entradaCueva(i)`, `mundo.cuevasCerca(x, y)`, `mundo.cuevasEnChunk(cx, cy)` (igual con buceo).
+  El mapa muestra 256 casillas alrededor de ti. Los mundos privados de antes se pasan solos: los muebles
+  de adentro de las casas se recorren una vez (`PRAGMA user_version`) y quien estaba en una casa sigue
+  ahí (`xDeCasaVieja`, jugador `v: 2`).
+- **Plan** (lo pidió Omar): sistema de misiones (varias por mundo) y recetas desbloqueadas por cuenta;
+  el global como centro con biomas cerrados que se abren con eventos anunciados y dan planos para la
+  cuenta solo a quien termina la misión durante el evento (después la misión queda en los mundos de
+  los jugadores, sin la receta); faltan los biomas selva, encantado y montañas; más adelante, zona de
+  minijuegos (estilo EggWars o Juegos del Hambre) como salas aparte y una tienda con dinero real.
 - **Grabaciones** (`cliente/public/sonidos/`): golpe, hueso, caída, cuervo, boom, tensión y grillos,
   recortadas de los efectos genéricos del repo privado Marionetas (`sonidos/efectos`). Si no cargan,
   suena la versión sintetizada.
