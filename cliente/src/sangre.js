@@ -14,6 +14,11 @@ const MATERIAL = {
   hongo: { color: 0xffb35c, oscuro: 0xd9742b, mancha: false },
   murcielago: SANGRE,
   sapo: { color: 0xa6ff4d, oscuro: 0x5d9a1f, mancha: true },
+  alacran: { color: 0xc8d24a, oscuro: 0x7a8a2a, mancha: true },
+  'alacran-mutado': { color: 0x9be33b, oscuro: 0x4f8a1f, mancha: true },
+  zombi: { color: 0x6a1a2a, oscuro: 0x3a2a1a, mancha: true },
+  'esqueleto-fuego': { color: 0xffb020, oscuro: 0x5a4646, mancha: false },
+  'gelatina-lava': { color: 0xff7a2e, oscuro: 0xc2401a, mancha: true },
 };
 const NEUTRO = { color: 0xfff8ec, oscuro: 0xffe27a, mancha: false };
 const MAX_MANCHAS = 140;

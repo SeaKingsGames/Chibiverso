@@ -93,6 +93,19 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
 - **Dificultad.** Comer y beber rinde menos y baja más rápido (`STATS`, comida de `ITEMS`), los arbustos dan
   menos bayas y tardan más en volver, la carne cruda llena poco (mejor asarla) y de noche salen más bichos.
   Los pajaritos sueltan plumas (todavía sin uso).
+- **Biomas** (solo en los mundos privados; el global sigue igual). `crearMundo(semilla, { biomas: true })`
+  reparte la isla en celdas de `CELDA_BIOMA` casillas con orillas onduladas: la del centro es pradera y
+  alrededor se alternan desierto, tundra, bioma muerto y pradera (`NOMBRES_BIOMA`, `mundo.bioma(tx, ty)`).
+  Terrenos nuevos `NIEVE`, `CENIZA` y `LAVA` (la lava no se pisa). Cada bioma tiene recursos (cactus que
+  pica con la mano, pinos nevados, árboles muertos, rocas volcánicas…), bichos (`elegirTipo`: alacranes
+  con veneno, lagartijas, osos polares, lobos blancos, pingüinos, zombis, esqueletos de fuego, gelatinas
+  de lava) y una regla (`BIOMAS`): calor de día en el desierto, frío en la tundra (se quita con abrigo,
+  fogata cerca o antorcha) y lava que quema. El HUD muestra los efectos (`efectos`) y avisa al entrar.
+  Fogata (`calor: true`): calienta a `CALOR_FOGATA` casillas y alumbra de noche.
+- **Plan** (lo pidió Omar): mundos de jugadores infinitos; el global como centro con biomas cerrados
+  que se abren con eventos anunciados y dan planos para la cuenta (recetas que no se pueden conseguir
+  después, salvo en una tienda futura); más adelante, zona de minijuegos (estilo EggWars o Juegos del
+  Hambre) como salas aparte.
 - **Grabaciones** (`cliente/public/sonidos/`): golpe, hueso, caída, cuervo, boom, tensión y grillos,
   recortadas de los efectos genéricos del repo privado Marionetas (`sonidos/efectos`). Si no cargan,
   suena la versión sintetizada.

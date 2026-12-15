@@ -12,7 +12,7 @@ import {
   TILE, VELOCIDAD, ALCANCE, ALCANCE_RECOGER, ESPERA_GOLPE, CASILLAS_INVENTARIO, CASILLAS_TOTALES, vaEnBarra,
   COLORES_PUNTO, MAX_PUNTOS, MUNDO, PLANTAS, TRASQUILAR, PESCA, ZONA_SIN_CONSTRUIR, VELOCIDAD_BARCA, BARCOS, CRIATURAS, JEFE, MISION, AMULETO,
   CLASES, ITEMS, RECURSOS, RECETAS, STATS, SEMILLA_POR_DEFECTO, ESTRUCTURAS, RADIO_JUGADOR,
-  VELOCIDAD_PROYECTIL, horaDelJuego, EXCAVAR, HORNO, COMBUSTIBLE, COLA_HORNO, CUEVAS, DASH, COMBO, CRIAS,
+  VELOCIDAD_PROYECTIL, horaDelJuego, EXCAVAR, HORNO, COMBUSTIBLE, COLA_HORNO, CUEVAS, DASH, COMBO, CRIAS, BIOMAS, CALOR_FOGATA, TERRENO, esDeNoche,
 } from '../../compartido/reglas.js';
 
 const limpiarNombre = (n) => String(n ?? '').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 16) || 'Viajero';
@@ -69,9 +69,10 @@ export class SalaMundo extends Room {
       this.maxClients = 12;
     }
     this.datos = datosDe(this.registro?.id ?? null);
-    this.mundo = crearMundo(semilla);
+    this.mundo = crearMundo(semilla, { biomas: !!this.registro });
     this.setState(new EstadoMundo());
     this.state.semilla = semilla;
+    this.state.biomas = !!this.registro;
     this.state.hora = horaDelJuego();
     this.fauna = new Fauna(this);
 
@@ -155,8 +156,10 @@ export class SalaMundo extends Room {
           for (const b of this.fauna.bichos.values()) if (b.tipo === m.matar.tipo && !!b.cria === !!m.matar.cria) { const d = Math.hypot(b.x - j.x, b.y - j.y); if (d < md) { md = d; mejor = b; } }
           if (mejor) this.fauna.danar(mejor.id, 999, client.sessionId);
         }
+        if (j && m?.dar && ITEMS[m.dar.item]) { const p = this.privado.get(client.sessionId); this.agregar(p.inv, m.dar.item, m.dar.n ?? 1); this.enviarInventario(client); }
         if (m?.crecerCrias) for (const b of this.fauna.bichos.values()) if (b.cria) b.creceAdulto = 0;
         if (m?.sinFauna) this.fauna.revisarPoblacion = () => {};
+        if (m?.sinFauna === false) delete this.fauna.revisarPoblacion;   // vuelven a aparecer
         if (Number.isFinite(m?.ir?.x) && Number.isFinite(m?.ir?.y)) this.teletransportar(client, m.ir.x, m.ir.y);
         if (m?.crecer) { for (const pl of this.plantas.values()) pl.plantada -= 3600000; this.proximoCrecer = 0; }
         if (m?.desmayar) { const p = this.privado.get(client.sessionId); if (p) p.vida = -1000; }
@@ -325,6 +328,7 @@ export class SalaMundo extends Room {
     }
 
     const def = RECURSOS[rec.tipo];
+    if (def.espinas && !herr) { this.herirJugador(client.sessionId, def.espinas, null); client.send('aviso', { texto: '¡Auch! Espinas' }); }
     const faltan = Math.max(0, (this.golpes.get(rec.id) ?? def.vida) - (hdef?.dano ?? 1));
     this.broadcast('golpe', { id: rec.id, quien: client.sessionId, vida: faltan, max: def.vida, herramienta: herr?.item ?? null });
     if (faltan > 0) { this.golpes.set(rec.id, faltan); return; }
@@ -335,6 +339,7 @@ export class SalaMundo extends Room {
     const [item, min, max] = def.suelta;
     const total = min + Math.floor(Math.random() * (max - min + 1)) + (hdef?.extra ?? 0);
     for (let i = 0; i < total; i++) this.soltarCerca(item, rec.x, rec.y);
+    for (const [extra, prob] of def.extra ?? []) if (Math.random() < prob) this.soltarCerca(extra, rec.x, rec.y);
   }
 
   // Suelta 1 cosa alrededor de un punto, sin que caiga en el agua.
@@ -413,11 +418,42 @@ export class SalaMundo extends Room {
   herirJugador(sid, dano, quien) {
     const j = this.state.jugadores.get(sid), p = this.privado.get(sid);
     if (!j || !p || p.vida <= 0) return;
-    if (Date.now() < p.invulnerable) { this.broadcast('esquivo', { a: sid }); return; }   // lo esquivaste con el dash
+    if (Date.now() < p.invulnerable) { this.broadcast('esquivo', { a: sid }); return false; }   // lo esquivaste con el dash
     const real = Math.max(1, Math.round(dano * (CLASES[j.clase].defensa ?? 1) * (this.contar(p.inv, 'amuleto') ? AMULETO.defensa : 1)));
     p.vida -= real;
     j.vida = Math.max(0, Math.ceil(p.vida));
     this.broadcast('mordida', { a: sid, id: quien, dano: real });
+    return true;
+  }
+
+  // Veneno de alacrán: quita vida unos segundos.
+  envenenar(sid, veneno) {
+    const p = this.privado.get(sid);
+    if (!p) return;
+    p.veneno = { hasta: Date.now() + veneno.seg * 1000, dano: Math.max(veneno.dano, p.veneno?.hasta > Date.now() ? p.veneno.dano : 0) };
+  }
+
+  // Lo que te hace el lugar donde estás: calor, frío, lava y veneno. Devuelve la lista para el HUD.
+  efectosDelLugar(j, p, seg, ahora) {
+    const efectos = [];
+    if (p.veneno?.hasta > ahora) { p.vida -= p.veneno.dano * seg; efectos.push('veneno'); }
+    if (!this.mundo.biomas || j.barca || j.x >= MUNDO * TILE) return efectos;   // en casas, cuevas y el mar no cuenta
+    const b = BIOMAS[this.mundo.bioma(Math.floor(j.x / TILE), Math.floor(j.y / TILE))];
+    if (b.calor && !esDeNoche(this.state.hora)) { p.agua = Math.max(0, p.agua - STATS.bajaAgua * (b.calor - 1) * seg); efectos.push('calor'); }
+    if (b.frio) {
+      p.comida = Math.max(0, p.comida - STATS.bajaComida * (b.hambre - 1) * seg);
+      const abrigo = this.contar(p.inv, 'abrigo') > 0;
+      const fuego = ITEMS[p.inv[p.equipado]?.item]?.luz || this.fogataCerca(j.x, j.y);
+      if (!abrigo && !fuego) { p.vida -= b.frio * seg; efectos.push('frio'); }
+    }
+    if (this.mundo.lavaCerca(j.x, j.y)) { p.vida -= BIOMAS.muerto.lava * seg; efectos.push('lava'); }
+    return efectos;
+  }
+
+  fogataCerca(x, y) {
+    const r = CALOR_FOGATA * TILE;
+    for (const e of this.estructuras.values()) if (e.tipo === 'fogata' && Math.hypot((e.tx + 0.5) * TILE - x, (e.ty + 0.5) * TILE - y) <= r) return true;
+    return false;
   }
 
   curar(sid, n) {
@@ -1380,6 +1416,8 @@ export class SalaMundo extends Room {
       // stats
       p.comida = Math.max(0, p.comida - STATS.bajaComida * seg);
       p.agua = Math.max(0, p.agua - STATS.bajaAgua * seg);
+      const efectos = this.efectosDelLugar(j, p, seg, ahora).join(',');
+      if (efectos !== (p.efectos ?? '')) { p.efectos = efectos; this.clients.getById(sid)?.send('efectos', { lista: efectos ? efectos.split(',') : [] }); }
       if (p.comida <= 0 || p.agua <= 0) p.vida -= STATS.danoHambre * seg;
       else if (p.comida > 60 && p.agua > 60) p.vida = Math.min(STATS.max, p.vida + STATS.regenera * seg);
       if (p.pesca && ahora > p.pesca.pica + PESCA.ventana + 200) {   // no jalaste a tiempo

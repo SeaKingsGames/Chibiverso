@@ -17,9 +17,11 @@ const C = {
   orilla: rgb('#58a64c'), pasto: rgb('#7ccb69'), bosque: rgb('#68b95b'),
   tierraBorde: rgb('#a8743f'), tierra: rgb('#c9925e'), rocaBorde: rgb('#8f877f'), roca: rgb('#b4aca4'),
   lago: rgb('#5ccbd6'), lagoHondo: rgb('#3aa9c6'),
+  nieveBorde: rgb('#bcd2e2'), nieve: rgb('#eef4f9'), cenizaBorde: rgb('#3f3646'), ceniza: rgb('#605462'),
+  lava: rgb('#ff6a2a'), lavaClara: rgb('#ffc23a'),
 };
 
-const esTierra = (t) => t >= TERRENO.ARENA;
+const esTierra = (t) => t >= TERRENO.ARENA && t !== TERRENO.LAVA;
 const esPasto = (t) => t === TERRENO.PASTO || t === TERRENO.BOSQUE;
 
 function campo(mundo, ox, oy, prueba) {
@@ -72,6 +74,10 @@ export function pintarChunk(mundo, cx, cy, crearCanvas) {
   const suelo = campo(mundo, ox, oy, (t) => t === TERRENO.TIERRA);
   const piedra = campo(mundo, ox, oy, (t) => t === TERRENO.ROCA);
   const lago = campo(mundo, ox, oy, (t, x, y) => mundo.esAgua(t) && !mundo.esMar(x, y));   // agua dulce: otro color
+  const conBiomas = mundo.biomas;
+  const nieve = conBiomas ? campo(mundo, ox, oy, (t) => t === TERRENO.NIEVE) : null;
+  const ceniza = conBiomas ? campo(mundo, ox, oy, (t) => t === TERRENO.CENIZA) : null;
+  const lava = conBiomas ? campo(mundo, ox, oy, (t) => t === TERRENO.LAVA) : null;
 
   const canvas = crearCanvas(W, W);
   const ctx = canvas.getContext('2d');
@@ -97,6 +103,15 @@ export function pintarChunk(mundo, cx, cy, crearCanvas) {
         const t = Math.min(1, (lg - 0.2) / 0.4), col = hd > 0.5 ? C.lagoHondo : C.lago;
         r += (col[0] - r) * t; g += (col[1] - g) * t; b += (col[2] - b) * t;
       }
+      if (lava) {   // la lava: naranja, más clara en el centro
+        const lv = lava[i00] * w00 + lava[i10] * w10 + lava[i01] * w01 + lava[i11] * w11;
+        if (lv > 0.2) {
+          let t = Math.min(1, (lv - 0.2) / 0.3);
+          r += (C.lava[0] - r) * t; g += (C.lava[1] - g) * t; b += (C.lava[2] - b) * t;
+          t = corte(0.85, lv);
+          r += (C.lavaClara[0] - r) * t; g += (C.lavaClara[1] - g) * t; b += (C.lavaClara[2] - b) * t;
+        }
+      }
       if (lt > 0.33) {
         let t = corte(0.363, lt);   // outline de unos 3.5 px
         r += (C.tinta[0] - r) * t; g += (C.tinta[1] - g) * t; b += (C.tinta[2] - b) * t;
@@ -115,8 +130,10 @@ export function pintarChunk(mundo, cx, cy, crearCanvas) {
               r += (C.bosque[0] - r) * t; g += (C.bosque[1] - g) * t; b += (C.bosque[2] - b) * t;
             }
           }
-          // tierra excavada y pedregales, encima del pasto y la arena
-          for (const [f, borde, color] of [[suelo, C.tierraBorde, C.tierra], [piedra, C.rocaBorde, C.roca]]) {
+          // nieve y ceniza de los biomas; tierra excavada y pedregales, encima del pasto y la arena
+          const capas = conBiomas ? [[nieve, C.nieveBorde, C.nieve], [ceniza, C.cenizaBorde, C.ceniza], [suelo, C.tierraBorde, C.tierra], [piedra, C.rocaBorde, C.roca]]
+            : [[suelo, C.tierraBorde, C.tierra], [piedra, C.rocaBorde, C.roca]];
+          for (const [f, borde, color] of capas) {
             const v2 = f[i00] * w00 + f[i10] * w10 + f[i01] * w01 + f[i11] * w11;
             if (v2 <= 0.37) continue;
             t = corte(0.4, v2) * L;
@@ -176,6 +193,18 @@ function detalles(ctx, mundo, ox, oy) {
       } else if (v === TERRENO.TIERRA && h < 0.3 && rodeado(x, y, (w) => w === TERRENO.TIERRA)) {
         ctx.fillStyle = '#a8743f';
         ctx.beginPath(); ctx.arc(px, py, 1.8, 0, Math.PI * 2); ctx.arc(px + 7, py + 4, 1.4, 0, Math.PI * 2); ctx.fill();
+      } else if (v === TERRENO.NIEVE && h < 0.2 && rodeado(x, y, (w) => w === TERRENO.NIEVE)) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(px, py, 1.6, 0, Math.PI * 2); ctx.arc(px + 7, py + 3, 1.2, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#d2e2ee'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(px - 3, py + 6); ctx.quadraticCurveTo(px + 3, py + 3, px + 9, py + 6); ctx.stroke();
+        ctx.lineWidth = 2.5;
+      } else if (v === TERRENO.CENIZA && h < 0.25 && rodeado(x, y, (w) => w === TERRENO.CENIZA)) {
+        ctx.fillStyle = h < 0.06 ? '#ff7a2e' : '#4a404e';   // brasas y piedritas
+        ctx.beginPath(); ctx.arc(px, py, 1.8, 0, Math.PI * 2); ctx.arc(px + 6, py + 4, 1.3, 0, Math.PI * 2); ctx.fill();
+      } else if (v === TERRENO.LAVA && h < 0.25 && rodeado(x, y, (w) => w === TERRENO.LAVA)) {
+        ctx.strokeStyle = 'rgba(255,240,170,.8)';
+        ctx.beginPath(); ctx.arc(px + 4, py, 3 + h * 8, 0.2, Math.PI - 0.2); ctx.stroke();
       } else if (v === TERRENO.ARENA && h < 0.18 && rodeado(x, y, esTierra)) {
         ctx.fillStyle = '#d9bd7c';
         ctx.beginPath(); ctx.arc(px, py, 1.8, 0, Math.PI * 2); ctx.arc(px + 6, py + 3, 1.3, 0, Math.PI * 2); ctx.fill();

@@ -50,6 +50,7 @@ export const Estructura = schema({
 
 export const EstadoMundo = schema({
   semilla: t.uint32(),
+  biomas: t.boolean(),        // los mundos de los jugadores tienen biomas
   jugadores: t.map(Jugador),
   drops: t.map(Drop),
   agotados: t.map('uint8'),   // id del recurso -> 1 mientras no reaparece

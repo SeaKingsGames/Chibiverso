@@ -21,7 +21,18 @@ export const vaEnBarra = (item) => {
 export const COLORES_PUNTO = ['#4aa3ff', '#ff5a5a', '#ffc23a', '#7be36b', '#c58cff', '#ff8fd1', '#ff9a3c', '#ffffff'];
 export const MAX_PUNTOS = 20;
 
-export const TERRENO = { HONDA: 0, BAJA: 1, ARENA: 2, PASTO: 3, BOSQUE: 4, TIERRA: 5, ROCA: 6 };
+export const TERRENO = { HONDA: 0, BAJA: 1, ARENA: 2, PASTO: 3, BOSQUE: 4, TIERRA: 5, ROCA: 6, NIEVE: 7, CENIZA: 8, LAVA: 9 };
+
+// Biomas (solo en los mundos que crean los jugadores). Cada uno tiene su regla:
+// desierto: de día la sed baja ×calor · tundra: sin abrigo ni fuego cerca, el frío quita vida
+// muerto: los lagos son lava y quema estar junto a ella. La pradera es la isla de siempre.
+export const BIOMAS = {
+  pradera: { nombre: 'Pradera' },
+  desierto: { nombre: 'Desierto', calor: 2 },
+  tundra: { nombre: 'Tundra', frio: 0.6, hambre: 1.4 },
+  muerto: { nombre: 'Bioma muerto', lava: 3 },
+};
+export const CALOR_FOGATA = 3;   // casillas de calor alrededor de una fogata
 
 // Cada clase pelea con lo que trae en el dibujo.
 // ataque.tipo: 'cerca' (golpe) o 'lejos' (lanza algo) · dano: vida que quita · alcance en px
@@ -92,6 +103,10 @@ export const ITEMS = {
   'pico-oro': { nombre: 'Pico de oro', pila: 1, herramienta: 'roca', dano: 4, extra: 2, usos: 200 },
   carne:  { nombre: 'Carne', pila: 32, comida: 12 },
   pluma:  { nombre: 'Pluma', pila: 64 },
+  cactus: { nombre: 'Pulpa de cactus', pila: 32, comida: 3, agua: 9 },
+  aguijon: { nombre: 'Aguijón', pila: 64 },
+  abrigo: { nombre: 'Abrigo', pila: 1, abrigo: true },
+  fogata: { nombre: 'Fogata', pila: 4, coloca: 'fogata' },
   seta:   { nombre: 'Seta', pila: 32, comida: 9, agua: 4 },
   gel:    { nombre: 'Gel', pila: 64 },
   pocion: { nombre: 'Poción de vida', pila: 10, cura: 30 },
@@ -116,6 +131,7 @@ export const ESTRUCTURAS = {
   maceta: { nombre: 'Maceta', ancho: 1, alto: 1, interior: true, pieza: true },
   mesa:   { nombre: 'Mesa', ancho: 1, alto: 1, interior: true, pieza: true },
   banca:  { nombre: 'Banca', ancho: 1, alto: 1, interior: true, pieza: true },
+  fogata: { nombre: 'Fogata', ancho: 1, alto: 1, pieza: true, calor: true },   // calienta y alumbra
 };
 export const INTERIOR = { ancho: 9, alto: 7, puerta: 4 };   // casillas; la puerta va en la pared de abajo
 export const ZONA_SIN_CONSTRUIR = 4;                       // casillas alrededor del punto de aparición
@@ -124,6 +140,8 @@ export const RECETAS = [
   { id: 'hacha', da: 'hacha', n: 1, pide: { madera: 3, piedra: 2 }, cat: 'herramientas' },
   { id: 'pico',  da: 'pico',  n: 1, pide: { madera: 3, piedra: 3 }, cat: 'herramientas' },
   { id: 'jugo',  da: 'jugo',  n: 1, pide: { baya: 4 }, cat: 'comida' },
+  { id: 'abrigo', da: 'abrigo', n: 1, pide: { lana: 3, pluma: 3 }, cat: 'herramientas' },
+  { id: 'fogata', da: 'fogata', n: 1, pide: { madera: 3, piedra: 2 }, cat: 'construccion' },
   { id: 'pocion', da: 'pocion', n: 1, pide: { gel: 2, baya: 2 }, cat: 'comida' },
   { id: 'pala',  da: 'pala',  n: 1, pide: { madera: 3, piedra: 2 }, cat: 'herramientas' },
   { id: 'horno', da: 'horno', n: 1, pide: { piedra: 12, tierra: 6 }, cat: 'construccion' },
@@ -163,6 +181,13 @@ export const RECURSOS = {
   'veta-oro':    { vida: 10, radio: 13, suelta: ['oro', 1, 2], reaparece: 420, herramienta: 'roca' },
   'veta-cristal': { vida: 12, radio: 13, suelta: ['cristal', 1, 2], reaparece: 480, herramienta: 'roca' },
   arbusto: { vida: 1, radio: 11, suelta: ['baya', 1, 3], reaparece: 90 },
+  // biomas
+  cactus: { vida: 2, radio: 11, suelta: ['cactus', 1, 2], reaparece: 150, espinas: 2 },   // con la mano, pica
+  'arbusto-seco': { vida: 1, radio: 10, suelta: ['madera', 1, 1], reaparece: 150 },
+  'pino-nevado': { vida: 5, radio: 13, suelta: ['madera', 2, 3], reaparece: 90, herramienta: 'arbol' },
+  'roca-nevada': { vida: 6, radio: 14, suelta: ['piedra', 2, 3], reaparece: 90, herramienta: 'roca', extra: [['hierro', 0.08]] },
+  'arbol-muerto': { vida: 3, radio: 12, suelta: ['madera', 1, 2], reaparece: 150, herramienta: 'arbol', extra: [['carbon', 0.35]] },
+  'roca-volcanica': { vida: 8, radio: 14, suelta: ['piedra', 2, 3], reaparece: 150, herramienta: 'roca', extra: [['carbon', 0.3], ['hierro', 0.15]] },
 };
 
 // Stats: cuánto bajan por segundo y cuánto recupera cada acción.
@@ -213,6 +238,22 @@ export const CRIATURAS = {
   sapo:       { nombre: 'Sapo ácido', plural: 'sapos', vida: 7, velocidad: 46, agresivo: 'siempre', vision: 260, dano: 3, alcance: 24, espera: 1200,
     distancia: [110, 190], escupe: { dano: 9, cada: 2400, vel: 240, radio: 22 }, charco: { dura: 4500, dano: 2, cada: 600, radio: 26 },
     suelta: [['gel', 1, 2]], escala: 0.95, alto: 40 },
+  // desierto (veneno: vida por segundo durante seg)
+  alacran:    { nombre: 'Alacrán', plural: 'alacranes', vida: 6, velocidad: 72, agresivo: 'siempre', vision: 150, dano: 4, alcance: 24, espera: 950,
+    veneno: { dano: 1, seg: 5 }, suelta: [['aguijon', 0, 1]], escala: 0.9, alto: 34 },
+  'alacran-mutado': { nombre: 'Alacrán mutado', plural: 'alacranes', vida: 18, velocidad: 62, agresivo: 'siempre', vision: 180, dano: 8, alcance: 32, espera: 1100,
+    veneno: { dano: 2, seg: 6 }, suelta: [['aguijon', 1, 2], ['gel', 0, 1]], escala: 1.35, alto: 46 },
+  lagartija:  { nombre: 'Lagartija', plural: 'lagartijas', vida: 2, velocidad: 115, huye: true, suelta: [['carne', 0, 1]], escala: 0.75, alto: 24 },
+  // tundra
+  'oso-polar': { nombre: 'Oso polar', plural: 'osos', vida: 24, velocidad: 56, agresivo: 'siempre', vision: 105, dano: 12, alcance: 32, espera: 1500,
+    protege: true, crias: [1, 1], suelta: [['carne', 2, 4]], escala: 1.3, alto: 56 },
+  'lobo-blanco': { nombre: 'Lobo blanco', plural: 'lobos', vida: 9, velocidad: 86, agresivo: 'siempre', vision: 180, dano: 8, alcance: 26, espera: 1000,
+    caza: ['pinguino'], danoPresa: 3, protege: true, crias: [1, 2], suelta: [['carne', 1, 2]], escala: 1, alto: 40 },
+  pinguino:   { nombre: 'Pingüino', plural: 'pingüinos', vida: 3, velocidad: 46, manso: true, crias: [1, 2], suelta: [['carne', 1, 1], ['pluma', 0, 1]], escala: 0.85, alto: 36 },
+  // bioma muerto
+  zombi:      { nombre: 'Zombi', plural: 'zombis', vida: 15, velocidad: 36, agresivo: 'siempre', vision: 170, dano: 9, alcance: 26, espera: 1300, suelta: [['hueso', 0, 1], ['carne', 0, 1]], escala: 1, alto: 56 },
+  'esqueleto-fuego': { nombre: 'Esqueleto de fuego', plural: 'esqueletos', vida: 12, velocidad: 64, agresivo: 'siempre', vision: 200, dano: 11, alcance: 28, espera: 1100, suelta: [['hueso', 1, 2], ['carbon', 0, 1]], escala: 1, alto: 54 },
+  'gelatina-lava': { nombre: 'Gelatina de lava', plural: 'gelatinas', vida: 8, velocidad: 40, agresivo: 'siempre', vision: 150, dano: 8, alcance: 24, espera: 1100, suelta: [['gel', 1, 2], ['carbon', 0, 1]], escala: 0.95, alto: 34 },
   murcielago: { nombre: 'Murciélago', vida: 4, velocidad: 92, agresivo: 'siempre', vision: 210, dano: 5, alcance: 26, espera: 900, suelta: [['gel', 0, 1]], escala: 0.9, alto: 60, noche: true },
 };
 // Crías: siguen a su mamá y a los `crece` segundos son adultas. vida: parte de la vida del adulto.

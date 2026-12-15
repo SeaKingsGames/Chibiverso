@@ -136,9 +136,45 @@ function fbm(semilla, x, y, octavas = 4) {
 
 export function idRecurso(tx, ty) { return tx + ',' + ty; }
 
-export function crearMundo(semilla) {
+// Biomas: el mapa se reparte en celdas (con orillas onduladas). La celda del centro es
+// pradera; alrededor se reparten desierto, tundra, bioma muerto y más pradera.
+export const NOMBRES_BIOMA = ['pradera', 'desierto', 'tundra', 'muerto'];
+const CELDA_BIOMA = 60;
+
+// opciones.biomas: los mundos de los jugadores los tienen; el global es la isla de siempre.
+export function crearMundo(semilla, opciones = {}) {
+  const biomas = !!opciones.biomas;
   const terreno = new Uint8Array(MUNDO * MUNDO);
+  const mapaBioma = new Uint8Array(MUNDO * MUNDO);
   const c = MUNDO / 2;
+
+  // centro de cada celda (movido al azar) y su bioma
+  const celdas = new Map();
+  if (biomas) {
+    const lista = [];
+    const n = Math.ceil(MUNDO / CELDA_BIOMA);
+    for (let j = -1; j <= n; j++) for (let i = -1; i <= n; i++) {
+      const x = (i + 0.2 + 0.6 * hash2(semilla + 43, i, j)) * CELDA_BIOMA, y = (j + 0.2 + 0.6 * hash2(semilla + 44, i, j)) * CELDA_BIOMA;
+      lista.push({ i, j, x, y, d: Math.hypot(x - c, y - c) });
+    }
+    lista.sort((a, b) => a.d - b.d);
+    // orden al azar de los tres biomas especiales; se van alternando con pradera hacia afuera
+    const especiales = [1, 2, 3].sort((a, b) => hash2(semilla + 45, a, 0) - hash2(semilla + 45, b, 0));
+    lista.forEach((cel, k) => { cel.b = k === 0 ? 0 : k % 4 === 0 ? 0 : especiales[(k - 1) % 4 === 3 ? 0 : (k - 1) % 4]; celdas.set(cel.i + ',' + cel.j, cel); });
+  }
+  function biomaCalc(x, y) {
+    const wx = x + (fbm(semilla + 41, x / 32, y / 32, 2) - 0.5) * 40, wy = y + (fbm(semilla + 42, x / 32, y / 32, 2) - 0.5) * 40;
+    const ci = Math.floor(wx / CELDA_BIOMA), cj = Math.floor(wy / CELDA_BIOMA);
+    let mejor = 0, md = Infinity;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const cel = celdas.get((ci + i) + ',' + (cj + j));
+      if (!cel) continue;
+      const d = (cel.x - wx) ** 2 + (cel.y - wy) ** 2;
+      if (d < md) { md = d; mejor = cel.b; }
+    }
+    return mejor;
+  }
+
   for (let y = 0; y < MUNDO; y++) {
     for (let x = 0; x < MUNDO; x++) {
       const dx = (x - c) / c, dy = (y - c) / c;
@@ -147,10 +183,19 @@ export function crearMundo(semilla) {
       const m = fbm(semilla + 7777, x / 36, y / 36, 3);
       const lago = fbm(semilla + 3333, x / 20, y / 20, 3);
       const piedra = fbm(semilla + 5555, x / 16, y / 16, 3);
+      const b = biomas ? biomaCalc(x, y) : 0;
+      mapaBioma[y * MUNDO + x] = b;
       let t;
       if (e < 0.30) t = TERRENO.HONDA;
       else if (e < 0.355) t = TERRENO.BAJA;
-      else if (e < 0.39) t = TERRENO.ARENA;
+      else if (e < 0.39) t = b === 2 ? TERRENO.NIEVE : b === 3 ? TERRENO.CENIZA : TERRENO.ARENA;
+      else if (b === 1) {   // desierto: arena, mesetas de roca y algún oasis con pasto alrededor
+        t = lago < 0.15 ? TERRENO.HONDA : lago < 0.18 ? TERRENO.BAJA : lago < 0.215 ? TERRENO.PASTO : piedra > 0.62 && e > 0.5 ? TERRENO.ROCA : TERRENO.ARENA;
+      } else if (b === 2) {   // tundra: nieve, lagos helados y piedra
+        t = lago < 0.25 ? TERRENO.HONDA : lago < 0.29 ? TERRENO.BAJA : piedra > 0.62 && e > 0.5 ? TERRENO.ROCA : TERRENO.NIEVE;
+      } else if (b === 3) {   // bioma muerto: ceniza y, donde habría lagos, lava
+        t = lago < 0.27 ? TERRENO.LAVA : piedra > 0.6 && e > 0.48 ? TERRENO.ROCA : TERRENO.CENIZA;
+      }
       else if (lago < 0.25) t = TERRENO.HONDA;   // lagos y estanques adentro
       else if (lago < 0.29) t = TERRENO.BAJA;
       else if (lago < 0.315) t = TERRENO.ARENA;
@@ -173,6 +218,19 @@ export function crearMundo(semilla) {
     return base[ty * MUNDO + tx];
   }
   const esAgua = (t) => t === TERRENO.HONDA || t === TERRENO.BAJA;
+  const bloquea = (t) => esAgua(t) || t === TERRENO.LAVA;   // por ahí no se camina ni se construye
+  function bioma(tx, ty) {
+    if (!biomas) return 'pradera';
+    if (tx >= 0 && ty >= 0 && tx < MUNDO && ty < MUNDO) return NOMBRES_BIOMA[mapaBioma[ty * MUNDO + tx]];
+    return NOMBRES_BIOMA[biomaCalc(tx, ty)];
+  }
+  // ¿Hay lava junto a (x, y)? (a una casilla)
+  function lavaCerca(x, y) {
+    if (!biomas) return false;
+    const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (tile(tx + i, ty + j) === TERRENO.LAVA) return true;
+    return false;
+  }
 
   // El mar es el agua que toca la orilla del mapa (salada); lo demás son lagos (agua dulce).
   const mar = new Uint8Array(MUNDO * MUNDO);
@@ -217,9 +275,18 @@ export function crearMundo(semilla) {
         for (let i = -1; i <= 1; i++)
           if ((i || j) && hash2(semilla + 11, tx + i, ty + j) >= h) { maximo = false; break; }
       if (maximo) {
-        const p = hash2(semilla + 12, tx, ty);
+        const p = hash2(semilla + 12, tx, ty), denso = hash2(semilla + 13, tx, ty);
+        const b = biomas ? mapaBioma[ty * MUNDO + tx] : 0;
         let tipo = null;
-        if (t === TERRENO.BOSQUE) tipo = p < 0.8 ? 'arbol' : p < 0.92 ? 'arbusto' : null;
+        if (t === TERRENO.ARENA && b === 1) { if (denso < 0.6) tipo = p < 0.18 ? 'cactus' : p < 0.28 ? 'arbusto-seco' : p < 0.36 ? 'roca' : null; }
+        else if (t === TERRENO.NIEVE) {
+          const pinar = fbm(semilla + 7777, tx / 36, ty / 36, 3) > 0.53;
+          if (pinar) tipo = p < 0.8 ? 'pino-nevado' : p < 0.86 ? 'arbusto' : null;
+          else if (denso < 0.6) tipo = p < 0.2 ? 'pino-nevado' : p < 0.32 ? 'roca-nevada' : null;
+        } else if (t === TERRENO.CENIZA) { if (denso < 0.7) tipo = p < 0.26 ? 'arbol-muerto' : p < 0.42 ? 'roca-volcanica' : null; }
+        else if (t === TERRENO.ROCA && b === 3) tipo = p < 0.45 ? 'roca-volcanica' : p < 0.55 ? 'veta-carbon' : null;
+        else if (t === TERRENO.ROCA && b === 2) tipo = p < 0.4 ? 'roca-nevada' : p < 0.5 ? 'veta-carbon' : null;
+        else if (t === TERRENO.BOSQUE) tipo = p < 0.8 ? 'arbol' : p < 0.92 ? 'arbusto' : null;
         else if (t === TERRENO.PASTO && hash2(semilla + 13, tx, ty) < 0.75) tipo = p < 0.22 ? 'arbol' : p < 0.34 ? 'arbusto' : p < 0.48 ? 'roca' : null;
         else if (t === TERRENO.ARENA) tipo = p < 0.25 ? 'roca' : null;
         else if (t === TERRENO.ROCA) tipo = p < 0.4 ? 'roca' : p < 0.5 ? 'veta-carbon' : null;
@@ -295,7 +362,7 @@ export function crearMundo(semilla) {
     if (!cv) {
       for (const [px, py] of puntos) {
         const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
-        if (esAgua(tile(tx, ty))) return false;
+        if (bloquea(tile(tx, ty))) return false;
         if (bloqueadas && bloqueadas.has(tx + ',' + ty)) return false;
         if (fijas.has(tx + ',' + ty)) return false;
       }
@@ -351,14 +418,14 @@ export function crearMundo(semilla) {
         continue;
       }
       const t = tile(cx, cy);
-      if (esAgua(t) || cx < 0 || cy < 0 || cx >= MUNDO || cy >= MUNDO) return false;
+      if (bloquea(t) || cx < 0 || cy < 0 || cx >= MUNDO || cy >= MUNDO) return false;
       if (recurso(cx, cy)) return false;
       if (Math.abs(cx - spawn.tx) <= ZONA_SIN_CONSTRUIR && Math.abs(cy - spawn.ty) <= ZONA_SIN_CONSTRUIR) return false;
     }
     if (tipo === 'casa') {   // que se pueda llegar a la puerta
       const p = puertaCasa(tx, ty);
       const fx = Math.floor(p.x / TILE), fy = Math.floor(p.y / TILE);
-      if (esAgua(tile(fx, fy)) || (bloqueadas && bloqueadas.has(fx + ',' + fy))) return false;
+      if (bloquea(tile(fx, fy)) || (bloqueadas && bloqueadas.has(fx + ',' + fy))) return false;
     }
     return true;
   }
@@ -431,7 +498,7 @@ export function crearMundo(semilla) {
       let ok = true;
       for (let j = -1; j <= 3 && ok; j++)
         for (let i = -1; i <= 3; i++)
-          if (esAgua(tileBase(tx + i, ty + j)) || recurso(tx + i, ty + j)) { ok = false; break; }
+          if (bloquea(tileBase(tx + i, ty + j)) || recurso(tx + i, ty + j)) { ok = false; break; }
       if (!ok) continue;
       cuevas.push({ i: cuevas.length, tx, ty, puerta: { x: (tx + 1.5) * TILE, y: (ty + 2) * TILE } });
       for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) fijas.add((tx + i) + ',' + (ty + j));
@@ -665,7 +732,7 @@ export function crearMundo(semilla) {
   }
 
   return {
-    semilla, tile, esAgua, esMar, recurso, spawn, posicionLibre, mover, aguaCerca, aguaDe, sePuedeConstruir,
+    semilla, biomas, bioma, lavaCerca, bloquea, tile, esAgua, esMar, recurso, spawn, posicionLibre, mover, aguaCerca, aguaDe, sePuedeConstruir,
     cambiarSuelo, vecinoMasComun, excavable, cuevas, cueva, pisoCueva, fijas,
     posicionAgua, buceos, fondo, barco, pisoMar, capa,
     pisoCapa: (tipo, i, cerca, rmin, rmax) => pisoZona(capa(tipo, i), cerca, rmin, rmax),

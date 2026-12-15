@@ -4,6 +4,8 @@ import { CRIATURAS, CRIAS } from '../../compartido/reglas.js';
 import { ESCALA } from './personaje.js';
 
 const ORIGEN = 92 / 110;   // los pies quedan en (60, 92) del dibujo
+// las variantes de los biomas se mueven como su original
+const ANIMACION = { 'lobo-blanco': 'lobo', 'esqueleto-fuego': 'esqueleto', 'gelatina-lava': 'gelatina', 'alacran-mutado': 'alacran' };
 
 export class Bicho {
   constructor(escena, id, c) {
@@ -102,7 +104,8 @@ export class Bicho {
     this.t += dt / 1000;
 
     let sx = 1, sy = 1, x = 0, y = 0, giro = 0;
-    if (this.tipo === 'gelatina') {          // se aplasta y estira, y rebota al moverse
+    const anim = ANIMACION[this.tipo] ?? this.tipo;
+    if (anim === 'gelatina') {          // se aplasta y estira, y rebota al moverse
       const f = this.t * (this.mov > 0.5 ? 7 : 3.2), s = Math.sin(f), a = 0.05 + 0.07 * this.mov;
       sx = 1 + s * a; sy = 1 - s * a;
       y = -Math.max(0, s) * 5 * this.mov;
@@ -134,10 +137,24 @@ export class Bicho {
     } else if (this.tipo === 'cangrejo') {        // camina de lado
       x = Math.sin(this.t * 12) * 1.5 * this.mov;
       y = -Math.abs(Math.sin(this.t * 12)) * 2 * this.mov;
+    } else if (anim === 'esqueleto' || anim === 'zombi') {   // camina tambaleándose (el zombi, más lento)
+      const f = this.t * (anim === 'zombi' ? 5 : 9);
+      giro = Math.sin(f) * (anim === 'zombi' ? 0.14 : 0.1) * this.mov + (anim === 'zombi' ? 0.06 : 0);
+      y = -Math.abs(Math.sin(f)) * 3 * this.mov;
+    } else if (anim === 'alacran') {              // patitas rápidas y la cola se mece
+      x = Math.sin(this.t * 22) * 0.8 * this.mov;
+      sy = 1 + Math.sin(this.t * 3) * 0.03;
+    } else if (anim === 'lagartija') {            // serpentea
+      giro = Math.sin(this.t * 16) * 0.08 * this.mov;
+    } else if (anim === 'oso-polar') {            // trote pesado
+      y = -Math.abs(Math.sin(this.t * 6)) * 3 * this.mov;
+      sy = 1 + Math.sin(this.t * 1.6) * 0.025;
+    } else if (anim === 'pinguino') {             // se bambolea
+      giro = Math.sin(this.t * 9) * 0.14 * (0.3 + this.mov);
     } else if (this.tipo === 'esqueleto') {       // camina tambaleándose
       giro = Math.sin(this.t * 9) * 0.1 * this.mov;
       y = -Math.abs(Math.sin(this.t * 9)) * 3 * this.mov;
-    } else if (this.tipo === 'perro' || this.tipo === 'lobo' || this.tipo === 'gato') {   // trote
+    } else if (this.tipo === 'perro' || anim === 'lobo' || this.tipo === 'gato') {   // trote
       y = -Math.abs(Math.sin(this.t * 10)) * 3.5 * this.mov;
       sy = 1 + Math.sin(this.t * 2) * 0.02;
     } else if (this.tipo === 'oveja' || this.tipo === 'oveja-pelada') {   // trotecito y respira

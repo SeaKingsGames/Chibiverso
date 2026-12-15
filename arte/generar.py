@@ -913,6 +913,120 @@ def sapo_y_pluma():
     write("items/pluma.svg", wrap(VI, pluma))
 
 
+
+def biomas():
+    """Bichos, recursos e ítems de desierto, tundra y bioma muerto."""
+    sombra = lambda rx: f'<ellipse cx="60" cy="93" rx="{rx}" ry="7" fill="#000" opacity=".14"/>'
+    leer = lambda rel: open(os.path.join(OUT, rel)).read()
+
+    # ---------- desierto ----------
+    def alacran(cuerpo, oscuro, ojo):
+        patas = "".join(f'<path d="M{x},78 L{x - 8},90 M{x + 2},78 L{x + 8},90" stroke="{OL}" stroke-width="5" stroke-linecap="round"/>'
+                        f'<path d="M{x},78 L{x - 8},90 M{x + 2},78 L{x + 8},90" stroke="{oscuro}" stroke-width="2.5" stroke-linecap="round"/>' for x in (44, 58, 72))
+        cola = (f'<path d="M36,72 C18,70 14,48 26,36 C36,28 50,32 50,42" stroke="{OL}" stroke-width="14" fill="none" stroke-linecap="round"/>'
+                f'<path d="M36,72 C18,70 14,48 26,36 C36,28 50,32 50,42" stroke="{cuerpo}" stroke-width="8" fill="none" stroke-linecap="round"/>'
+                + "".join(ci(x, y, 2, oscuro, 0) for x, y in ((24, 56), (22, 44), (30, 34), (42, 32))) +
+                pa("M48,40 C54,40 58,46 54,52 C52,48 50,46 46,46 Z", "#2b1d2e", 2.5))
+        pinza = lambda y, giro: (f'<g transform="rotate({giro} 96 {y})">' + line_ol(f"M80,{y + 6} L94,{y}", cuerpo, 5) +
+                                 pa(f"M92,{y - 7} C104,{y - 10} 110,{y - 2} 106,{y + 3} L98,{y} L104,{y + 6} C100,{y + 10} 92,{y + 8} 90,{y + 3} Z", cuerpo, 3.5) + '</g>')
+        return wrap(VO, patas + cola + pinza(62, -10) + pinza(76, 8) +
+                    el(60, 72, 26, 12, cuerpo) + f'<path d="M46,66 L46,78 M56,64 L56,80 M66,64 L66,80" stroke="{oscuro}" stroke-width="2.5"/>' +
+                    el(82, 70, 11, 9, cuerpo) + ci(86, 66, 2.6, ojo, 0) + ci(90, 68, 2.2, ojo, 0))
+    write("criaturas/alacran.svg", alacran("#c98a4b", "#8b5a34", OL))
+    write("criaturas/alacran-mutado.svg", alacran("#7bd04a", "#3f7a2a", "#ff3b3b").replace('fill="#2b1d2e" stroke="#2b1d2e" stroke-width="2.5"', 'fill="#d4ff5a" stroke="#2b1d2e" stroke-width="2.5"'))
+    lag, lag2 = "#d9a55a", "#a8763f"
+    lagartija = (f'<path d="M50,78 C34,80 20,76 10,66" stroke="{OL}" stroke-width="9" fill="none" stroke-linecap="round"/>'
+                 f'<path d="M50,78 C34,80 20,76 10,66" stroke="{lag}" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+                 "".join(f'<path d="M{x},78 L{x + d},90" stroke="{OL}" stroke-width="6" stroke-linecap="round"/><path d="M{x},78 L{x + d},90" stroke="{lag}" stroke-width="3" stroke-linecap="round"/>' for x, d in ((50, -6), (58, 6), (70, -4), (78, 6))) +
+                 el(64, 76, 18, 8, lag) + "".join(ci(x, y, 2.2, lag2, 0) for x, y in ((56, 74), (64, 72), (70, 77))) +
+                 el(86, 72, 11, 8, lag) + ci(90, 69, 2.6, OL, 0) + ci(90.8, 68.2, 0.9, "#fff", 0))
+    write("criaturas/lagartija.svg", wrap(VO, lagartija))
+
+    cactus = (sombra(26) +
+              pa("M50,92 L50,34 C50,22 70,22 70,34 L70,92 Z", "#5aa05a") +
+              pa("M50,64 L36,64 C30,64 28,60 28,54 L28,44 C28,38 38,38 38,44 L38,54 L50,54", "#5aa05a", SW) +
+              pa("M70,58 L84,58 C90,58 92,54 92,48 L92,40 C92,34 82,34 82,40 L82,48 L70,48", "#5aa05a", SW) +
+              '<path d="M57,34 L57,88 M63,30 L63,88" stroke="#3f8a45" stroke-width="2.5"/>' +
+              "".join(f'<path d="M{x},{y} l-4,-2 M{x},{y} l4,-2" stroke="#fff6e0" stroke-width="1.6"/>' for x, y in ((54, 44), (66, 52), (54, 70), (66, 78), (32, 50), (88, 46))) +
+              ci(60, 24, 5, "#ff8fd1", 2.5))
+    write("objetos/cactus.svg", wrap(VO, cactus))
+    seco = (sombra(30) + "".join(f'<path d="{d}" stroke="{OL}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="{d}" stroke="#b9925a" stroke-width="3.5" fill="none" stroke-linecap="round"/>'
+                                 for d in ("M60,90 C58,74 48,62 36,58", "M60,90 C62,72 74,60 86,56", "M60,90 C60,70 60,56 58,44", "M48,66 C42,62 40,54 42,48", "M74,64 C80,60 84,52 82,46")))
+    write("objetos/arbusto-seco.svg", wrap(VO, seco))
+
+    # ---------- tundra ----------
+    blanco, sombra_b = "#f4f6f8", "#d5dde5"
+    oso = (wrap(VO, "".join(f'<rect x="{x}" y="76" width="12" height="16" rx="5" fill="{blanco}" stroke="{OL}" stroke-width="3.5"/>' for x in (30, 46, 68, 82)) +
+                el(58, 66, 36, 22, blanco) + el(58, 76, 26, 8, sombra_b, 0) +
+                ci(92, 52, 17, blanco) + ci(82, 38, 6, blanco, SW2) + ci(98, 36, 6, blanco, SW2) +
+                el(104, 58, 9, 7, sombra_b, SW2) + el(110, 55, 3.5, 2.8, OL, 0) +
+                ci(94, 48, 2.8, OL, 0) + ci(94.8, 47.2, 1, "#fff", 0) + f'<path d="M102,64 Q106,67 110,63" stroke="{OL}" stroke-width="2.5" fill="none"/>'))
+    write("criaturas/oso-polar.svg", oso)
+    write("criaturas/lobo-blanco.svg", leer("criaturas/lobo.svg").replace("#7d8794", "#e8edf3").replace("#c3ccd6", "#ffffff").replace("#ffd34d", "#7fd0ff"))
+    pinguino = ("".join(el(x, 91, 7, 3.5, "#ff9a3c", 2.5) for x in (52, 68)) +
+                pa("M60,32 C44,32 38,48 38,66 C38,84 46,92 60,92 C74,92 82,84 82,66 C82,48 76,32 60,32 Z", "#2f3440") +
+                pa("M60,44 C50,46 46,56 46,68 C46,82 52,88 60,88 C68,88 74,82 74,68 C74,56 70,46 60,44 Z", "#ffffff", 0) +
+                pa("M38,58 C30,64 30,74 34,80 C38,76 40,68 40,62 Z", "#2f3440", SW2) + pa("M82,58 C90,64 90,74 86,80 C82,76 80,68 80,62 Z", "#2f3440", SW2) +
+                ci(54, 48, 2.8, OL, 0) + ci(66, 48, 2.8, OL, 0) + ci(54.8, 47.2, 1, "#fff", 0) + ci(66.8, 47.2, 1, "#fff", 0) +
+                pa("M56,54 L64,54 L60,60 Z", "#ffc23a", 2.5) + el(49, 56, 4, 2.4, "#ff8fa3", 0, 'opacity=".55"') + el(71, 56, 4, 2.4, "#ff8fa3", 0, 'opacity=".55"'))
+    write("criaturas/pinguino.svg", wrap(VO, pinguino))
+
+    def pino(nieve=True):
+        capas = [(100, 30, 46, 70), (100, 62, 62, 96), (100, 96, 78, 132)]
+        cuerpo = ""
+        for cx, top, ancho, base in capas:
+            cuerpo += pa(f"M{cx},{top} L{cx + ancho},{base} L{cx - ancho},{base} Z", "#2f7a4a", SW * 1.4)
+            cuerpo += pa(f"M{cx},{top + 8} L{cx + ancho - 10},{base - 4} L{cx + 4},{base - 4} Z", "#3f9a5a", 0)
+            if nieve:
+                cuerpo += pa(f"M{cx},{top} L{cx + ancho * 0.42},{top + (base - top) * 0.42} Q{cx + 8},{top + (base - top) * 0.5} {cx},{top + (base - top) * 0.38} Q{cx - 10},{top + (base - top) * 0.52} {cx - ancho * 0.42},{top + (base - top) * 0.42} Z", "#ffffff", 0)
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{VB}"><g stroke-linejoin="round" stroke-linecap="round">'
+                f'<ellipse cx="100" cy="209" rx="50" ry="10" fill="#000" opacity=".16"/>' +
+                pa("M90,130 L90,206 Q100,210 110,206 L110,130 Z", "#8b5a34") + cuerpo + '</g></svg>')
+    write("objetos/pino-nevado.svg", pino(True))
+    roca = leer("objetos/roca.svg")
+    write("objetos/roca-nevada.svg", roca.replace("</svg>", pa("M24,52 C30,36 46,30 60,30 C80,26 100,40 102,54 C92,48 84,52 76,48 C66,44 58,52 48,48 C40,46 32,52 24,52 Z", "#ffffff", 3.5) + "</svg>"))
+
+    # ---------- bioma muerto ----------
+    zverde, ropa = "#8fb87a", "#5b4a8a"
+    zombi = (f'<rect x="48" y="74" width="10" height="17" rx="4" fill="{ropa}" stroke="{OL}" stroke-width="3.5"/><rect x="62" y="74" width="10" height="17" rx="4" fill="{ropa}" stroke="{OL}" stroke-width="3.5"/>' +
+             pa("M44,52 L76,52 L78,78 L42,78 Z", ropa, SW2) + pa("M44,78 L50,72 L56,78 L62,72 L68,78 L74,72 L78,78 Z", ropa, 0) +
+             line_ol("M74,58 L100,56", zverde, 7) + line_ol("M70,66 L98,66", zverde, 7) +
+             ci(60, 34, 20, zverde) + el(68, 32, 5.5, 6, "#fff", 2.5) + ci(69, 33, 2.2, OL, 0) + ci(54, 33, 3.2, OL, 0) +
+             f'<path d="M50,44 L70,44" stroke="{OL}" stroke-width="3"/><path d="M54,42 L54,46 M60,42 L60,46 M66,42 L66,46" stroke="{OL}" stroke-width="1.8"/>' +
+             f'<path d="M44,22 L50,26 M47,20 L47,28" stroke="#4a3550" stroke-width="2"/>' + el(46, 38, 4, 2.5, "#6a9a5a", 0))
+    write("criaturas/zombi.svg", wrap(VO, zombi))
+    llama = lambda x, y, s=1: pa(f"M{x},{y} C{x - 8 * s},{y - 8 * s} {x - 4 * s},{y - 18 * s} {x + 2 * s},{y - 24 * s} C{x + 2 * s},{y - 16 * s} {x + 10 * s},{y - 12 * s} {x + 8 * s},{y - 4 * s} C{x + 6 * s},{y} {x + 2 * s},{y + 2 * s} {x},{y} Z", "#ff7a2e", 3) + \
+        pa(f"M{x + 1 * s},{y - 2 * s} C{x - 3 * s},{y - 8 * s} {x},{y - 13 * s} {x + 3 * s},{y - 16 * s} C{x + 4 * s},{y - 10 * s} {x + 7 * s},{y - 8 * s} {x + 5 * s},{y - 4 * s} Z", "#ffd34d", 0)
+    esq = leer("criaturas/esqueleto.svg").replace("#efe9dc", "#5a4646").replace("#ff5a5a", "#ffb020").replace("#5b4a60", "#2b1d2e")
+    write("criaturas/esqueleto-fuego.svg", esq.replace("</svg>", llama(52, 24) + llama(64, 20, 1.2) + llama(74, 26, 0.9) + "</svg>"))
+    write("criaturas/gelatina-lava.svg", leer("criaturas/gelatina.svg").replace("#7be36b", "#ff7a2e").replace("#5cc062", "#e2502a").replace('fill="#fff" opacity=".7"', 'fill="#ffd34d" opacity=".8"'))
+    muerto = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{VB}"><g stroke-linejoin="round" stroke-linecap="round">'
+              f'<ellipse cx="100" cy="209" rx="44" ry="9" fill="#000" opacity=".16"/>' +
+              "".join(f'<path d="{d}" stroke="{OL}" stroke-width="{w + 7}" fill="none"/><path d="{d}" stroke="#5a4a46" stroke-width="{w}" fill="none"/>'
+                      for d, w in (("M100,206 C98,170 104,140 98,104", 18), ("M100,150 C84,136 72,120 66,96", 9), ("M99,128 C116,112 128,100 134,78", 9),
+                                   ("M98,104 C94,86 100,70 94,52", 7), ("M68,104 C58,96 50,94 44,84", 5), ("M128,92 C140,92 148,86 152,76", 5))) +
+              '</g></svg>')
+    write("objetos/arbol-muerto.svg", muerto)
+    write("objetos/roca-volcanica.svg", roca.replace("#aab4c0", "#4a3f4a").replace("#cdd5de", "#6a5a6a").replace("#97a2b0", "#3a3040")
+          .replace("</svg>", '<path d="M40,80 L48,70 L44,62 M70,84 L76,74 L88,72" stroke="#ff7a2e" stroke-width="3" fill="none"/></svg>'))
+
+    # ---------- ítems y fogata ----------
+    write("items/cactus.svg", wrap(VI, pa("M14,40 C14,24 26,12 40,12 C48,12 54,18 54,26 C54,42 40,54 24,54 C18,54 14,48 14,40 Z", "#7cc46a", 4) +
+                                   pa("M22,40 C22,28 30,20 40,20 C44,20 46,24 46,28 C46,38 38,46 28,46 C24,46 22,44 22,40 Z", "#c8eea0", 0) +
+                                   "".join(ci(x, y, 1.8, "#3f8a45", 0) for x, y in ((30, 32), (36, 38), (38, 28)))))
+    write("items/aguijon.svg", wrap(VI, pa("M14,50 C14,34 26,20 44,14 C40,24 38,32 40,40 C36,46 28,52 14,50 Z", "#c98a4b", 4) +
+                                    pa("M44,14 L56,8 L50,20 Z", "#2b1d2e", 3) + ci(26, 42, 3, "#8b5a34", 0)))
+    write("items/abrigo.svg", wrap(VI, pa("M20,12 L44,12 L56,24 L50,30 L46,26 L46,56 L18,56 L18,26 L14,30 L8,24 Z", "#c98a4b", 4) +
+                                   pa("M24,12 L32,22 L40,12 Z", "#f4f6f8", 3) + '<path d="M32,22 L32,54" stroke="#8b5a34" stroke-width="3"/>' +
+                                   "".join(ci(36, y, 2, "#2b1d2e", 0) for y in (30, 40, 50))))
+    def fogata(icono=False):
+        lenos = (pa("M14,52 L50,40 L52,46 L16,58 Z", "#8b5a34", 3.5) + pa("M50,52 L14,40 L12,46 L48,58 Z", "#a8693a", 3.5))
+        piedras = "" if icono else "".join(el(x, y, 6, 4, "#9aa3ae", 2.5) for x, y in ((8, 54), (56, 54), (20, 60), (44, 60)))
+        return piedras + lenos + llama(30, 48, 1.4) + llama(36, 46, 0.9)
+    write("objetos/fogata.svg", wrap(VCOFRE, '<ellipse cx="32" cy="60" rx="24" ry="4" fill="#000" opacity=".16"/>' + fogata()))
+    write("items/fogata.svg", wrap(VI, fogata(True)))
+
+
 def icono_app(personaje):
     """Ícono de la app instalable: el Guerrero sobre pasto. Saca PNG si hay rsvg-convert."""
     import shutil, subprocess
@@ -933,7 +1047,7 @@ def icono_app(personaje):
 
 if __name__ == "__main__":
     pieces = [guerrero(), sanadora(), mago(), arquero(), cientifica(), arbol()]
-    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); construccion_y_profundidades(); sapo_y_pluma(); icono_app(pieces[0])
+    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); construccion_y_profundidades(); sapo_y_pluma(); biomas(); icono_app(pieces[0])
     # hoja de prueba con todo junto (no se publica)
     inner = ""
     for i, p in enumerate(pieces):
@@ -952,10 +1066,10 @@ if __name__ == "__main__":
     for i, rel in enumerate(["criaturas/conejo.svg", "criaturas/gelatina.svg", "criaturas/hongo.svg", "criaturas/murcielago.svg", "criaturas/murcielago-2.svg"]):
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="120" height="110" ', 1)
         extra += f'<g transform="translate({i * 130},400)">{c}</g>'
-    for i, rel in enumerate(["objetos/muro-madera.svg", "objetos/muro-piedra.svg", "objetos/cerca.svg", "objetos/camino.svg", "objetos/maceta.svg", "objetos/mesa.svg", "objetos/banca.svg", "objetos/altar.svg", "objetos/escalera.svg", "objetos/veta-oro.svg", "objetos/veta-cristal.svg", "criaturas/golem.svg", "criaturas/rey-cristal.svg", "criaturas/sapo.svg"]):
+    for i, rel in enumerate(["objetos/muro-madera.svg", "objetos/muro-piedra.svg", "objetos/cerca.svg", "objetos/camino.svg", "objetos/maceta.svg", "objetos/mesa.svg", "objetos/banca.svg", "objetos/altar.svg", "objetos/escalera.svg", "objetos/veta-oro.svg", "objetos/veta-cristal.svg", "criaturas/golem.svg", "criaturas/rey-cristal.svg", "criaturas/sapo.svg", "criaturas/alacran.svg", "criaturas/alacran-mutado.svg", "criaturas/lagartija.svg", "criaturas/oso-polar.svg", "criaturas/lobo-blanco.svg", "criaturas/pinguino.svg", "criaturas/zombi.svg", "criaturas/esqueleto-fuego.svg", "criaturas/gelatina-lava.svg", "objetos/cactus.svg", "objetos/arbusto-seco.svg", "objetos/roca-nevada.svg", "objetos/roca-volcanica.svg", "objetos/fogata.svg"]):
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="90" height="90" ', 1)
         extra += f'<g transform="translate({i * 96},1240)">{c}</g>'
-    for i, rel in enumerate(["oro", "lingote-oro", "cristal", "fragmento", "corazon-cristal", "gema-rey", "amuleto", "pico-oro", "muro-madera", "cerca", "camino", "maceta", "mesa", "banca", "pluma"]):
+    for i, rel in enumerate(["oro", "lingote-oro", "cristal", "fragmento", "corazon-cristal", "gema-rey", "amuleto", "pico-oro", "muro-madera", "cerca", "camino", "maceta", "mesa", "banca", "pluma", "cactus", "aguijon", "abrigo", "fogata"]):
         c = open(os.path.join(OUT, f"items/{rel}.svg")).read().replace("<svg ", '<svg width="64" height="64" ', 1)
         extra += f'<g transform="translate({i * 72},1340)">{c}</g>'
     for i, rel in enumerate(["criaturas/perro.svg", "criaturas/gato.svg", "criaturas/pajaro.svg", "criaturas/pajaro-2.svg", "criaturas/pececito.svg", "criaturas/lobo.svg", "criaturas/esqueleto.svg", "criaturas/tiburon.svg", "criaturas/cangrejo.svg", "criaturas/medusa.svg"]):

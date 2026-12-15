@@ -168,6 +168,12 @@ export class Fauna {
       for (let j = -2; j <= 2 && !mar; j++) for (let i = -2; i <= 2; i++) if (mundo.esAgua(mundo.tile(tx + i, ty + j)) && mundo.esMar(tx + i, ty + j)) { mar = true; break; }
       if (mar && r < (this.noche ? 0.6 : 0.3)) return 'cangrejo';
     }
+    // cada bioma tiene sus bichos
+    const { mundo } = this.sala;
+    const bioma = mundo.biomas ? mundo.bioma(tx, ty) : 'pradera';
+    if (bioma === 'desierto' && terreno !== TERRENO.PASTO) return r < (this.noche ? 0.45 : 0.25) ? 'alacran' : r < (this.noche ? 0.6 : 0.33) ? 'alacran-mutado' : r < 0.85 ? 'lagartija' : 'pajaro';
+    if (bioma === 'tundra') return r < (this.noche ? 0.4 : 0.2) ? 'lobo-blanco' : r < (this.noche ? 0.55 : 0.32) ? 'oso-polar' : r < 0.85 ? 'pinguino' : 'conejo';
+    if (bioma === 'muerto') return r < 0.38 ? 'zombi' : r < 0.62 ? 'esqueleto-fuego' : r < 0.88 ? 'gelatina-lava' : 'murcielago';
     if (this.noche && Math.random() < 0.3) return 'murcielago';
     if (this.noche && (terreno === TERRENO.BOSQUE || terreno === TERRENO.PASTO) && Math.random() < 0.18) return 'sapo';
     if (terreno === TERRENO.BOSQUE) return r < 0.5 ? 'hongo' : r < 0.7 ? 'lobo' : r < 0.85 ? 'pajaro' : 'conejo';
@@ -368,7 +374,7 @@ export class Fauna {
           if (d <= def.alcance + RADIO_JUGADOR) {
             if (ahora >= b.proximoAtaque) {
               b.proximoAtaque = ahora + def.espera;
-              this.sala.herirJugador(obj.sid, def.dano, b.id);
+              if (this.sala.herirJugador(obj.sid, def.dano, b.id) && def.veneno) this.sala.envenenar(obj.sid, def.veneno);
             }
             continue;
           }

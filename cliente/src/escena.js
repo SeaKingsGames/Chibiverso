@@ -6,7 +6,7 @@ import {
 import {
   TILE, CHUNK, MUNDO, VELOCIDAD, ALCANCE, ESPERA_GOLPE, CLASES, ITEMS, ESTRUCTURAS, INTERIOR,
   CRIATURAS, VELOCIDAD_PROYECTIL, esDeNoche, oscuridad, RECURSOS, TERRENO, PLANTAS, PESCA, VELOCIDAD_BARCA, BARCOS,
-  DASH, COMBO, CRIAS,
+  DASH, COMBO, CRIAS, BIOMAS,
 } from '../../compartido/reglas.js';
 import { crearSangre } from './sangre.js';
 import { pintarChunk, LADO_CHUNK } from './terreno.js';
@@ -19,12 +19,18 @@ import { dibujarFondo, dibujarCamarote } from './fondo.js';
 const ORIGEN_OBJ = 92 / 110;      // base de rocas, arbustos y tocones
 const CHUNKS_POR_LADO = MUNDO / CHUNK;
 // color de los ojos que brillan en la oscuridad
-const COLOR_OJOS = { sapo: '#d4ff5a', lobo: '#ffe066', esqueleto: '#ff3b3b', golem: '#9ff2ff', 'rey-cristal': '#d9a8ff', murcielago: '#ff5a5a', hongo: '#ffb35c', gelatina: '#a6ff8a', cangrejo: '#ff9a5a', perro: '#ff8a3b' };
+const COLOR_OJOS = { alacran: '#ffb020', 'alacran-mutado': '#ff3b3b', 'oso-polar': '#7fd0ff', 'lobo-blanco': '#7fd0ff', zombi: '#c6ff4d', 'esqueleto-fuego': '#ffb020', 'gelatina-lava': '#ffd34d', sapo: '#d4ff5a', lobo: '#ffe066', esqueleto: '#ff3b3b', golem: '#9ff2ff', 'rey-cristal': '#d9a8ff', murcielago: '#ff5a5a', hongo: '#ffb35c', gelatina: '#a6ff8a', cangrejo: '#ff9a5a', perro: '#ff8a3b' };
 
-const ALTO_RECURSO = { arbol: 118, roca: 46, arbusto: 48, 'veta-carbon': 46, 'veta-hierro': 46, 'veta-oro': 46, 'veta-cristal': 50 };
+const ALTO_RECURSO = {
+  arbol: 118, roca: 46, arbusto: 48, 'veta-carbon': 46, 'veta-hierro': 46, 'veta-oro': 46, 'veta-cristal': 50,
+  cactus: 56, 'arbusto-seco': 40, 'pino-nevado': 118, 'roca-nevada': 46, 'arbol-muerto': 112, 'roca-volcanica': 46,
+};
+const ARBOLES = new Set(['arbol', 'pino-nevado', 'arbol-muerto']);   // dibujo alto y dejan tocón
+// avisos al entrar a cada bioma
+const AVISO_BIOMA = { desierto: 'De día da mucha sed', tundra: 'Hace frío: lleva abrigo o haz una fogata', muerto: 'Cuidado: la lava quema', pradera: '' };
 const ORIGEN_ESTRUCTURA = {   // base de cada dibujo
   casa: 136 / 140, cofre: 60 / 64, horno: 60 / 64, cama: 124 / 128,
-  'muro-madera': 52 / 56, 'muro-piedra': 52 / 56, cerca: 52 / 56, camino: 1, maceta: 60 / 64, mesa: 60 / 64, banca: 60 / 64,
+  'muro-madera': 52 / 56, 'muro-piedra': 52 / 56, cerca: 52 / 56, camino: 1, maceta: 60 / 64, mesa: 60 / 64, banca: 60 / 64, fogata: 60 / 64,
 };
 const ETIQUETA = {
   beber: 'Beber', entrar: 'Entrar', salir: 'Salir', abrir: 'Abrir', atacar: 'Atacar', excavar: 'Excavar', mar: 'Agua salada', olvidado: 'Abrir',
@@ -55,6 +61,9 @@ export class Juego extends Phaser.Scene {
     for (const b of [...Object.keys(CRIATURAS), 'murcielago-2', 'pajaro-2']) this.load.svg(`bicho-${b}`, `/arte/criaturas/${b}.svg`, { width: 180, height: 165 });
     for (const e of ['flecha', 'magia', 'frasco']) this.load.svg(`efecto-${e}`, `/arte/efectos/${e}.svg`, { width: 48, height: 48 });
     this.load.svg('arbol', '/arte/objetos/arbol.svg', { width: 288, height: 366 });
+    for (const o of ['pino-nevado', 'arbol-muerto']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 288, height: 366 });
+    for (const o of ['cactus', 'arbusto-seco', 'roca-nevada', 'roca-volcanica']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 180, height: 165 });
+    this.load.svg('fogata', '/arte/objetos/fogata.svg', { width: 96, height: 96 });
     for (const o of ['roca', 'arbusto', 'tocon', 'veta-carbon', 'veta-hierro']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 180, height: 165 });
     for (const o of ['horno', 'cofre-viejo', 'cofre-viejo-abierto']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 96 });
     this.load.svg('cueva', '/arte/objetos/cueva.svg', { width: 288, height: 264 });
@@ -75,7 +84,8 @@ export class Juego extends Phaser.Scene {
   }
 
   create() {
-    this.mundo = crearMundo(this.sala.state.semilla);
+    this.mundo = crearMundo(this.sala.state.semilla, { biomas: !!this.sala.state.biomas });
+    this.biomaVisto = null; this.relojBioma = 0;
     this.chunks = new Map();
     this.recursos = new Map();
     this.drops = new Map();
@@ -168,7 +178,7 @@ export class Juego extends Phaser.Scene {
     if (typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined') return;
     try {
       this.trabajador = new Worker(new URL('./trabajador-terreno.js', import.meta.url), { type: 'module' });
-      this.trabajador.postMessage({ tipo: 'semilla', semilla: this.mundo.semilla });
+      this.trabajador.postMessage({ tipo: 'semilla', semilla: this.mundo.semilla, biomas: this.mundo.biomas });
       if (this.cambiosSuelo.size) this.trabajador.postMessage({ tipo: 'suelo', cambios: [...this.cambiosSuelo.values()] });
       this.trabajador.onmessage = ({ data }) => this.chunkListo(data.cx, data.cy, data.bmp);
       this.trabajador.onerror = () => {   // si falla, se pintan aquí los que quedaron pendientes
@@ -328,7 +338,7 @@ export class Juego extends Phaser.Scene {
       const r = this.recursos.get(id);
       if (r) { this.sacudir(r); this.barraVida(r, vida, max); }
       if (quien !== sala.sessionId) this.jugadores.get(quien)?.golpear(herramienta);
-      else this.sonido?.efecto(r?.rec.tipo === 'arbol' ? 'madera' : r?.rec.tipo === 'arbusto' ? 'golpe' : 'piedra');
+      else this.sonido?.efecto(RECURSOS[r?.rec.tipo]?.herramienta === 'arbol' || r?.rec.tipo === 'arbusto-seco' ? 'madera' : RECURSOS[r?.rec.tipo]?.herramienta === 'roca' || !r ? 'piedra' : 'golpe');
     });
     sala.onMessage('crafteado', ({ item, n }) => {
       this.sonido?.efecto('craftear');
@@ -386,6 +396,7 @@ export class Juego extends Phaser.Scene {
       this.polvo(pj.x, pj.y);
     });
     sala.onMessage('acido', (m) => this.lanzarAcido(m));
+    sala.onMessage('efectos', ({ lista }) => this.hud.efectos(lista));
     sala.onMessage('esquivo', ({ a }) => {
       const pj = this.jugadores.get(a);
       if (!pj) return;
@@ -522,7 +533,32 @@ export class Juego extends Phaser.Scene {
         else { vistos.add('falsos'); this.ponerOjos('falsos', (f.x - cam.worldView.x) * z, (f.y - cam.worldView.y) * z, z, '#ffe27a', Math.min(1, (f.hasta - ahora) / 500)); }
       }
     }
+    // las fogatas alumbran de noche
+    if (this.local && luz && luz.osc > 0.3 && !luz.enCasa && !luz.zona) {
+      const cam = this.cameras.main, z = cam.zoom / this.dpr;
+      for (const [id, s] of this.estructuras) {
+        if (s.tipo !== 'fogata') continue;
+        const x = (s.tx + 0.5) * TILE, y = (s.ty + 0.5) * TILE;
+        if (Math.abs(x - this.local.x) > 700 || Math.abs(y - this.local.y) > 500) continue;
+        vistos.add('f' + id);
+        this.ponerLuz('f' + id, (x - cam.worldView.x) * z, (y - cam.worldView.y) * z, z, luz.osc);
+      }
+    }
     for (const [id, el] of this.ojosVistos) if (!vistos.has(id)) { el.remove(); this.ojosVistos.delete(id); }
+  }
+
+  ponerLuz(id, x, y, z, osc) {
+    let el = this.ojosVistos.get(id);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'luz-fuego';
+      this.capaOjos.appendChild(el);
+      this.ojosVistos.set(id, el);
+    }
+    const r = Math.round(120 * z);
+    el.style.width = el.style.height = `${r * 2}px`;
+    el.style.opacity = Math.min(1, osc * 1.1).toFixed(2);
+    el.style.transform = `translate(${Math.round(x - r)}px, ${Math.round(y - r)}px)`;
   }
 
   ponerOjos(id, x, y, z, color, opacidad) {
@@ -553,6 +589,19 @@ export class Juego extends Phaser.Scene {
     } else if (!luz.zona && luz.osc > 0.4) {
       this.sonido?.efecto(['ulular', 'aullido', 'crujido', 'cuervo', 'ulular'][Math.floor(Math.random() * 5)]);
     }
+  }
+
+  // Al cruzar a otro bioma, su nombre y su regla.
+  revisarBioma(dt) {
+    if (!this.mundo.biomas || this.dentro !== null) return;
+    this.relojBioma -= dt;
+    if (this.relojBioma > 0) return;
+    this.relojBioma = 500;
+    const b = this.mundo.bioma(Math.floor(this.local.x / TILE), Math.floor(this.local.y / TILE));
+    if (b === this.biomaVisto) return;
+    const primero = this.biomaVisto === null;
+    this.biomaVisto = b;
+    if (!primero || b !== 'pradera') this.hud.aviso(`${BIOMAS[b].nombre}${AVISO_BIOMA[b] ? ` · ${AVISO_BIOMA[b]}` : ''}`, 3600);
   }
 
   // Vida muy baja: pantalla roja que late, colores apagados y el corazón se oye.
@@ -652,6 +701,7 @@ export class Juego extends Phaser.Scene {
       const o = origenInterior(e.lugar);
       extras.push(this.add.image(o.x, o.y, 'interior').setOrigin(0).setDepth(-1e6));
     }
+    if (e.tipo === 'fogata') this.tweens.add({ targets: img, scaleY: ESCALA * 1.06, scaleX: ESCALA * 0.97, duration: 180, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.estructuras.set(id, { tipo: e.tipo, tx: e.tx, ty: e.ty, lugar: e.lugar, dueno: e.dueno, img, extras });
     if (this.colocando) this.actualizarColocar();
   }
@@ -1165,7 +1215,7 @@ export class Juego extends Phaser.Scene {
 
   // ---------- recursos ----------
   crearRecurso(rec) {
-    const arbol = rec.tipo === 'arbol';
+    const arbol = ARBOLES.has(rec.tipo);
     const img = this.add.image(rec.x, rec.y, rec.tipo).setOrigin(0.5, arbol ? ORIGEN_Y : ORIGEN_OBJ).setScale(ESCALA).setDepth(rec.y);
     const tocon = arbol ? this.add.image(rec.x, rec.y, 'tocon').setOrigin(0.5, ORIGEN_OBJ).setScale(ESCALA).setDepth(rec.y - 1) : null;
     const r = { rec, img, tocon };
@@ -1610,6 +1660,7 @@ export class Juego extends Phaser.Scene {
       // con el botón apretado sigues pegando (el combo pone el ritmo)
       if (this.controles.presionada && this.objetivo?.tipo === 'atacar') this.accion();
       this.revisarCritico(dt);
+      this.revisarBioma(dt);
       this.envio += dt;
       const u = this.ultimoEnvio;
       if (this.envio >= 50 && (!u || u.x !== yo.x || u.y !== yo.y || u.dir !== yo.dir || u.mov !== yo.mov)) {

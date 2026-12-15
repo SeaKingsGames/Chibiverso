@@ -20,6 +20,10 @@ const DESCRIPCION = {
   cana: 'Equípala junto al agua y toca Pescar; cuando pique, jala rápido.',
   cama: 'Duerme en ella para despertar ahí si te desmayas.',
   pluma: 'Pluma de pajarito.',
+  cactus: 'Quita un poco la sed. Para sacarla sin espinarte, usa hacha.',
+  aguijon: 'Aguijón de alacrán.',
+  abrigo: 'Tenlo en la mochila: en la tundra no te da frío.',
+  fogata: 'Calienta (adiós frío en la tundra) y alumbra de noche.',
   'muro-madera': 'Muro de 1 casilla. Al colocar puedes poner uno tras otro.',
   'muro-piedra': 'Muro de 1 casilla. Al colocar puedes poner uno tras otro.',
   cerca: 'Para corrales y jardines. Se pone una tras otra.',
@@ -291,6 +295,12 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
       const h = Math.floor(minutos / 60), m = Math.floor(minutos % 60 / 10) * 10;
       reloj.textContent = `${noche ? '🌙' : '☀️'} ${h}:${String(m).padStart(2, '0')}`;
       reloj.classList.toggle('noche', noche);
+    },
+    // calor, frío, lava, veneno: lo que te está pasando por el lugar
+    efectos(lista) {
+      const NOMBRES = { calor: '🔥 Calor', frio: '❄️ Frío', lava: '🌋 Te quemas', veneno: '☠️ Veneno' };
+      const caja = $('#efectos-hud');
+      caja.replaceChildren(...lista.map((e) => { const s = document.createElement('span'); s.className = e; s.textContent = NOMBRES[e] ?? e; return s; }));
     },
     jefe(vida, max) {
       const el = $('#barra-jefe');
