@@ -19,7 +19,7 @@ import { dibujarFondo, dibujarCamarote } from './fondo.js';
 const ORIGEN_OBJ = 92 / 110;      // base de rocas, arbustos y tocones
 const CHUNKS_POR_LADO = MUNDO / CHUNK;
 // color de los ojos que brillan en la oscuridad
-const COLOR_OJOS = { lobo: '#ffe066', esqueleto: '#ff3b3b', golem: '#9ff2ff', 'rey-cristal': '#d9a8ff', murcielago: '#ff5a5a', hongo: '#ffb35c', gelatina: '#a6ff8a', cangrejo: '#ff9a5a', perro: '#ff8a3b' };
+const COLOR_OJOS = { sapo: '#d4ff5a', lobo: '#ffe066', esqueleto: '#ff3b3b', golem: '#9ff2ff', 'rey-cristal': '#d9a8ff', murcielago: '#ff5a5a', hongo: '#ffb35c', gelatina: '#a6ff8a', cangrejo: '#ff9a5a', perro: '#ff8a3b' };
 
 const ALTO_RECURSO = { arbol: 118, roca: 46, arbusto: 48, 'veta-carbon': 46, 'veta-hierro': 46, 'veta-oro': 46, 'veta-cristal': 50 };
 const ORIGEN_ESTRUCTURA = {   // base de cada dibujo
@@ -385,6 +385,7 @@ export class Juego extends Phaser.Scene {
       for (let i = 0; i < 3; i++) this.time.delayedCall(i * 45, () => pj.estela());
       this.polvo(pj.x, pj.y);
     });
+    sala.onMessage('acido', (m) => this.lanzarAcido(m));
     sala.onMessage('esquivo', ({ a }) => {
       const pj = this.jugadores.get(a);
       if (!pj) return;
@@ -393,7 +394,7 @@ export class Juego extends Phaser.Scene {
     });
     sala.onMessage('miedo', ({ texto }) => {
       this.hud.aviso(texto, 4200);
-      this.sonido?.efecto('grunido');
+      this.sonido?.efecto('tension');
     });
     sala.onMessage('disparo', ({ quien, id, proyectil }) => {
       const pj = this.jugadores.get(quien), b = this.bichos.get(id);
@@ -544,12 +545,13 @@ export class Juego extends Phaser.Scene {
   // Sonidos que no sabes de dónde vienen: de noche afuera y siempre en las cuevas.
   ambiente() {
     const ahora = performance.now(), luz = this.luz;
+    this.sonido?.grillos(!!luz && !luz.zona && !luz.enCasa && luz.osc > 0.3);
     if (ahora < this.proximoAmbiente || !luz || luz.enCasa) return;
     this.proximoAmbiente = ahora + 16000 + Math.random() * 26000;
     if (luz.zona === 'c' || luz.zona === 'p' || luz.zona === 'a') {
       this.sonido?.efecto(['goteo', 'goteo', 'susurro', 'crujido'][Math.floor(Math.random() * 4)]);
     } else if (!luz.zona && luz.osc > 0.4) {
-      this.sonido?.efecto(['ulular', 'aullido', 'crujido', 'ulular'][Math.floor(Math.random() * 4)]);
+      this.sonido?.efecto(['ulular', 'aullido', 'crujido', 'cuervo', 'ulular'][Math.floor(Math.random() * 5)]);
     }
   }
 
@@ -561,6 +563,45 @@ export class Juego extends Phaser.Scene {
     if (!critico) return;
     this.relojLatido -= dt;
     if (this.relojLatido <= 0) { this.relojLatido = 950; this.sonido?.efecto('latido'); }
+  }
+
+  // Ácido del sapo: marca verde donde va a caer, un globo que vuela en arco y un charco que burbujea.
+  lanzarAcido({ id, x0, y0, x1, y1, t }) {
+    const b = this.bichos.get(id);
+    b?.escupir();
+    if (this.local && Math.hypot(x0 - this.local.x, y0 - this.local.y) < 500) this.sonido?.efecto('escupe');
+    const charco = CRIATURAS.sapo.charco, radio = CRIATURAS.sapo.escupe.radio;
+    const marca = this.add.ellipse(x1, y1, radio * 2, radio * 1.2).setStrokeStyle(3, 0xa6ff4d, 0.9).setFillStyle(0xa6ff4d, 0.12).setDepth(-1e5 + 4);
+    this.tweens.add({ targets: marca, scale: 0.7, yoyo: true, repeat: -1, duration: 220 });
+    const bola = this.add.circle(x0, y0, 6, 0xa6ff4d).setStrokeStyle(3, 0x2b1d2e).setDepth(y0 + 20);
+    const alto = 24 + Math.hypot(x1 - x0, y1 - y0) * 0.18;
+    let gota = 0;
+    this.tweens.addCounter({
+      from: 0, to: 1, duration: t, ease: 'Linear',
+      onUpdate: (tw) => {
+        const k = tw.getValue();
+        bola.setPosition(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k - Math.sin(Math.PI * k) * alto).setDepth(y0 + (y1 - y0) * k + 20);
+        if (++gota % 3 === 0) {   // va goteando
+          const g = this.add.circle(bola.x, bola.y, 2.5, 0xa6ff4d, 0.9).setDepth(bola.depth - 1);
+          this.tweens.add({ targets: g, y: g.y + 10, alpha: 0, duration: 300, onComplete: () => g.destroy() });
+        }
+      },
+      onComplete: () => {
+        bola.destroy(); marca.destroy();
+        if (this.local && Math.hypot(x1 - this.local.x, y1 - this.local.y) < 400) this.sonido?.efecto('acido');
+        this.sangre.salpicar(x1, y1, 4, { tipo: 'sapo', n: 7, fuerza: 0.9 });
+        const ch = this.add.ellipse(x1, y1, charco.radio * 2, charco.radio * 1.2, 0x7fd62e, 0.55).setStrokeStyle(2, 0xa6ff4d, 0.8).setDepth(-1e5 + 4);
+        const burbujas = this.time.addEvent({
+          delay: 180, repeat: Math.floor(charco.dura / 180) - 2,
+          callback: () => {
+            const bx = x1 + (Math.random() - 0.5) * charco.radio * 1.4, by = y1 + (Math.random() - 0.5) * charco.radio * 0.7;
+            const bu = this.add.circle(bx, by, 1.5 + Math.random() * 2.5).setStrokeStyle(1.5, 0xd4ff5a, 0.9).setDepth(-1e5 + 5);
+            this.tweens.add({ targets: bu, y: by - 6, scale: 1.6, alpha: 0, duration: 420, onComplete: () => bu.destroy() });
+          },
+        });
+        this.tweens.add({ targets: ch, alpha: 0, delay: charco.dura - 700, duration: 700, onComplete: () => { burbujas.remove(); ch.destroy(); } });
+      },
+    });
   }
 
   // Dash: avanza rápido hacia donde caminas (o hacia donde miras), con siluetas atrás.

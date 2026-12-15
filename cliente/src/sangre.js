@@ -13,6 +13,7 @@ const MATERIAL = {
   medusa: { color: 0xc58cff, oscuro: 0x8a55c9, mancha: true },
   hongo: { color: 0xffb35c, oscuro: 0xd9742b, mancha: false },
   murcielago: SANGRE,
+  sapo: { color: 0xa6ff4d, oscuro: 0x5d9a1f, mancha: true },
 };
 const NEUTRO = { color: 0xfff8ec, oscuro: 0xffe27a, mancha: false };
 const MAX_MANCHAS = 140;

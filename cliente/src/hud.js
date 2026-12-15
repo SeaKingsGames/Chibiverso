@@ -19,6 +19,7 @@ const DESCRIPCION = {
   tijeras: 'Equípalas para trasquilar ovejas: la lana les vuelve a crecer.',
   cana: 'Equípala junto al agua y toca Pescar; cuando pique, jala rápido.',
   cama: 'Duerme en ella para despertar ahí si te desmayas.',
+  pluma: 'Pluma de pajarito.',
   'muro-madera': 'Muro de 1 casilla. Al colocar puedes poner uno tras otro.',
   'muro-piedra': 'Muro de 1 casilla. Al colocar puedes poner uno tras otro.',
   cerca: 'Para corrales y jardines. Se pone una tras otra.',

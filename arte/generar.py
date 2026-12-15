@@ -891,6 +891,28 @@ def construccion_y_profundidades():
                                      '<path d="M24,14 C32,10 42,9 50,10" stroke="#fff6c2" stroke-width="2.5" fill="none"/>'))
 
 
+
+def sapo_y_pluma():
+    """Sapo ácido (escupe ácido desde lejos) y la pluma de los pajaritos."""
+    piel, panza, verde = "#6b5a8e", "#d8cfa0", "#a6ff4d"
+    sapo = (el(34, 88, 15, 8, piel, SW2) +                                   # pata de atrás
+            pa("M18,92 C12,70 30,50 56,48 C80,46 104,58 106,80 C107,88 104,92 98,92 Z", piel) +
+            el(92, 80, 11, 7, panza, 0) +                                     # buche
+            "".join(ci(x, y, r, verde, 0, 'opacity=".9"') for x, y, r in ((36, 66, 4), (48, 58, 3), (30, 78, 3), (58, 66, 2.5), (44, 74, 2))) +
+            ci(68, 46, 11, piel) + ci(90, 50, 11, piel) +                     # ojos saltones
+            ci(68, 46, 7, "#d4ff5a", 0) + ci(90, 50, 7, "#d4ff5a", 0) +
+            el(69, 46, 1.8, 5.5, OL, 0) + el(91, 50, 1.8, 5.5, OL, 0) +       # pupila de rendija
+            f'<path d="M72,71 Q88,76 105,70" stroke="{OL}" stroke-width="3.5" fill="none" stroke-linecap="round"/>' +
+            pa("M97,73 C96,78 95,83 98,86 C101,83 100,78 99,73 Z", verde, 2.5) +   # gota de ácido
+            el(84, 91, 8, 4.5, piel, SW2) + el(66, 91, 8, 4.5, piel, SW2))
+    write("criaturas/sapo.svg", wrap(VO, sapo))
+    pluma = (pa("M50,8 C30,14 18,30 16,50 L22,52 C30,40 40,26 50,8 Z", "#e9f6ff", 3.5) +
+             pa("M50,8 C46,24 36,40 22,52 L26,56 C40,44 50,28 50,8 Z", "#bfe6ff", 3.5) +
+             f'<path d="M50,8 C40,28 28,44 12,58" stroke="{OL}" stroke-width="3.5" fill="none" stroke-linecap="round"/>' +
+             '<path d="M30,30 L24,28 M26,38 L20,37 M38,34 L42,38 M34,42 L38,46" stroke="#8fb8d8" stroke-width="2"/>')
+    write("items/pluma.svg", wrap(VI, pluma))
+
+
 def icono_app(personaje):
     """Ícono de la app instalable: el Guerrero sobre pasto. Saca PNG si hay rsvg-convert."""
     import shutil, subprocess
@@ -911,7 +933,7 @@ def icono_app(personaje):
 
 if __name__ == "__main__":
     pieces = [guerrero(), sanadora(), mago(), arquero(), cientifica(), arbol()]
-    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); construccion_y_profundidades(); icono_app(pieces[0])
+    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); construccion_y_profundidades(); sapo_y_pluma(); icono_app(pieces[0])
     # hoja de prueba con todo junto (no se publica)
     inner = ""
     for i, p in enumerate(pieces):
@@ -930,10 +952,10 @@ if __name__ == "__main__":
     for i, rel in enumerate(["criaturas/conejo.svg", "criaturas/gelatina.svg", "criaturas/hongo.svg", "criaturas/murcielago.svg", "criaturas/murcielago-2.svg"]):
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="120" height="110" ', 1)
         extra += f'<g transform="translate({i * 130},400)">{c}</g>'
-    for i, rel in enumerate(["objetos/muro-madera.svg", "objetos/muro-piedra.svg", "objetos/cerca.svg", "objetos/camino.svg", "objetos/maceta.svg", "objetos/mesa.svg", "objetos/banca.svg", "objetos/altar.svg", "objetos/escalera.svg", "objetos/veta-oro.svg", "objetos/veta-cristal.svg", "criaturas/golem.svg", "criaturas/rey-cristal.svg"]):
+    for i, rel in enumerate(["objetos/muro-madera.svg", "objetos/muro-piedra.svg", "objetos/cerca.svg", "objetos/camino.svg", "objetos/maceta.svg", "objetos/mesa.svg", "objetos/banca.svg", "objetos/altar.svg", "objetos/escalera.svg", "objetos/veta-oro.svg", "objetos/veta-cristal.svg", "criaturas/golem.svg", "criaturas/rey-cristal.svg", "criaturas/sapo.svg"]):
         c = open(os.path.join(OUT, rel)).read().replace("<svg ", '<svg width="90" height="90" ', 1)
         extra += f'<g transform="translate({i * 96},1240)">{c}</g>'
-    for i, rel in enumerate(["oro", "lingote-oro", "cristal", "fragmento", "corazon-cristal", "gema-rey", "amuleto", "pico-oro", "muro-madera", "cerca", "camino", "maceta", "mesa", "banca"]):
+    for i, rel in enumerate(["oro", "lingote-oro", "cristal", "fragmento", "corazon-cristal", "gema-rey", "amuleto", "pico-oro", "muro-madera", "cerca", "camino", "maceta", "mesa", "banca", "pluma"]):
         c = open(os.path.join(OUT, f"items/{rel}.svg")).read().replace("<svg ", '<svg width="64" height="64" ', 1)
         extra += f'<g transform="translate({i * 72},1340)">{c}</g>'
     for i, rel in enumerate(["criaturas/perro.svg", "criaturas/gato.svg", "criaturas/pajaro.svg", "criaturas/pajaro-2.svg", "criaturas/pececito.svg", "criaturas/lobo.svg", "criaturas/esqueleto.svg", "criaturas/tiburon.svg", "criaturas/cangrejo.svg", "criaturas/medusa.svg"]):

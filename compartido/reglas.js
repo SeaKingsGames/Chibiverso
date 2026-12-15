@@ -41,7 +41,7 @@ export const VELOCIDAD_PROYECTIL = 560;   // px por segundo
 export const ITEMS = {
   madera: { nombre: 'Madera', pila: 64 },
   piedra: { nombre: 'Piedra', pila: 64 },
-  baya:   { nombre: 'Baya',   pila: 64, comida: 12, agua: 3 },
+  baya:   { nombre: 'Baya',   pila: 64, comida: 8, agua: 2 },
   jugo:   { nombre: 'Jugo de bayas', pila: 16, comida: 6, agua: 18 },
   arena:  { nombre: 'Arena', pila: 64 },
   tierra: { nombre: 'Tierra', pila: 64 },
@@ -50,10 +50,10 @@ export const ITEMS = {
   lingote: { nombre: 'Lingote de hierro', pila: 32 },
   vidrio: { nombre: 'Vidrio', pila: 32 },
   botella: { nombre: 'Botella vacía', pila: 10, llenar: true },
-  'botella-agua': { nombre: 'Botella de agua', pila: 10, agua: 35, vacia: 'botella' },
+  'botella-agua': { nombre: 'Botella de agua', pila: 10, agua: 30, vacia: 'botella' },
   'botella-salada': { nombre: 'Agua de mar', pila: 10, salada: true },
   cloro:  { nombre: 'Cloro', pila: 20 },
-  'carne-asada': { nombre: 'Carne asada', pila: 32, comida: 40 },
+  'carne-asada': { nombre: 'Carne asada', pila: 32, comida: 36 },
   antorcha: { nombre: 'Antorcha', pila: 10, herramienta: 'luz', luz: true },
   pala:   { nombre: 'Pala de piedra', pila: 1, herramienta: 'suelo', dano: 2, extra: 1, usos: 50 },
   'pico-hierro': { nombre: 'Pico de hierro', pila: 1, herramienta: 'roca', dano: 3, extra: 1, usos: 120 },
@@ -65,7 +65,7 @@ export const ITEMS = {
   semillas: { nombre: 'Semillas', pila: 64, planta: 'trigo' },
   brote:  { nombre: 'Brote de árbol', pila: 16, planta: 'arbolito' },
   trigo:  { nombre: 'Trigo', pila: 64 },
-  pan:    { nombre: 'Pan', pila: 32, comida: 35 },
+  pan:    { nombre: 'Pan', pila: 32, comida: 30 },
   cana:   { nombre: 'Caña de pescar', pila: 1, herramienta: 'pesca', usos: 80 },
   pez:    { nombre: 'Pez de lago', pila: 32, comida: 10, agua: 2 },
   'pez-mar': { nombre: 'Pez de mar', pila: 32, comida: 12 },
@@ -90,7 +90,8 @@ export const ITEMS = {
   'gema-rey': { nombre: 'Gema del Rey', pila: 4 },
   amuleto: { nombre: 'Amuleto del Rey', pila: 1 },
   'pico-oro': { nombre: 'Pico de oro', pila: 1, herramienta: 'roca', dano: 4, extra: 2, usos: 200 },
-  carne:  { nombre: 'Carne', pila: 32, comida: 22 },
+  carne:  { nombre: 'Carne', pila: 32, comida: 12 },
+  pluma:  { nombre: 'Pluma', pila: 64 },
   seta:   { nombre: 'Seta', pila: 32, comida: 9, agua: 4 },
   gel:    { nombre: 'Gel', pila: 64 },
   pocion: { nombre: 'Poción de vida', pila: 10, cura: 30 },
@@ -161,17 +162,17 @@ export const RECURSOS = {
   'veta-hierro': { vida: 8, radio: 13, suelta: ['hierro', 1, 2], reaparece: 300, herramienta: 'roca' },
   'veta-oro':    { vida: 10, radio: 13, suelta: ['oro', 1, 2], reaparece: 420, herramienta: 'roca' },
   'veta-cristal': { vida: 12, radio: 13, suelta: ['cristal', 1, 2], reaparece: 480, herramienta: 'roca' },
-  arbusto: { vida: 1, radio: 11, suelta: ['baya', 2, 4], reaparece: 45 },
+  arbusto: { vida: 1, radio: 11, suelta: ['baya', 1, 3], reaparece: 90 },
 };
 
 // Stats: cuánto bajan por segundo y cuánto recupera cada acción.
 export const STATS = {
   max: 100,
-  bajaComida: 0.18,   // ~9 min de llena a vacía
-  bajaAgua: 0.28,     // ~6 min
+  bajaComida: 0.25,   // ~6.5 min de llena a vacía
+  bajaAgua: 0.38,     // ~4.5 min
   danoHambre: 1,      // vida por segundo con comida o agua en 0
-  regenera: 0.5,      // vida por segundo si comida y agua > 60
-  beber: 20,
+  regenera: 0.3,      // vida por segundo si comida y agua > 60
+  beber: 15,
   bajaOxigeno: 1.6,   // bajo el agua: ~1 min de aire
   subeOxigeno: 30,    // afuera se recupera rápido
   danoAhogo: 6,       // vida por segundo sin aire
@@ -186,18 +187,18 @@ export const CRIATURAS = {
   // crias: [mín, máx] de crías con las que aparece · protege: ataca a quien lastime a sus crías
   // mascota: matarla hace que los perros te gruñan · plural: para los avisos
   conejo:     { nombre: 'Conejito', plural: 'conejos', vida: 3, velocidad: 75, huye: true, crias: [1, 3], suelta: [['carne', 1, 2]], escala: 0.85, alto: 30 },
-  gelatina:   { nombre: 'Gelatina', vida: 6, velocidad: 42, agresivo: 'noche', vision: 150, dano: 6, alcance: 24, espera: 1100, suelta: [['gel', 1, 2]], escala: 0.9, alto: 34 },
-  hongo:      { nombre: 'Hongo gruñón', vida: 9, velocidad: 52, agresivo: 'siempre', vision: 125, dano: 9, alcance: 26, espera: 1250, suelta: [['seta', 1, 2], ['gel', 0, 1]], escala: 1, alto: 46 },
+  gelatina:   { nombre: 'Gelatina', vida: 6, velocidad: 42, agresivo: 'noche', vision: 150, dano: 7, alcance: 24, espera: 1100, suelta: [['gel', 1, 2]], escala: 0.9, alto: 34 },
+  hongo:      { nombre: 'Hongo gruñón', vida: 9, velocidad: 52, agresivo: 'siempre', vision: 125, dano: 10, alcance: 26, espera: 1250, suelta: [['seta', 1, 2], ['gel', 0, 1]], escala: 1, alto: 46 },
   oveja:      { nombre: 'Oveja', plural: 'ovejas', vida: 4, velocidad: 46, manso: true, crias: [1, 2], suelta: [['carne', 1, 2], ['lana', 1, 1]], escala: 0.95, alto: 40 },
   'oveja-pelada': { nombre: 'Oveja', plural: 'ovejas', vida: 4, velocidad: 52, manso: true, suelta: [['carne', 1, 2]], escala: 0.9, alto: 34 },
   // mascotas: no dan nada; tú decides. Si le hacen daño a sus crías, defienden.
   perro:      { nombre: 'Perrito', plural: 'perros', vida: 5, velocidad: 72, manso: true, mascota: true, sigue: true, protege: true, crias: [1, 2],
     vision: 170, dano: 4, alcance: 24, espera: 1100, suelta: [], escala: 0.9, alto: 36 },
   gato:       { nombre: 'Gatito', plural: 'gatos', vida: 5, velocidad: 60, manso: true, mascota: true, crias: [1, 2], suelta: [], escala: 0.85, alto: 32 },
-  pajaro:     { nombre: 'Pajarito', plural: 'pájaros', vida: 2, velocidad: 130, huye: true, suelta: [['carne', 0, 1]], escala: 0.7, alto: 26 },
+  pajaro:     { nombre: 'Pajarito', plural: 'pájaros', vida: 2, velocidad: 130, huye: true, suelta: [['pluma', 1, 2]], escala: 0.7, alto: 26 },
   pececito:   { nombre: 'Pececito', plural: 'pececitos', vida: 2, velocidad: 50, manso: true, suelta: [['pez-mar', 0, 1]], escala: 0.7, alto: 30 },
   // los lobos cazan ovejas y conejos; de noche también a ti
-  lobo:       { nombre: 'Lobo', plural: 'lobos', vida: 8, velocidad: 84, agresivo: 'noche', vision: 170, dano: 7, alcance: 26, espera: 1000, caza: ['oveja', 'oveja-pelada', 'conejo'], danoPresa: 3,
+  lobo:       { nombre: 'Lobo', plural: 'lobos', vida: 8, velocidad: 84, agresivo: 'noche', vision: 170, dano: 8, alcance: 26, espera: 1000, caza: ['oveja', 'oveja-pelada', 'conejo'], danoPresa: 3,
     protege: true, crias: [1, 2], suelta: [['carne', 1, 2]], escala: 1, alto: 40 },
   esqueleto:  { nombre: 'Esqueleto', vida: 12, velocidad: 60, agresivo: 'siempre', vision: 190, dano: 12, alcance: 28, espera: 1100, suelta: [['hueso', 1, 2]], escala: 1, alto: 54 },
   // del mar
@@ -208,6 +209,10 @@ export const CRIATURAS = {
   golem:      { nombre: 'Gólem de cristal', vida: 18, velocidad: 40, agresivo: 'siempre', vision: 170, dano: 14, alcance: 30, espera: 1400, suelta: [['fragmento', 1, 1], ['cristal', 0, 1]], escala: 1.1, alto: 62 },
   'rey-cristal': { nombre: 'Rey de Cristal', vida: 140, velocidad: 52, agresivo: 'siempre', vision: 420, dano: 16, alcance: 44, espera: 1500, jefe: true,
     suelta: [['gema-rey', 1, 1], ['lingote-oro', 2, 4], ['cristal', 2, 4]], escala: 2, alto: 120 },
+  // escupe ácido desde lejos: se queda a distancia; el ácido deja un charco que quema
+  sapo:       { nombre: 'Sapo ácido', plural: 'sapos', vida: 7, velocidad: 46, agresivo: 'siempre', vision: 260, dano: 3, alcance: 24, espera: 1200,
+    distancia: [110, 190], escupe: { dano: 9, cada: 2400, vel: 240, radio: 22 }, charco: { dura: 4500, dano: 2, cada: 600, radio: 26 },
+    suelta: [['gel', 1, 2]], escala: 0.95, alto: 40 },
   murcielago: { nombre: 'Murciélago', vida: 4, velocidad: 92, agresivo: 'siempre', vision: 210, dano: 5, alcance: 26, espera: 900, suelta: [['gel', 0, 1]], escala: 0.9, alto: 60, noche: true },
 };
 // Crías: siguen a su mamá y a los `crece` segundos son adultas. vida: parte de la vida del adulto.
@@ -222,7 +227,7 @@ export const COMBO = { ventana: 500, rapido: 0.7, dano: 1.6, empuje: 38, aturde:
 
 // Aparecen alrededor de cada jugador, fuera de la pantalla, y se van cuando nadie está cerca.
 // En casillas. zonaSegura: alrededor del punto de aparición no entran las agresivas.
-export const POBLACION = { radio: 24, cercaMin: 15, cercaMax: 22, lejos: 38, dia: 7, noche: 11, zonaSegura: 10, maximo: 160, cueva: 5, fondo: 7, tiburones: 2 };
+export const POBLACION = { radio: 24, cercaMin: 15, cercaMax: 22, lejos: 38, dia: 7, noche: 13, zonaSegura: 10, maximo: 160, cueva: 5, fondo: 7, tiburones: 2 };
 
 // Excavar el piso donde estás parado. vida: golpes con la mano · suelta: [item, mín, máx]
 // extra: minerales que a veces salen. Al acabarse, la casilla se vuelve del tipo que más

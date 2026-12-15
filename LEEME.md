@@ -87,6 +87,15 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   baba según el bicho. Con 10 de vida o menos: pantalla roja que late, colores apagados, latido y rastro
   de gotas. De noche, los ojos de los bichos peligrosos brillan fuera de tu luz y hay sonidos lejanos.
   La sangre se apaga en Menú → Ajustes (`chibi-sangre`).
+- **Sapo ácido** (`sapo` en `CRIATURAS`): de noche en pasto y bosque, y en cuevas y Profundidades. Se queda
+  a distancia (`distancia`) y escupe ácido hacia donde estás (`escupe`): una marca verde avisa dónde cae;
+  si te mueves o haces dash lo esquivas. Deja un charco que quema mientras estés encima (`charco`).
+- **Dificultad.** Comer y beber rinde menos y baja más rápido (`STATS`, comida de `ITEMS`), los arbustos dan
+  menos bayas y tardan más en volver, la carne cruda llena poco (mejor asarla) y de noche salen más bichos.
+  Los pajaritos sueltan plumas (todavía sin uso).
+- **Grabaciones** (`cliente/public/sonidos/`): golpe, hueso, caída, cuervo, boom, tensión y grillos,
+  recortadas de los efectos genéricos del repo privado Marionetas (`sonidos/efectos`). Si no cargan,
+  suena la versión sintetizada.
 - **Barra y mochila.** El inventario tiene 40 casillas: 0–9 son la barra y 10–39 la mochila. En la barra
   solo va lo que se usa (`vaEnBarra` en `compartido/reglas.js`); lo que recoges va solo a donde toca.
   Los guardados viejos pasan sus materiales a la mochila al entrar.

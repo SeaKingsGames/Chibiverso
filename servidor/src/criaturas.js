@@ -15,6 +15,7 @@ export class Fauna {
     this.bichos = new Map();   // id -> datos que solo ve el servidor
     this.siguiente = 1;
     this.proximaRevision = 0;
+    this.charcos = [];          // charcos de ácido que queman: { x, y, hasta, proximo, def }
   }
 
   get noche() { return esDeNoche(this.sala.state.hora); }
@@ -168,6 +169,7 @@ export class Fauna {
       if (mar && r < (this.noche ? 0.6 : 0.3)) return 'cangrejo';
     }
     if (this.noche && Math.random() < 0.3) return 'murcielago';
+    if (this.noche && (terreno === TERRENO.BOSQUE || terreno === TERRENO.PASTO) && Math.random() < 0.18) return 'sapo';
     if (terreno === TERRENO.BOSQUE) return r < 0.5 ? 'hongo' : r < 0.7 ? 'lobo' : r < 0.85 ? 'pajaro' : 'conejo';
     if (terreno === TERRENO.ARENA) return r < 0.75 ? 'gelatina' : 'pajaro';
     if (terreno === TERRENO.ROCA) return r < 0.4 ? 'hongo' : 'gelatina';
@@ -197,7 +199,7 @@ export class Fauna {
     const pos = this.sala.mundo.pisoCueva(i, cerca, 7, 14);
     if (!pos || afuera.some(({ j }) => Math.hypot(j.x - pos.x, j.y - pos.y) < 6 * T)) return null;
     const r = Math.random();
-    return this.crear(r < 0.35 ? 'murcielago' : r < 0.65 ? 'gelatina' : 'esqueleto', pos.x, pos.y, i);
+    return this.crear(r < 0.3 ? 'murcielago' : r < 0.55 ? 'gelatina' : r < 0.75 ? 'sapo' : 'esqueleto', pos.x, pos.y, i);
   }
 
   // Profundidades y Abismo: esqueletos, murciélagos y, a veces, gólems de cristal.
@@ -205,7 +207,7 @@ export class Fauna {
     const pos = this.sala.mundo.pisoCapa(tipo, i, cerca, 7, 14);
     if (!pos || afuera.some(({ j }) => Math.hypot(j.x - pos.x, j.y - pos.y) < 6 * T)) return null;
     const r = Math.random();
-    const bicho = r < CAPAS[tipo].golem ? 'golem' : r < CAPAS[tipo].golem + 0.45 ? 'esqueleto' : 'murcielago';
+    const bicho = r < CAPAS[tipo].golem ? 'golem' : r < CAPAS[tipo].golem + 0.35 ? 'esqueleto' : r < CAPAS[tipo].golem + 0.55 ? 'sapo' : 'murcielago';
     return this.crear(bicho, pos.x, pos.y, (tipo === 'profundo' ? 'p' : 'a') + i);
   }
 
@@ -288,6 +290,7 @@ export class Fauna {
 
   tick(seg, ahora) {
     if (ahora >= this.proximaRevision) { this.proximaRevision = ahora + 1500; this.revisarPoblacion(); }
+    this.quemar(ahora);
     const afuera = this.jugadoresAfuera();
     const { mundo, state, bloqueadas } = this.sala;
     for (const b of this.bichos.values()) {
@@ -335,6 +338,23 @@ export class Fauna {
         dx = cerca.j.x - b.x; dy = cerca.j.y - b.y; vel *= 0.9; b.destino = null;
       } else if (def.caza && !b.cria && !(agresiva && presaJ && dPresaJ < (def.vision ?? 150)) && this.cazar(b, def, ahora, seg)) {
         continue;
+      } else if (agresiva && def.escupe) {
+        // el sapo se queda a distancia y escupe ácido
+        const obj = presaJ && dPresaJ < def.vision && !this.enZonaSegura(presaJ.j.x, presaJ.j.y) ? presaJ : null;
+        b.objetivo = obj?.sid ?? null;
+        if (obj) {
+          const d = dPresaJ;
+          b.s.dir = obj.j.x >= b.x ? 1 : -1;
+          if (d <= def.alcance + RADIO_JUGADOR && ahora >= b.proximoAtaque) {   // si te le pegas, muerde
+            b.proximoAtaque = ahora + def.espera;
+            this.sala.herirJugador(obj.sid, def.dano, b.id);
+          }
+          if (ahora >= (b.proximoEscupe ?? 0) && d > def.alcance + RADIO_JUGADOR) this.escupir(b, def, obj, ahora);
+          const [cerca1, lejos1] = def.distancia;
+          if (d < cerca1) { dx = b.x - obj.j.x; dy = b.y - obj.j.y; vel *= 0.9; b.destino = null; }
+          else if (d > lejos1) { dx = obj.j.x - b.x; dy = obj.j.y - b.y; b.destino = null; }
+          else continue;   // a buena distancia: se queda quieto
+        }
       } else if (agresiva) {
         // sigue a quien la hizo enojar o al más cercano que vea; en la zona segura nadie te ataca
         const vision = def.vision ?? 150;
@@ -374,6 +394,35 @@ export class Fauna {
       const rx = Math.round(nx), ry = Math.round(ny);
       if (b.s.x !== rx) b.s.x = rx;
       if (b.s.y !== ry) b.s.y = ry;
+    }
+  }
+
+  // Escupe ácido hacia donde estás ahora: si te mueves (o haces dash) lo esquivas.
+  // Al caer, quien esté ahí recibe el daño y queda un charco que quema un rato.
+  escupir(b, def, obj, ahora) {
+    const e = def.escupe;
+    b.proximoEscupe = ahora + e.cada + Math.random() * 600;
+    const x0 = b.x, y0 = b.y - 18, x1 = obj.j.x, y1 = obj.j.y;
+    const t = Math.round((Math.hypot(x1 - x0, y1 - y0) / e.vel) * 1000);
+    this.sala.broadcast('acido', { id: b.id, x0, y0, x1, y1, t });
+    this.sala.clock.setTimeout(() => {
+      this.sala.state.jugadores.forEach((o, sid) => {
+        if (!o.barca && Math.hypot(o.x - x1, o.y - y1) <= e.radio + RADIO_JUGADOR) this.sala.herirJugador(sid, e.dano, null);
+      });
+      this.charcos.push({ x: x1, y: y1, hasta: Date.now() + def.charco.dura, proximo: Date.now() + def.charco.cada, def: def.charco });
+    }, t);
+  }
+
+  // Los charcos de ácido queman a quien esté parado encima.
+  quemar(ahora) {
+    if (!this.charcos.length) return;
+    this.charcos = this.charcos.filter((c) => c.hasta > ahora);
+    for (const c of this.charcos) {
+      if (ahora < c.proximo) continue;
+      c.proximo = ahora + c.def.cada;
+      this.sala.state.jugadores.forEach((o, sid) => {
+        if (!o.barca && Math.hypot(o.x - c.x, o.y - c.y) <= c.def.radio + RADIO_JUGADOR * 0.5) this.sala.herirJugador(sid, c.def.dano, null);
+      });
     }
   }
 

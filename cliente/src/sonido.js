@@ -1,11 +1,15 @@
-// Sonidos y música hechos en el navegador con Web Audio: no hay archivos de audio
-// (nada con derechos de autor) y pesa casi nada. La música cambia de día, de noche
-// y en las cuevas. Se pueden apagar efectos y música por separado.
+// Sonidos y música hechos en el navegador con Web Audio. Unos pocos efectos son
+// grabaciones cortas (public/sonidos, del repo Marionetas); si no han cargado, suena
+// la versión sintetizada. La música cambia de día, de noche y en las cuevas.
+// Se pueden apagar efectos y música por separado.
+const MUESTRAS = ['punch', 'hueso', 'caida', 'cuervo', 'boom', 'tension', 'grillos'];
 export function crearSonido() {
   let ctx = null, sfx = null, mus = null, ruidoBuf = null;
   let efectosOn = localStorage.getItem('chibi-sfx') !== '0';
   let musicaOn = localStorage.getItem('chibi-musica') !== '0';
   let modo = 'dia', proximo = 0, paso = 0, nota = 2, dron = null;
+  const buffers = {};
+  let grillos = null;   // { fuente, ganancia } mientras suenan
 
   function iniciar() {
     if (ctx) { ctx.resume(); return; }
@@ -20,6 +24,11 @@ export function crearSonido() {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     proximo = ctx.currentTime + 0.2;
     setInterval(programar, 30);
+    for (const n of MUESTRAS) {
+      fetch(`/sonidos/${n}.mp3`).then((r) => r.arrayBuffer())
+        .then((datos) => ctx.decodeAudioData(datos, (buf) => { buffers[n] = buf; }, () => {}))
+        .catch(() => {});
+    }
     document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend(); else ctx.resume(); });
   }
 
@@ -50,6 +59,17 @@ export function crearSonido() {
     s.connect(b); b.connect(g); g.connect(sfx);
     s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
   }
+  // Toca una grabación; devuelve false si aún no carga (para usar la sintetizada).
+  function muestra(nombre, { vol = 1, vel = 1, en = 0 } = {}) {
+    const buf = buffers[nombre];
+    if (!buf) return false;
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = buf; s.playbackRate.value = vel; g.gain.value = vol;
+    s.connect(g); g.connect(sfx);
+    s.start(ctx.currentTime + en);
+    return true;
+  }
+  const varia = () => 0.9 + Math.random() * 0.2;
   const arpegio = (fs, sep = 0.07, tipo = 'triangle', vol = 0.22) => fs.forEach((f, i) => tono({ f, dur: 0.16, tipo, vol, en: i * sep }));
 
   const EFECTOS = {
@@ -63,7 +83,7 @@ export function crearSonido() {
     craftear: () => arpegio([523, 659, 784]),
     colocar: () => { tono({ f: 210, f2: 140, dur: 0.14, tipo: 'triangle', vol: 0.4 }); ruido({ dur: 0.1, tipo: 'lowpass', f: 600, vol: 0.3 }); },
     ataque: () => ruido({ dur: 0.13, f: 700, f2: 2600, q: 2, vol: 0.28 }),
-    impacto: () => { tono({ f: 230, f2: 90, dur: 0.1, tipo: 'square', vol: 0.12, filtro: 1400 }); ruido({ dur: 0.05, f: 1200, vol: 0.2 }); },
+    impacto: () => { if (!muestra('punch', { vol: 0.55, vel: varia() })) { tono({ f: 230, f2: 90, dur: 0.1, tipo: 'square', vol: 0.12, filtro: 1400 }); ruido({ dur: 0.05, f: 1200, vol: 0.2 }); } },
     dolor: () => tono({ f: 320, f2: 150, dur: 0.2, tipo: 'sawtooth', vol: 0.15, filtro: 1200 }),
     abrir: () => tono({ f: 330, f2: 460, dur: 0.12, tipo: 'triangle', vol: 0.25 }),
     puerta: () => { tono({ f: 260, dur: 0.07, tipo: 'triangle', vol: 0.25 }); tono({ f: 200, dur: 0.08, tipo: 'triangle', vol: 0.25, en: 0.08 }); },
@@ -75,11 +95,16 @@ export function crearSonido() {
     tesoro: () => arpegio([659, 784, 988, 1319], 0.08, 'triangle', 0.2),
     desmayo: () => tono({ f: 420, f2: 100, dur: 0.7, tipo: 'triangle', vol: 0.3 }),
     retumbo: () => { tono({ f: 90, f2: 38, dur: 0.5, tipo: 'sawtooth', vol: 0.3, filtro: 500 }); ruido({ dur: 0.45, tipo: 'lowpass', f: 420, vol: 0.55 }); },
-    invocar: () => arpegio([392, 370, 349, 311, 262], 0.14, 'sawtooth', 0.12),
+    invocar: () => { muestra('boom', { vol: 0.8 }); arpegio([392, 370, 349, 311, 262], 0.14, 'sawtooth', 0.12); },
     victoria: () => arpegio([523, 659, 784, 1047, 1319], 0.1, 'triangle', 0.22),
     // combate y suspenso
     dash: () => { ruido({ dur: 0.18, f: 400, f2: 2400, q: 0.8, vol: 0.32 }); tono({ f: 180, f2: 90, dur: 0.12, vol: 0.12 }); },
-    fuerte: () => { tono({ f: 140, f2: 55, dur: 0.18, tipo: 'square', vol: 0.18, filtro: 900 }); ruido({ dur: 0.12, tipo: 'lowpass', f: 900, vol: 0.45 }); },
+    fuerte: () => { muestra('hueso', { vol: 0.6, vel: varia() }); muestra('punch', { vol: 0.5, vel: 0.8 }); tono({ f: 140, f2: 55, dur: 0.18, tipo: 'square', vol: 0.14, filtro: 900 }); },
+    escupe: () => { ruido({ dur: 0.16, f: 600, f2: 1800, q: 2, vol: 0.3 }); tono({ f: 240, f2: 420, dur: 0.08, vol: 0.12 }); },
+    acido: () => { ruido({ dur: 0.5, tipo: 'highpass', f: 3000, f2: 6000, vol: 0.18 }); tono({ f: 180, f2: 90, dur: 0.12, vol: 0.18 }); },
+    caida: () => { if (!muestra('caida', { vol: 0.5, vel: varia() })) tono({ f: 120, f2: 60, dur: 0.12, vol: 0.3 }); },
+    cuervo: () => muestra('cuervo', { vol: 0.28, vel: varia() }),
+    tension: () => { if (!muestra('tension', { vol: 0.5 })) tono({ f: 110, f2: 104, dur: 1.2, tipo: 'sawtooth', vol: 0.12, filtro: 600 }); },
     esquivo: () => tono({ f: 900, f2: 1400, dur: 0.09, tipo: 'triangle', vol: 0.12 }),
     latido: () => { tono({ f: 62, f2: 45, dur: 0.14, vol: 0.55, filtro: 220 }); tono({ f: 58, f2: 42, dur: 0.16, vol: 0.4, en: 0.22, filtro: 200 }); },
     gemido: () => [0, 0.32, 0.7].forEach((en, i) => tono({ f: 1250 - i * 90, f2: 760 - i * 60, dur: 0.24, tipo: 'triangle', vol: 0.09, en })),
@@ -138,6 +163,26 @@ export function crearSonido() {
   return {
     iniciar,
     efecto(nombre) { if (ctx && efectosOn) EFECTOS[nombre]?.(); },
+    // grillos de fondo (de noche, afuera); entran y salen suave
+    grillos(prender) {
+      if (!ctx || !!grillos === prender) return;
+      const t = ctx.currentTime;
+      if (prender) {
+        if (!buffers.grillos) return;
+        const fuente = ctx.createBufferSource(), ganancia = ctx.createGain();
+        fuente.buffer = buffers.grillos; fuente.loop = true;
+        ganancia.gain.setValueAtTime(0.0001, t);
+        ganancia.gain.exponentialRampToValueAtTime(0.22, t + 3);
+        fuente.connect(ganancia); ganancia.connect(sfx);
+        fuente.start(t, Math.random() * 8);
+        grillos = { fuente, ganancia };
+      } else {
+        const g = grillos; grillos = null;
+        g.ganancia.gain.setValueAtTime(g.ganancia.gain.value, t);
+        g.ganancia.gain.exponentialRampToValueAtTime(0.0001, t + 2);
+        g.fuente.stop(t + 2.1);
+      }
+    },
     modo(m) {
       if (!ctx || m === modo) return;
       modo = m;

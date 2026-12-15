@@ -71,6 +71,9 @@ export class Bicho {
 
   atacar() { this.lanzar = 1; }
 
+  // el sapo se infla y escupe
+  escupir() { this.inflar = 1; }
+
   herido() {
     this.img.setTint(0xff8080);
     this.escena.time.delayedCall(130, () => this.img.active && this.img.clearTint());
@@ -140,6 +143,14 @@ export class Bicho {
     } else if (this.tipo === 'oveja' || this.tipo === 'oveja-pelada') {   // trotecito y respira
       y = -Math.abs(Math.sin(this.t * 7)) * 3 * this.mov;
       sy = 1 + Math.sin(this.t * 2) * 0.02;
+    } else if (this.tipo === 'sapo') {            // saltos pesados; respira inflando el buche
+      y = -Math.abs(Math.sin(this.t * 6)) * 6 * this.mov;
+      sy = 1 + Math.sin(this.t * 2.2) * 0.03;
+      if (this.inflar > 0) {
+        const k = Math.sin(Math.PI * (1 - this.inflar));
+        sx = 1 + k * 0.16; sy = 1 - k * 0.1;
+        this.inflar = Math.max(0, this.inflar - dt / 380);
+      }
     } else if (this.tipo === 'murcielago') { // vuela y aletea
       this.img.setTexture(Math.floor(this.t * 9) % 2 ? 'bicho-murcielago-2' : 'bicho-murcielago');
       y = -18 + Math.sin(this.t * 3) * 4;
@@ -175,6 +186,7 @@ export class Bicho {
     const mat = escena.sangre?.material(this.tipo);
     if (escena.sangre && mat?.mancha && mat.color !== 0xfff8ec && !this.def.acuatico) {
       escena.sangre.salpicar(this.x, this.y, alto * 0.5, { tipo: this.tipo, n: 10, fuerza: 1.3, charco: 9 + alto * 0.12 });
+      escena.time.delayedCall(220, () => escena.sonido?.efecto('caida'));
       this.sombra.setVisible(false);
       this.marca.setVisible(false);
       this.raiz.setDepth(this.y - 1);
