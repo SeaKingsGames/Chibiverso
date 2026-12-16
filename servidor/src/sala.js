@@ -5,6 +5,11 @@ import { randomUUID } from 'node:crypto';
 import { EstadoMundo, Jugador, Drop, Estructura, Planta } from './estado.js';
 import { Fauna } from './criaturas.js';
 import { planearPueblo, mueblesDeCasa } from './pueblo.js';
+
+// Segundos que se guarda el lugar de quien perdió la conexión.
+const RECONEXION = 40;
+// Código de salida cuando el dueño cambió el código del mundo (los de Colyseus van de 4000 a 4010).
+const CODIGO_CAMBIADO = 4101;
 import { crearMundo, casillasDe, puertaCasa, puertaCapa, xDeCasaVieja, INICIO_ZONAS } from '../../compartido/mundo.js';
 import {
   nuevaIdentidad, verificar, datosDe, mundoPorId, mundosDe, esMiembro, agregarMiembro, crearMundoPrivado, cambiarCodigo, limpiarCodigo, MAX_MUNDOS,
@@ -177,7 +182,11 @@ export class SalaMundo extends Room {
   onJoin(client, opciones = {}) {
     // ¿Ya jugó antes? El token firmado dice quién es.
     let id = verificar(opciones.token);
-    if (id && [...this.privado.values()].some((p) => p.id === id)) throw new Error('ya-conectado');
+    const previo = id && [...this.privado.values()].find((p) => p.id === id);
+    if (previo) {
+      if (!previo.ausente) throw new Error('ya-conectado');
+      previo.reconexion?.reject();   // volvió a entrar por su cuenta: se suelta el lugar que tenía guardado
+    }
     let token = opciones.token;
     if (!id) ({ id, token } = nuevaIdentidad());
     if (this.registro) {   // al mundo privado entra el dueño, quien ya entró antes o quien trae el código de hoy
@@ -235,6 +244,29 @@ export class SalaMundo extends Room {
     if (this.mundo.enProfundo(j.x, j.y) && p.mision === 0) p.mision = 1;
     this.actualizarMision(client, true);
     if (!g) this.guardarJugador(client.sessionId);
+  }
+
+  // Se cortó la conexión sin querer (cambio de red, pantalla bloqueada, señal débil): el jugador se
+  // queda quieto, nadie le hace daño y su lugar se guarda RECONEXION segundos para que vuelva solo.
+  onDrop(client) {
+    const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
+    if (!j || !p) return;
+    p.ausente = true; j.ausente = true; j.mov = false;
+    p.pesca = null;
+    this.guardarJugador(client.sessionId);
+    p.reconexion = this.allowReconnection(client, RECONEXION);
+  }
+
+  // Volvió: se le manda de nuevo lo suyo (por si cambió algo mientras no estaba).
+  onReconnect(client) {
+    const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
+    if (!j || !p) return;
+    p.ausente = false; j.ausente = false; p.reconexion = null;
+    p.presupuesto = 0;
+    this.enviarInventario(client);
+    client.send('saqueados', [...p.saqueados]);
+    client.send('puntos', p.puntos);
+    this.actualizarMision(client, true);
   }
 
   onLeave(client) {
@@ -429,7 +461,7 @@ export class SalaMundo extends Room {
 
   herirJugador(sid, dano, quien) {
     const j = this.state.jugadores.get(sid), p = this.privado.get(sid);
-    if (!j || !p || p.vida <= 0) return;
+    if (!j || !p || p.vida <= 0 || p.ausente) return false;
     if (Date.now() < p.invulnerable) { this.broadcast('esquivo', { a: sid }); return false; }   // lo esquivaste con el dash
     const real = Math.max(1, Math.round(dano * (CLASES[j.clase].defensa ?? 1) * (this.contar(p.inv, 'amuleto') ? AMULETO.defensa : 1)));
     p.vida -= real;
@@ -959,7 +991,7 @@ export class SalaMundo extends Room {
     cambiarCodigo(r.id);
     for (const c of [...this.clients]) {
       const o = this.privado.get(c.sessionId);
-      if (o && o.id !== r.dueno_id) c.leave(4001);
+      if (o && o.id !== r.dueno_id) c.leave(CODIGO_CAMBIADO);
     }
     this.enviarMundos(client);
   }
@@ -1431,7 +1463,7 @@ export class SalaMundo extends Room {
 
     this.state.jugadores.forEach((j, sid) => {
       const p = this.privado.get(sid);
-      if (!p) return;
+      if (!p || p.ausente) return;   // sin conexión: no le baja nada mientras vuelve
       const vel = j.barca ? VELOCIDAD_BARCA : VELOCIDAD;
       p.presupuesto = Math.min(vel * 0.5, p.presupuesto + vel * seg * 1.25);
       // oxígeno: bajo el agua se gasta; sin aire, te ahogas

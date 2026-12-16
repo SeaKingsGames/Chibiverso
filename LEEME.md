@@ -57,6 +57,12 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   de 20 por minuto). Todos los que entran pueden construir. Si el dueño cambia el código, todos salen y
   solo vuelve quien tenga el nuevo. En la pantalla de inicio se elige o se crea el mundo antes de jugar
   (`POST /mundos/mios` y `POST /mundos/crear`, con el mismo freno).
+- **Reconexión.** Si se corta la conexión (cambio de red, pantalla bloqueada), el servidor guarda el
+  lugar `RECONEXION` = 40 s (`onDrop` + `allowReconnection`): el jugador queda quieto, sin daño ni
+  hambre (`ausente`, los demás lo ven transparente) y la librería reconecta sola («Reconectando…»).
+  Si el servidor se reinicia (al actualizarlo) o la reconexión falla, el juego vuelve a entrar solo al
+  mismo mundo durante unos minutos (`volverAEntrar`), sin pasar por el menú. Quien cambia de código saca
+  a los demás con el código 4101 (`CODIGO_CAMBIADO`); 4001 es el de Colyseus al apagarse el servidor.
 - **Esquina de arriba.** Minimapa (`minimapa.js`: 64 × 64 casillas alrededor de ti; en cuevas, capas y
   fondo marino, el plano de la zona) y bolitas de vida, comida, agua y oxígeno (anillo con `--p`). Tocar
   el minimapa abre el mapa grande. Los avisos salen arriba al centro, chicos. El horno junta en un solo

@@ -283,7 +283,7 @@ export class Juego extends Phaser.Scene {
         cb.onChange(j, stats);
         stats();
       } else {
-        cb.onChange(j, () => { p.objetivo.x = j.x; p.objetivo.y = j.y; p.dir = j.dir || 1; p.mov = j.mov; p.ponerEquipo(j.equipo); p.ponerBarca(j.barca); });
+        cb.onChange(j, () => { p.objetivo.x = j.x; p.objetivo.y = j.y; p.dir = j.dir || 1; p.mov = j.mov; p.ponerEquipo(j.equipo); p.ponerBarca(j.barca); p.raiz.setAlpha(j.ausente ? 0.45 : 1); });
       }
       this.hud.jugadores(this.jugadores.size);
     });
@@ -1751,7 +1751,8 @@ export class Juego extends Phaser.Scene {
     const dt = Math.min(dtReal, 50);
     const yo = this.local;
     if (yo) {
-      const v = this.dashando ? { x: 0, y: 0 } : this.controles.leer();
+      // sin conexión (reconectando) te quedas quieto, como te ve el servidor
+      const v = this.dashando || this.sala.reconnection?.isReconnecting ? { x: 0, y: 0 } : this.controles.leer();
       if (this.dashando) this.moverDash(yo, dt);
       else if (v.x || v.y) {
         const paso = (yo.enBarca ? VELOCIDAD_BARCA : VELOCIDAD) * dt / 1000;

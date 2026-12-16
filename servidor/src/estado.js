@@ -14,6 +14,7 @@ export const Jugador = schema({
   equipo: t.string(),   // herramienta en la mano ('' si nada)
   barca: t.boolean(),   // va en barca
   oxigeno: t.uint8(),
+  ausente: t.boolean(),   // se le cortó la conexión: su lugar se guarda un rato
 }, 'Jugador');
 
 export const Planta = schema({

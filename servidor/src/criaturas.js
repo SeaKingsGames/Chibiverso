@@ -147,7 +147,7 @@ export class Fauna {
     const lista = [];
     this.sala.state.jugadores.forEach((j, sid) => {
       const p = this.sala.privado.get(sid);
-      if (p && p.vida > 0 && !this.sala.mundo.enInterior(j.x, j.y)) lista.push({ sid, j });
+      if (p && p.vida > 0 && !p.ausente && !this.sala.mundo.enInterior(j.x, j.y)) lista.push({ sid, j });
     });
     return lista;
   }

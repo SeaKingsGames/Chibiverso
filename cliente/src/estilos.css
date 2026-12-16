@@ -309,3 +309,13 @@ body.bajo-agua #rayos { opacity: 1; }
 #mapa:not([hidden]) .crafteo-caja { animation: mapa-abre .22s ease-out; transform-origin: 8% 8%; }
 @keyframes mapa-abre { from { transform: scale(.25); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #mapa:not([hidden]) .crafteo-caja { animation: none; } }
+
+/* se cortó la conexión: se reintenta solo */
+#reconectando { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(43, 29, 46, .55); pointer-events: auto; }
+#reconectando[hidden] { display: none; }
+#reconectando.solido { background: #2b1d2e; }
+.caja-conexion { display: flex; flex-direction: column; align-items: center; gap: 6px; background: var(--crema); border: 3px solid var(--tinta); border-radius: 18px; padding: 16px 26px; font-family: Fredoka, sans-serif; box-shadow: 0 4px 0 var(--tinta); }
+.caja-conexion b { font-size: 20px; font-weight: 600; }
+.caja-conexion small { font-size: 13px; color: #4a3550; }
+.girando { width: 34px; height: 34px; border-radius: 50%; border: 5px solid #e8dccb; border-top-color: var(--tinta); animation: girar 0.8s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }

@@ -111,9 +111,12 @@ function ponerHorizontal() {
   pedir.catch(() => {}).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
 }
 
-async function jugar() {
-  ponerHorizontal();
-  sonido.iniciar();   // el navegador solo deja sonar después de un toque
+// solo: lo llama la reconexión (sin tocar nada). Devuelve 'ok', 'permiso', 'ocupado' o 'red'.
+async function jugar({ solo = false } = {}) {
+  if (!solo) {
+    ponerHorizontal();
+    sonido.iniciar();   // el navegador solo deja sonar después de un toque
+  }
   const nombre = inputNombre.value.trim();
   localStorage.setItem('chibi-nombre', nombre);
   localStorage.setItem('chibi-clase', clase);
@@ -123,6 +126,10 @@ async function jugar() {
     await document.fonts?.load('600 13px Fredoka').catch(() => {});
     const { sala, callbacks } = await entrar(nombre, clase);
     salaActual = sala;
+    // si se corta la conexión, la librería reintenta sola (el servidor guarda tu lugar 40 s)
+    sala.reconnection.maxRetries = 12;
+    sala.onDrop(() => mostrarConexion('Reconectando…'));
+    sala.onReconnect(() => { ocultarConexion(); hud.aviso('¡De vuelta!'); });
     menu.lugar(mundoElegido());
     sala.onMessage('misMundos', (d) => menu.mundos(d));
     sala.onMessage('mundoCreado', (w) => viajar(w));
@@ -154,13 +161,14 @@ async function jugar() {
       inicio.hidden = false;
       botonJugar.disabled = false;
       if (viajando) { viajando = false; estado.textContent = `Viajando a ${mundoElegido()?.nombre ?? 'el mundo global'}…`; jugar(); return; }
-      if (codigo === 4001) {   // el dueño cambió el código
+      if (codigo === CODIGO_CAMBIADO) {   // el dueño cambió el código
         elegirMundo(null);
         pintarMundoInicio();
         estado.textContent = 'El dueño de ese mundo cambió el código. Pídele el nuevo para volver.';
         return;
       }
-      estado.textContent = 'Se perdió la conexión con el servidor. Vuelve a entrar.';
+      // el servidor se reinició (al actualizarlo) o no se pudo reconectar: se vuelve a entrar solo
+      volverAEntrar();
     });
     inicio.hidden = true;
     document.body.classList.add('jugando');
@@ -168,20 +176,51 @@ async function jugar() {
     if (controles.esTactil) document.getElementById('tactil').hidden = false;
     iniciarPhaser({ sala, callbacks, saqueados, mapa, sonido });
     estado.textContent = '';
+    return 'ok';
   } catch (e) {
     console.error(e);
     const msg = String(e?.message);
+    botonJugar.disabled = false;
     if (msg.includes('sin-permiso') || msg.includes('no-existe')) {
       elegirMundo(null);
       pintarMundoInicio();
       estado.textContent = 'Ese mundo cambió su código o ya no existe. Pide una invitación nueva.';
-    } else {
-      estado.textContent = msg.includes('ya-conectado')
-        ? 'Ya estás jugando en otra pestaña o ventana. Ciérrala para entrar aquí.'
-        : 'No se pudo conectar al servidor. Intenta de nuevo en un momento.';
+      return 'permiso';
     }
-    botonJugar.disabled = false;
+    estado.textContent = msg.includes('ya-conectado')
+      ? 'Ya estás jugando en otra pestaña o ventana. Ciérrala para entrar aquí.'
+      : 'No se pudo conectar al servidor. Intenta de nuevo en un momento.';
+    return msg.includes('ya-conectado') ? 'ocupado' : 'red';
   }
+}
+
+// ---------- conexión ----------
+// Código con el que el servidor saca a quien ya no tiene el código nuevo del mundo.
+const CODIGO_CAMBIADO = 4101;
+const avisoConexion = document.getElementById('reconectando');
+function mostrarConexion(texto) { avisoConexion.querySelector('b').textContent = texto; avisoConexion.hidden = false; }
+function ocultarConexion() { avisoConexion.hidden = true; }
+// Vuelve a entrar al mismo mundo, reintentando unos minutos (lo que tarda el servidor en volver).
+let volviendo = false;
+async function volverAEntrar() {
+  if (volviendo) return;
+  volviendo = true;
+  inicio.hidden = true;   // no se ve el menú de inicio: solo el aviso, encima del juego que se va a cargar
+  avisoConexion.classList.add('solido');
+  mostrarConexion('Reconectando…');
+  const hasta = Date.now() + 3 * 60000;
+  let r = 'red';
+  while (Date.now() < hasta) {
+    r = await jugar({ solo: true });
+    if (r === 'ok' || r === 'permiso') break;
+    await new Promise((ok) => setTimeout(ok, 2500));
+  }
+  volviendo = false;
+  ocultarConexion();
+  avisoConexion.classList.remove('solido');
+  if (r !== 'ok') inicio.hidden = false;
+  if (r === 'ok') hud.aviso('¡De vuelta!');
+  else if (r !== 'permiso') estado.textContent = 'No se pudo volver a conectar. Toca Jugar para intentar de nuevo.';
 }
 
 // ---------- mundos privados ----------
