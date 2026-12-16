@@ -10,6 +10,7 @@ import { entrar, buscarMundo, mundoElegido, elegirMundo, misMundos, crearMundo }
 import { crearMenu } from './menu.js';
 import { crearHud } from './hud.js';
 import { crearMapa } from './mapa.js';
+import { crearTrueque } from './trueque.js';
 import { crearSonido } from './sonido.js';
 import { crearControles } from './controles.js';
 import { Juego } from './escena.js';
@@ -43,6 +44,7 @@ for (const [id, c] of Object.entries(CLASES)) {
 let juego = null;
 // Phaser crea la escena cuando termina de arrancar, así que se busca cada vez.
 const escena = () => juego?.scene.getScene('juego');
+let trueque = null;   // panel de trueque (se crea abajo; el HUD lo refresca al cambiar el inventario)
 const hud = crearHud({
   alUsar: (i) => escena()?.usar(i),
   alCraftear: (receta) => escena()?.craftear(receta),
@@ -55,7 +57,7 @@ const hud = crearHud({
   alRefrescarHorno: () => escena()?.refrescarHorno(),
   alMoverInv: (casilla) => escena()?.sala.send('moverInv', { casilla }),
   alJugadores: (n) => menu.jugadores(n),
-  alInventario: () => menu.inventarioCambio(),
+  alInventario: () => { menu.inventarioCambio(); trueque?.refrescar(); },
 });
 const sonido = crearSonido();
 const menu = crearMenu({
@@ -68,6 +70,11 @@ const menu = crearMenu({
 });
 document.getElementById('mover').addEventListener('click', () => escena()?.moverObjetivo());
 document.getElementById('quitar').addEventListener('click', () => escena()?.quitarObjetivo());
+// trueques con aldeanos: el panel vive todo el juego (las escenas cambian al viajar)
+trueque = crearTrueque({
+  alTrocar: (id, k) => salaActual?.send('trocar', { id, k }),
+  cuantos: (item) => (hud.inventarioActual ?? []).reduce((n, c) => n + (c?.item === item ? c.n : 0), 0),
+});
 const mapa = crearMapa({
   alCrear: (punto) => escena()?.sala.send('crearPunto', punto),
   alBorrar: (id) => escena()?.sala.send('borrarPunto', { id }),
@@ -142,6 +149,9 @@ async function jugar({ solo = false } = {}) {
     const saqueados = new Set();
     sala.onMessage('saqueados', (lista) => { for (const id of lista) saqueados.add(id); });
     sala.onMessage('puntos', (lista) => hud.ponerPuntos(lista));
+    // los sitios (aldeas, puertos, ruinas...): llegan al entrar y cada vez que se funda uno
+    const sitios = [];
+    sala.onMessage('sitios', (lista) => sitios.splice(0, sitios.length, ...lista));
     sala.onMessage('mision', (m) => {
       menu.mision(m);
       if (m.avanzo) sonido.efecto(m.paso === 5 ? 'victoria' : 'tesoro');
@@ -149,6 +159,7 @@ async function jugar({ solo = false } = {}) {
     if (!sala.state?.semilla) await new Promise((ok) => sala.onStateChange.once(ok));
     sala.onLeave((codigo) => {
       salaActual = null;
+      trueque.cerrar();
       juego?.destroy(true);
       juego = null;
       document.body.classList.remove('jugando');
@@ -174,7 +185,7 @@ async function jugar({ solo = false } = {}) {
     document.body.classList.add('jugando');
     hud.mostrar();
     if (controles.esTactil) document.getElementById('tactil').hidden = false;
-    iniciarPhaser({ sala, callbacks, saqueados, mapa, sonido });
+    iniciarPhaser({ sala, callbacks, saqueados, mapa, sonido, sitios, trueque });
     estado.textContent = '';
     return 'ok';
   } catch (e) {

@@ -70,6 +70,13 @@ function abrirBase(archivo) {
       tx INTEGER NOT NULL, ty INTEGER NOT NULL, tipo TEXT NOT NULL, plantada INTEGER NOT NULL,
       PRIMARY KEY (tx, ty)
     );
+    -- sitios especiales fundados (aldeas, pueblos del mar, ruinas, runas...) y regiones ya revisadas
+    CREATE TABLE IF NOT EXISTS sitios (
+      id TEXT PRIMARY KEY, tipo TEXT NOT NULL, nombre TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, datos TEXT NOT NULL DEFAULT '{}'
+    );
+    CREATE TABLE IF NOT EXISTS regiones (
+      rx INTEGER NOT NULL, ry INTEGER NOT NULL, PRIMARY KEY (rx, ry)
+    );
   `);
   return db;
 }
@@ -99,6 +106,10 @@ function almacen(db) {
     ON CONFLICT(tx, ty) DO UPDATE SET tipo = excluded.tipo, plantada = excluded.plantada
   `);
   const borrarPlantaSql = db.prepare('DELETE FROM plantas WHERE tx = ? AND ty = ?');
+  const todosSitios = db.prepare('SELECT * FROM sitios');
+  const escribirSitio = db.prepare('INSERT OR REPLACE INTO sitios (id, tipo, nombre, x, y, datos) VALUES (?, ?, ?, ?, ?, ?)');
+  const todasRegiones = db.prepare('SELECT rx, ry FROM regiones');
+  const escribirRegion = db.prepare('INSERT OR IGNORE INTO regiones (rx, ry) VALUES (?, ?)');
 
   return {
     cargar(id) {
@@ -124,6 +135,16 @@ function almacen(db) {
     cargarPlantas() { return todasPlantas.all(); },
     guardarPlanta(pl) { escribirPlanta.run(pl.tx, pl.ty, pl.tipo, pl.plantada); },
     borrarPlanta(tx, ty) { borrarPlantaSql.run(tx, ty); },
+    cargarSitios() {
+      return todosSitios.all().map((f) => {
+        let datos = {};
+        try { datos = JSON.parse(f.datos); } catch { /* datos dañados: se ignoran */ }
+        return { id: f.id, tipo: f.tipo, nombre: f.nombre, x: f.x, y: f.y, ...datos };
+      });
+    },
+    guardarSitio({ id, tipo, nombre, x, y, ...datos }) { escribirSitio.run(id, tipo, nombre, x, y, JSON.stringify(datos)); },
+    cargarRegiones() { return todasRegiones.all().map((f) => f.rx + ',' + f.ry); },
+    marcarRegion(rx, ry) { escribirRegion.run(rx, ry); },
   };
 }
 

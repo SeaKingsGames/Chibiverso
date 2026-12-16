@@ -1,7 +1,7 @@
 // Mundo generado a partir de una semilla: el servidor y el cliente lo
 // calculan igual, así que el terreno nunca viaja por la red. Solo viajan
 // los cambios (recursos agotados, objetos en el suelo, jugadores).
-import { TILE, MUNDO, TERRENO, RECURSOS, RADIO_JUGADOR, ESTRUCTURAS, INTERIOR, ZONA_SIN_CONSTRUIR, CUEVAS, EXCAVAR, BUCEO, BARCOS, CAPAS, INFINITO } from './reglas.js';
+import { TILE, MUNDO, TERRENO, RECURSOS, RADIO_JUGADOR, ESTRUCTURAS, INTERIOR, ZONA_SIN_CONSTRUIR, CUEVAS, EXCAVAR, BUCEO, BARCOS, CAPAS, INFINITO, MAZMORRA } from './reglas.js';
 
 // Las zonas especiales (interiores de las casas, cuevas, fondo marino, barcos hundidos y las capas
 // hondas) viven fuera del mapa, en columnas: entrar es moverse a su zona (como en Pokémon).
@@ -448,7 +448,7 @@ export function crearMundo(semilla, opciones = {}) {
     if (!cv) {
       for (const [px, py] of puntos) {
         const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
-        if (bloquea(tile(tx, ty))) return false;
+        if (bloquea(tile(tx, ty)) && !pasarelas.has(tx + ',' + ty)) return false;   // sobre un muelle sí se camina
         if (bloqueadas && bloqueadas.has(tx + ',' + ty)) return false;
         if (esFija(tx, ty)) return false;
       }
@@ -471,7 +471,7 @@ export function crearMundo(semilla, opciones = {}) {
     const r = RADIO_JUGADOR + 2;
     for (const [px, py] of [[x - r, y - r * 0.6], [x + r, y - r * 0.6], [x - r, y + r * 0.6], [x + r, y + r * 0.6]]) {
       const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
-      if (!dentro(tx, ty) || !esAgua(tile(tx, ty))) return false;
+      if (!dentro(tx, ty) || !esAgua(tile(tx, ty)) || pasarelas.has(tx + ',' + ty)) return false;   // la barca no pasa por los muelles
     }
     return true;
   }
@@ -638,6 +638,8 @@ export function crearMundo(semilla, opciones = {}) {
   function cueva(i) {
     if (cacheCuevas.has(i)) return cacheCuevas.get(i);
     tope(cacheCuevas);
+    const mazmorra = infinito && esMazmorra(i);
+    if (mazmorra) return cacheCuevas.set(i, mazmorraDe(i)).get(i);
     const { W, H, mid, g, dist, piso } = generarZona(semilla + 9000 + i * 131);
     const o = origenCueva(i), otx = o.x / TILE, oty = o.y / TILE;
     const vecinos = (x, y) => { let c = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) c += 1 - g[(y + b) * W + x + a]; return c; };
@@ -671,6 +673,71 @@ export function crearMundo(semilla, opciones = {}) {
     const c = { i, W, H, mid, g, dist, piso, cofres, vetas, ocupadas, o, bajada };
     cacheCuevas.set(i, c);
     return c;
+  }
+
+  // Mazmorra: cuartos de piedra unidos por pasillos (árbol desde el cuarto de la entrada, abajo al
+  // centro). El tesoro va en el cuarto más lejano; algún otro cuarto tiene un cofre.
+  function generarMazmorra(base) {
+    const W = CUEVAS.ancho, H = CUEVAS.alto, mid = Math.floor(W / 2);
+    const g = new Uint8Array(W * H).fill(1);
+    const cavar = (x0, y0, x1, y1) => {
+      for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++)
+        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) if (x > 0 && y > 0 && x < W - 1 && y < H - 1) g[y * W + x] = 0;
+    };
+    const cuartos = [{ x0: mid - 3, y0: H - 8, x1: mid + 3, y1: H - 3 }];
+    const [nmin, nmax] = MAZMORRA.cuartos;
+    const n = nmin + Math.floor(hash2(base, 1, 0) * (nmax - nmin + 1));
+    for (let k = 0; k < 300 && cuartos.length < n; k++) {
+      const w = 5 + Math.floor(hash2(base, k, 2) * 6), h = 4 + Math.floor(hash2(base, k, 3) * 4);
+      const x0 = 2 + Math.floor(hash2(base, k, 4) * (W - w - 4)), y0 = 2 + Math.floor(hash2(base, k, 5) * (H - h - 11));
+      const r = { x0, y0, x1: x0 + w - 1, y1: y0 + h - 1 };
+      if (cuartos.some((c) => r.x0 - 2 <= c.x1 && r.x1 + 2 >= c.x0 && r.y0 - 2 <= c.y1 && r.y1 + 2 >= c.y0)) continue;
+      cuartos.push(r);
+    }
+    for (const c of cuartos) cavar(c.x0, c.y0, c.x1, c.y1);
+    cavar(mid - 1, H - 3, mid + 1, H - 2);   // salida
+    const centro = (c) => [Math.floor((c.x0 + c.x1) / 2), Math.floor((c.y0 + c.y1) / 2)];
+    const unidos = [cuartos[0]], resto = cuartos.slice(1);
+    while (resto.length) {
+      let mejor = null;
+      for (const r of resto) for (const u of unidos) {
+        const [ax, ay] = centro(u), [bx, by] = centro(r), d = Math.abs(ax - bx) + Math.abs(ay - by);
+        if (!mejor || d < mejor.d) mejor = { r, u, d };
+      }
+      const [ax, ay] = centro(mejor.u), [bx, by] = centro(mejor.r);
+      if (hash2(base, ax + 7, by) < 0.5) { cavar(ax, ay, bx, ay + 1); cavar(bx, ay, bx + 1, by); }
+      else { cavar(ax, ay, ax + 1, by); cavar(ax, by, bx, by + 1); }
+      unidos.push(mejor.r);
+      resto.splice(resto.indexOf(mejor.r), 1);
+    }
+    const dist = new Int16Array(W * H).fill(-1), cola = [(H - 2) * W + mid];
+    dist[cola[0]] = 0;
+    for (let k = 0; k < cola.length; k++) {
+      const p = cola[k], x = p % W, y = (p - x) / W;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const q = (y + b) * W + x + a;
+        if (!g[q] && dist[q] < 0) { dist[q] = dist[p] + 1; cola.push(q); }
+      }
+    }
+    let piso = 0;
+    for (let k = 0; k < W * H; k++) if (!g[k]) piso++;
+    return { W, H, mid, g, dist, piso, cuartos };
+  }
+  function mazmorraDe(i) {
+    const { W, H, mid, g, dist, piso, cuartos } = generarMazmorra(semilla + 31000 + i * 97);
+    const o = origenCueva(i), otx = o.x / TILE, oty = o.y / TILE;
+    const centroDist = (c) => dist[Math.floor((c.y0 + c.y1) / 2) * W + Math.floor((c.x0 + c.x1) / 2)];
+    const orden = cuartos.slice(1).sort((a, b) => centroDist(b) - centroDist(a));
+    const cofres = [], ocupadas = new Set();
+    const poner = (x, y) => {
+      if (g[y * W + x] || ocupadas.has(x + ',' + y)) return;
+      cofres.push({ id: `cueva${i}-${cofres.length}`, lx: x, ly: y, x: (otx + x + 0.5) * TILE, y: (oty + y + 0.8) * TILE });
+      ocupadas.add(x + ',' + y);
+    };
+    const tesoro = orden[0];
+    if (tesoro) for (const x of [tesoro.x0 + 1, Math.floor((tesoro.x0 + tesoro.x1) / 2), tesoro.x1 - 1]) poner(x, tesoro.y0);
+    for (const c of orden.slice(1)) if (hash2(semilla + 33, c.x0, c.y0 + i) < 0.35) poner(c.x1, c.y0);
+    return { i, W, H, mid, g, dist, piso, cofres, vetas: new Map(), ocupadas, o, bajada: null, mazmorra: true, tesoro };
   }
 
   // Lugar libre lejos de la entrada, en un claro y con piso abajo (para escaleras y el altar).
@@ -808,11 +875,16 @@ export function crearMundo(semilla, opciones = {}) {
   const numero = (rx, ry) => (rx - RX0) * NR + (ry - RX0);
   const regionDe = (i) => Number.isInteger(i) && i >= 0 && i < NR * NR ? [Math.floor(i / NR) + RX0, (i % NR) + RX0] : null;
   const cacheRegCuevas = new Map(), cacheRegBuceos = new Map();
+  // Algunas regiones lejos de la isla de inicio tienen una mazmorra en vez de cueva (mismo número).
+  const esMazmorraRegion = (rx, ry) => infinito && enRango(rx, ry) && hash2(semilla + 300, rx, ry) < INFINITO.mazmorras &&
+    Math.hypot((rx + 0.5) * R - spawn.tx, (ry + 0.5) * R - spawn.ty) > INFINITO.isla;
+  function esMazmorra(i) { const r = regionDe(i); return !!r && esMazmorraRegion(r[0], r[1]); }
   function cuevaDeRegion(rx, ry) {
     const llave = rx * 4096 + ry;
     if (cacheRegCuevas.has(llave)) return cacheRegCuevas.get(llave);
     let res = null;
-    if (enRango(rx, ry) && hash2(semilla + 24, rx, ry) < INFINITO.cuevas) {
+    const mazmorra = esMazmorraRegion(rx, ry);
+    if (enRango(rx, ry) && (mazmorra || hash2(semilla + 24, rx, ry) < INFINITO.cuevas)) {
       for (let n = 0; n < 10 && !res; n++) {
         const tx = rx * R + 4 + Math.floor(hash2(semilla + 200 + n, rx, ry) * (R - 10));
         const ty = ry * R + 4 + Math.floor(hash2(semilla + 220 + n, rx, ry) * (R - 10));
@@ -821,7 +893,7 @@ export function crearMundo(semilla, opciones = {}) {
         for (let j = -1; j <= 3 && ok; j++)
           for (let i = -1; i <= 3; i++)
             if (bloquea(tileBase(tx + i, ty + j)) || recurso(tx + i, ty + j)) { ok = false; break; }
-        if (ok) res = { i: numero(rx, ry), tx, ty, puerta: { x: (tx + 1.5) * TILE, y: (ty + 2) * TILE } };
+        if (ok) res = { i: numero(rx, ry), tx, ty, puerta: { x: (tx + 1.5) * TILE, y: (ty + 2) * TILE }, mazmorra };
       }
     }
     cacheRegCuevas.set(llave, res);
@@ -887,6 +959,10 @@ export function crearMundo(semilla, opciones = {}) {
     return e && es(e) ? [e] : [];
   }
 
+  // ---------- muelles: casillas de agua sobre las que se camina (las pone el juego al ver un muelle) ----------
+  const pasarelas = new Set();
+  function pasarela(tx, ty, hay) { if (hay) pasarelas.add(tx + ',' + ty); else pasarelas.delete(tx + ',' + ty); }
+
   // Un piso libre al azar dentro de la cueva o del fondo marino (para que aparezcan criaturas).
   function pisoZona(c, cerca, rmin, rmax) {
     for (let n = 0; n < 12; n++) {
@@ -915,7 +991,7 @@ export function crearMundo(semilla, opciones = {}) {
     cambiarSuelo, vecinoMasComun, excavable, cueva, pisoCueva, esFija,
     posicionAgua, fondo, barco, pisoMar, capa,
     pisoCapa: (tipo, i, cerca, rmin, rmax) => pisoZona(capa(tipo, i), cerca, rmin, rmax),
-    entradaCueva, entradaBuceo,
+    entradaCueva, entradaBuceo, esMazmorra, pasarela, esPasarela: (tx, ty) => pasarelas.has(tx + ',' + ty),
     cuevasCerca: (x, y, radio = 24) => cerca(cuevas, cuevaDeRegion, x, y, radio),
     buceosCerca: (x, y, radio = 24) => cerca(buceos, buceoDeRegion, x, y, radio),
     cuevasEnChunk: (cx, cy) => enChunk(cuevas, cuevaDeRegion, cx, cy),

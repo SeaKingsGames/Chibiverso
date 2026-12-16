@@ -9,6 +9,8 @@ const PALETAS = {
   cueva:    { pared: '#3b2f42', mancha: '#33283a', borde: '#1d1420', piso: '#8f8578', cara: '#5e5062', piedra: '#a69c90', grieta: '#776d62' },
   profundo: { pared: '#2a2f45', mancha: '#232740', borde: '#12131f', piso: '#6f7486', cara: '#454a63', piedra: '#8a8fa0', grieta: '#555a6c' },
   abismo:   { pared: '#2b1d3d', mancha: '#231733', borde: '#120b1c', piso: '#5b4e72', cara: '#3d2f55', piedra: '#7d6f96', grieta: '#463a5c' },
+  // mazmorra: piso de baldosas y paredes de ladrillo
+  mazmorra: { pared: '#2e2a33', mancha: '#27232c', borde: '#121015', piso: '#77727c', cara: '#55505a', piedra: '#8d8892', grieta: '#5f5a66' },
 };
 
 // Cristales que brillan en las paredes y hongos luminosos en el piso (salen de la semilla).
@@ -17,6 +19,8 @@ const BRILLOS = {
   cueva:    { cristal: 0.12, colores: ['#7de3ff', '#b98cff', '#7de3ff'], hongo: 0.045, colorHongo: '#7dffb0' },
   profundo: { cristal: 0.16, colores: ['#6fb8ff', '#7dffd6', '#9ff2ff'], hongo: 0.06, colorHongo: '#7dd6ff' },
   abismo:   { cristal: 0.24, colores: ['#ff8fd1', '#c58cff', '#9ff2ff'], hongo: 0.03, colorHongo: '#ff8fd1' },
+  // en las mazmorras, antorchas en las paredes (alumbran naranja)
+  mazmorra: { antorcha: 0.28, colores: ['#ffb347'], cristal: 0, hongo: 0, colorHongo: '#ffb347' },
 };
 export function brillosDe(c, semilla, estilo = 'cueva') {
   const B = BRILLOS[estilo], { W, H, g } = c, T = TILE, lista = [];
@@ -26,6 +30,7 @@ export function brillosDe(c, semilla, estilo = 'cueva') {
       if (!piso(x, y)) continue;
       const h = hash2(semilla + 70 + c.i, x, y), j = hash2(semilla + 71 + c.i, x, y);
       const color = B.colores[Math.floor(hash2(semilla + 72, x, y) * B.colores.length)];
+      if (B.antorcha) { if (!piso(x, y - 1) && h < B.antorcha) lista.push({ tipo: 'antorcha', x: x * T + 16, y: y * T + 6, color, tam: 1 }); continue; }
       if (!piso(x, y - 1) && h < B.cristal) lista.push({ tipo: 'cristal', x: x * T + 6 + j * 20, y: y * T + 9, color, tam: 0.8 + j * 0.6, lado: 0 });
       else if (!piso(x - 1, y) && h < B.cristal * 0.6) lista.push({ tipo: 'cristal', x: x * T + 4, y: y * T + 10 + j * 14, color, tam: 0.65 + j * 0.4, lado: 1 });
       else if (!piso(x + 1, y) && h < B.cristal * 0.6) lista.push({ tipo: 'cristal', x: x * T + T - 4, y: y * T + 10 + j * 14, color, tam: 0.65 + j * 0.4, lado: -1 });
@@ -56,6 +61,18 @@ function dibujarCristal(ctx, b) {
     ctx.restore();
   }
   ctx.restore();
+}
+
+// Antorcha en la pared: palo, soporte de hierro y llama con su brillo.
+function dibujarAntorcha(ctx, b) {
+  const halo = ctx.createRadialGradient(b.x, b.y - 6, 2, b.x, b.y - 6, 30);
+  halo.addColorStop(0, 'rgba(255,190,90,.75)'); halo.addColorStop(1, 'rgba(255,190,90,0)');
+  ctx.fillStyle = halo; ctx.fillRect(b.x - 32, b.y - 38, 64, 64);
+  ctx.lineWidth = 2.5; ctx.strokeStyle = '#2b1d2e';
+  ctx.fillStyle = '#8b5a34'; ctx.beginPath(); ctx.roundRect(b.x - 2.5, b.y - 4, 5, 14, 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#6f757e'; ctx.beginPath(); ctx.roundRect(b.x - 5, b.y + 2, 10, 4, 1.5); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ff7a2e'; ctx.beginPath(); ctx.moveTo(b.x, b.y - 16); ctx.quadraticCurveTo(b.x + 7, b.y - 8, b.x + 4, b.y - 3); ctx.lineTo(b.x - 4, b.y - 3); ctx.quadraticCurveTo(b.x - 7, b.y - 8, b.x, b.y - 16); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.ellipse(b.x, b.y - 7, 2.5, 4, 0, 0, Math.PI * 2); ctx.fill();
 }
 
 // Hongo luminoso: sombrerito que brilla.
@@ -107,8 +124,23 @@ export function dibujarCueva(c, semilla, estilo = 'cueva') {
       if (!piso(x, y) || piso(x, y - 1)) continue;
       ctx.fillStyle = P.cara;
       ctx.fillRect(x * T - 1, y * T - 1, T + 2, 11);
+      if (estilo === 'mazmorra') {   // ladrillos
+        ctx.strokeStyle = '#3e3a44'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(x * T, y * T + 4.5); ctx.lineTo(x * T + T, y * T + 4.5);
+        for (const bx of (x % 2 ? [8, 24] : [0, 16])) { ctx.moveTo(x * T + bx, y * T - 1); ctx.lineTo(x * T + bx, y * T + 4.5); }
+        for (const bx of (x % 2 ? [0, 16] : [8, 24])) { ctx.moveTo(x * T + bx, y * T + 4.5); ctx.lineTo(x * T + bx, y * T + 10); }
+        ctx.stroke();
+      }
       ctx.fillStyle = 'rgba(29,20,32,.55)';
       ctx.fillRect(x * T - 1, y * T + 10, T + 2, 3);
+    }
+  }
+  if (estilo === 'mazmorra') {   // baldosas
+    ctx.strokeStyle = '#66616b'; ctx.lineWidth = 1.5;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!piso(x, y) || !piso(x, y - 1)) continue;
+      ctx.strokeRect(x * T + 1.5, y * T + 1.5, T - 3, T - 3);
+      if (hash2(semilla + 12, x, y) < 0.12) { ctx.fillStyle = '#6a6570'; ctx.fillRect(x * T + 3, y * T + 3, T - 6, T - 6); }
     }
   }
   // piedritas y grietas en el piso
@@ -127,8 +159,8 @@ export function dibujarCueva(c, semilla, estilo = 'cueva') {
       }
     }
   }
-  for (const b of brillosDe(c, semilla, estilo)) (b.tipo === 'cristal' ? dibujarCristal : dibujarHongo)(ctx, b);
-  if (estilo !== 'cueva') return canvas;   // en las capas se sube por una escalera (es un dibujo aparte)
+  for (const b of brillosDe(c, semilla, estilo)) (b.tipo === 'cristal' ? dibujarCristal : b.tipo === 'antorcha' ? dibujarAntorcha : dibujarHongo)(ctx, b);
+  if (estilo !== 'cueva' && estilo !== 'mazmorra') return canvas;   // en las capas se sube por una escalera (es un dibujo aparte)
   // la salida: luz de afuera
   const sx = (mid + 0.5) * T, sy = (H - 1) * T + 6;
   const luz = ctx.createRadialGradient(sx, sy, 4, sx, sy, 70);

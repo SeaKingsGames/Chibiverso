@@ -2,7 +2,7 @@
 // pantalla), pasean, persiguen o huyen, y sueltan cosas al morir. Se van cuando nadie
 // está cerca, así el mundo se siente vivo donde hay gente sin gastar de más.
 import { Criatura } from './estado.js';
-import { TILE, TERRENO, CRIATURAS, POBLACION, RADIO_JUGADOR, TRASQUILAR, CAPAS, JEFE, CRIAS, COMBO, PUEBLO, esDeNoche } from '../../compartido/reglas.js';
+import { TILE, TERRENO, CRIATURAS, POBLACION, RADIO_JUGADOR, TRASQUILAR, CAPAS, JEFE, CRIAS, COMBO, SITIOS, MAZMORRA, esDeNoche } from '../../compartido/reglas.js';
 
 const T = TILE;
 const especie = (tipo) => (tipo === 'oveja-pelada' ? 'oveja' : tipo);
@@ -114,6 +114,10 @@ export class Fauna {
   // Al morir: sus crías lloran junto a ella, la mamá grita (o ataca si defiende) y los demás de su especie huyen.
   alMorir(b, sid, ahora) {
     const esp = especie(b.tipo), def = CRIATURAS[b.tipo];
+    if (b.sitio) {   // ganado de una aldea: vuelve en un rato
+      const s = this.sala.sitios.find((x) => x.id === b.sitio);
+      if (s) { s.espera ??= {}; s.espera[b.slot] = ahora + 180000; }
+    }
     for (const o of this.bichos.values()) {
       if (o === b || Math.hypot(o.x - b.x, o.y - b.y) > 10 * T) continue;
       const odef = CRIATURAS[o.tipo];
@@ -152,9 +156,37 @@ export class Fauna {
     return lista;
   }
 
+  // Donde no entran ni salen bichos peligrosos: el inicio y los sitios seguros (aldeas, puertos, runas).
   enZonaSegura(x, y) {
     const { spawn } = this.sala.mundo;
-    return Math.hypot(x - spawn.x, y - spawn.y) < POBLACION.zonaSegura * T;
+    if (Math.hypot(x - spawn.x, y - spawn.y) < POBLACION.zonaSegura * T) return true;
+    return this.sala.sitios.some((s) => SITIOS[s.tipo].seguro && Math.hypot(x - s.x, y - s.y) < (s.radio + 2) * T);
+  }
+
+  // El sitio (pueblo olvidado o ruinas) en cuyo radio está (x, y), o null.
+  sitioEmbrujado(x, y) {
+    return this.sala.sitios.find((s) => (s.tipo === 'olvidado' || s.tipo === 'ruinas') && Math.hypot(x - s.x, y - s.y) < s.radio * T) ?? null;
+  }
+
+  // Quienes viven en los sitios (aldeanos, pescadores, ganado): aparecen en su lugar cuando alguien
+  // anda cerca y no se van lejos de ahí. Si matan a uno del ganado, vuelve a los 3 minutos.
+  habitantes(afuera, ahora) {
+    for (const s of this.sala.sitios) {
+      if (!s.habitantes?.length || !afuera.some(({ j }) => Math.hypot(j.x - s.x, j.y - s.y) < 40 * T)) continue;
+      s.espera ??= {};
+      const vivos = new Set();
+      for (const b of this.bichos.values()) if (b.sitio === s.id) vivos.add(b.slot);
+      s.habitantes.forEach((h, k) => {
+        if (vivos.has(k) || ahora < (s.espera[k] ?? 0) || this.bichos.size >= POBLACION.maximo) return;
+        const ang = Math.random() * Math.PI * 2, r = Math.random() * h.r * 0.6 * T;
+        let x = h.x + Math.cos(ang) * r, y = h.y + Math.sin(ang) * r;
+        if (!this.sala.mundo.posicionLibre(x, y, this.sala.state.agotados, this.sala.bloqueadas)) { x = h.x; y = h.y; }
+        if (!this.sala.mundo.posicionLibre(x, y, this.sala.state.agotados, this.sala.bloqueadas)) return;
+        const id = this.crear(h.tipo, x, y);
+        const b = this.bichos.get(id);
+        b.sitio = s.id; b.slot = k; b.ancla = { x: h.x, y: h.y, r: h.r * T };
+      });
+    }
   }
 
   elegirTipo(terreno, tx, ty) {
@@ -167,11 +199,11 @@ export class Fauna {
       for (let j = -2; j <= 2 && !mar; j++) for (let i = -2; i <= 2; i++) if (mundo.esAgua(mundo.tile(tx + i, ty + j)) && mundo.esMar(tx + i, ty + j)) { mar = true; break; }
       if (mar && r < (this.noche ? 0.6 : 0.3)) return 'cangrejo';
     }
-    // en el Pueblo olvidado, de noche, salen zombis y esqueletos; de día rondan pájaros
-    const { pueblo } = this.sala;
-    if (pueblo && Math.hypot((tx + 0.5) * T - pueblo.x, (ty + 0.5) * T - pueblo.y) < PUEBLO.radio * T) {
-      if (this.noche) return r < 0.42 ? 'zombi' : r < 0.78 ? 'esqueleto' : 'murcielago';
-      return r < 0.45 ? 'pajaro' : r < 0.6 ? 'gato' : null;
+    // en el Pueblo olvidado y en las ruinas, de noche, salen zombis y esqueletos; de día rondan pájaros
+    const embrujado = this.sitioEmbrujado((tx + 0.5) * T, (ty + 0.5) * T);
+    if (embrujado) {
+      if (this.noche) return embrujado.tipo === 'ruinas' ? (r < 0.7 ? 'esqueleto' : 'zombi') : r < 0.42 ? 'zombi' : r < 0.78 ? 'esqueleto' : 'murcielago';
+      return embrujado.tipo === 'olvidado' ? (r < 0.45 ? 'pajaro' : r < 0.6 ? 'gato' : null) : null;
     }
     // cada bioma tiene sus bichos
     const { mundo } = this.sala;
@@ -210,6 +242,8 @@ export class Fauna {
     const pos = this.sala.mundo.pisoCueva(i, cerca, 7, 14);
     if (!pos || afuera.some(({ j }) => Math.hypot(j.x - pos.x, j.y - pos.y) < 6 * T)) return null;
     const r = Math.random();
+    // en las mazmorras: esqueletos, zombis, esqueletos de fuego y gólems
+    if (this.sala.mundo.cueva(i).mazmorra) return this.crear(r < 0.35 ? 'esqueleto' : r < 0.65 ? 'zombi' : r < 0.8 ? 'esqueleto-fuego' : 'golem', pos.x, pos.y, i);
     return this.crear(r < 0.3 ? 'murcielago' : r < 0.55 ? 'gelatina' : r < 0.75 ? 'sapo' : 'esqueleto', pos.x, pos.y, i);
   }
 
@@ -279,6 +313,7 @@ export class Fauna {
       }
       if (!alguien || (CRIATURAS[b.tipo].noche && b.cueva === null && !this.noche && Math.random() < 0.3)) this.quitar(b.id);
     }
+    this.habitantes(afuera, Date.now());
     const tope = this.noche ? POBLACION.noche : POBLACION.dia;
     const radio = POBLACION.radio * T;
     for (const { j } of afuera) {
@@ -287,11 +322,11 @@ export class Fauna {
       const zp = !cv && !zm && this.sala.mundo.enProfundo(j.x, j.y), za = !cv && !zm && !zp && this.sala.mundo.enAbismo(j.x, j.y);
       let n = 0, tiburones = 0;
       for (const b of this.bichos.values()) {
-        if (Math.hypot(j.x - b.x, j.y - b.y) >= radio || b.cria) continue;
+        if (Math.hypot(j.x - b.x, j.y - b.y) >= radio || b.cria || b.sitio) continue;
         n++;
         if (b.tipo === 'tiburon') tiburones++;
       }
-      if (cv) { if (n < POBLACION.cueva) this.aparecerEnCueva(cv.i, j, afuera); }
+      if (cv) { if (n < (this.sala.mundo.cueva(cv.i).mazmorra ? MAZMORRA.bichos : POBLACION.cueva)) this.aparecerEnCueva(cv.i, j, afuera); }
       else if (zp || za) { if (n < POBLACION.cueva) this.aparecerEnCapa(zp ? 'profundo' : 'abismo', (zp || za).i, j, afuera); }
       else if (zm) { if (n < POBLACION.fondo) this.aparecerEnFondo(zm.i, j, afuera); }
       else if (j.barca) { if (tiburones < POBLACION.tiburones) this.aparecerTiburon(j, afuera); }
@@ -399,7 +434,9 @@ export class Fauna {
         if (ahora < b.quieta) continue;
         if (!b.destino) {
           const ang = Math.random() * Math.PI * 2, r = (madre ? 0.3 + Math.random() * 0.8 : 1 + Math.random() * 3) * T;
-          b.destino = { x: b.x + Math.cos(ang) * r, y: b.y + Math.sin(ang) * r };
+          b.destino = b.ancla   // los de un sitio pasean alrededor de su lugar (el corral, la plaza)
+            ? { x: b.ancla.x + Math.cos(ang) * Math.random() * b.ancla.r, y: b.ancla.y + Math.sin(ang) * Math.random() * b.ancla.r }
+            : { x: b.x + Math.cos(ang) * r, y: b.y + Math.sin(ang) * r };
         }
         dx = b.destino.x - b.x; dy = b.destino.y - b.y;
         vel *= 0.55;
@@ -546,6 +583,7 @@ export class Fauna {
     const b = this.bichos.get(id);
     if (!b) return false;
     const def = CRIATURAS[b.tipo], ahora = Date.now();
+    if (def.aldeano) return false;   // los aldeanos no pelean
     b.vida -= dano;
     b.s.vida = Math.max(0, b.vida);
     if (golpe?.fuerte && b.vida > 0) this.empujar(b, golpe.x, golpe.y);

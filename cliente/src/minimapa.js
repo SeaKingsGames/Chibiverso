@@ -2,7 +2,7 @@
 // los demás jugadores); en las cuevas, sus capas y el fondo marino, el plano de esa zona con sus
 // cofres, escaleras y la salida. Al tocarlo se abre el mapa grande.
 import { TILE, TERRENO } from '../../compartido/reglas.js';
-import { COLOR, LAGO, LAGO_HONDO } from './mapa.js';
+import { COLOR, LAGO, LAGO_HONDO, COLOR_SITIO, estrella } from './mapa.js';
 
 const LADO = 64;                 // casillas que se ven afuera
 const PISO = { c: '#8f8578', p: '#6f7486', a: '#5b4e72', m: '#e8d6a6' };
@@ -91,7 +91,8 @@ export function crearMinimapa() {
       const a = (x, y) => [(x / TILE - tx) * k, (y / TILE - ty) * k];
       const dentro = ([x, y]) => x > -12 && y > -12 && x < W + 12 && y < W + 12;
       for (const c of d.cuevas) { const p = a(c.puerta.x, c.puerta.y - 16); if (dentro(p)) marca.cueva(...p); }
-      for (const h of d.casas) { const p = a(h.x, h.y); if (dentro(p)) marca.casa(p[0], p[1], h.mia ? '#ffd34d' : h.vieja ? '#8d8f96' : '#c98a4b'); }
+      for (const st of d.sitios ?? []) { const p = a(st.x, st.y); if (dentro(p)) estrella(ctx, p[0], p[1], 10, COLOR_SITIO[st.tipo]); }
+      for (const h of d.casas) { const p = a(h.x, h.y); if (dentro(p)) marca.casa(p[0], p[1], h.mia ? '#ffd34d' : '#c98a4b'); }
       for (const p of d.puntos) { const q = a(p.x, p.y); if (dentro(q)) marca.punto(q[0], q[1], 8, p.color); }
       for (const o of d.otros) { const q = a(o.x, o.y); if (dentro(q)) marca.circulo(q[0], q[1], 6, '#bfe6ff'); }
       const [x, y] = a(d.yo.x, d.yo.y);

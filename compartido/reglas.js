@@ -6,7 +6,9 @@ export const MUNDO = 256;        // casillas por lado del mundo (isla)
 // Mundos de los jugadores: infinitos. El mapa se reparte en regiones (cada una puede tener una
 // cueva y una mancha de buceo): 256 × 256 regiones de 64 casillas, con la isla de inicio en medio.
 // De punta a punta es más de una hora caminando.
-export const INFINITO = { region: 64, regiones: 256, cuevas: 0.6, buceos: 0.5 };
+// mazmorras: probabilidad de que una región tenga mazmorra en vez de cueva; sitios: de que tenga un
+// lugar especial (aldea, pueblo del mar, ruinas, runas o pueblo olvidado), que se funda al acercarse.
+export const INFINITO = { region: 64, regiones: 256, cuevas: 0.6, buceos: 0.5, mazmorras: 0.07, sitios: 0.2, isla: 150 };
 export const VELOCIDAD = 140;    // px por segundo caminando
 export const RADIO_JUGADOR = 9;  // colisión en los pies
 export const ALCANCE = 50;       // px para golpear o beber
@@ -114,6 +116,10 @@ export const ITEMS = {
   seta:   { nombre: 'Seta', pila: 32, comida: 9, agua: 4 },
   gel:    { nombre: 'Gel', pila: 64 },
   pocion: { nombre: 'Poción de vida', pila: 10, cura: 30 },
+  // solo se consiguen con los aldeanos
+  estofado: { nombre: 'Estofado', pila: 10, comida: 45, agua: 10 },
+  miel:   { nombre: 'Miel', pila: 16, comida: 18, agua: 4 },
+  pastel: { nombre: 'Pastel de bayas', pila: 10, comida: 38, agua: 6 },
   hacha:  { nombre: 'Hacha de piedra', pila: 1, herramienta: 'arbol', dano: 2, extra: 1, usos: 40 },
   pico:   { nombre: 'Pico de piedra',  pila: 1, herramienta: 'roca',  dano: 2, extra: 1, usos: 40 },
   casa:   { nombre: 'Casa de madera', pila: 1, coloca: 'casa' },
@@ -144,6 +150,18 @@ export const ESTRUCTURAS = {
   farol:  { nombre: 'Farol', ancho: 1, alto: 1, pueblo: true },   // de noche alumbra (poquito)
   letrero: { nombre: 'Letrero', ancho: 1, alto: 1, pueblo: true },
   'cofre-olvidado': { nombre: 'Cofre olvidado', ancho: 1, alto: 1, interior: true, pueblo: true },   // cada quien lo vacía una vez
+  // de los demás sitios (los pone el servidor; tampoco se quitan)
+  'casa-aldea': { nombre: 'Casa de la aldea', ancho: 3, alto: 2, puerta: 1, casa: true, pueblo: true },
+  'casa-palafito': { nombre: 'Casa sobre el agua', ancho: 3, alto: 2, puerta: 1, casa: true, pueblo: true, sobreAgua: true },
+  muelle: { nombre: 'Muelle', ancho: 1, alto: 1, pasable: true, pueblo: true, sobreAgua: true, pasarela: true },   // se camina sobre el agua
+  barril: { nombre: 'Barril', ancho: 1, alto: 1, pueblo: true },
+  'red-pesca': { nombre: 'Red de pesca', ancho: 1, alto: 1, pueblo: true },
+  'farol-calido': { nombre: 'Farol', ancho: 1, alto: 1, pueblo: true },
+  heno:   { nombre: 'Paca de heno', ancho: 1, alto: 1, pueblo: true },
+  'muro-ruina': { nombre: 'Muro en ruinas', ancho: 1, alto: 1, pueblo: true },
+  columna: { nombre: 'Columna rota', ancho: 1, alto: 1, pueblo: true },
+  'piedra-runa': { nombre: 'Piedra rúnica', ancho: 1, alto: 1, pueblo: true },
+  'altar-runa': { nombre: 'Altar de runas', ancho: 1, alto: 1, pueblo: true, runa: true },   // tócalo: te llena de energía
 };
 // El Pueblo olvidado del mundo global: casas abandonadas con un cofre adentro, un pozo, un panteón
 // y faroles. De noche salen zombis y esqueletos a menos de `radio` casillas del pozo.
@@ -151,6 +169,44 @@ export const PUEBLO = {
   nombre: 'Pueblo olvidado', radio: 20,
   botin: [['pan', 1, 2, 0.5], ['semillas', 2, 4, 0.5], ['antorcha', 1, 3, 0.6], ['botella-agua', 1, 2, 0.5], ['lingote', 1, 2, 0.35],
     ['pocion', 1, 1, 0.4], ['lana', 1, 3, 0.4], ['hueso', 1, 3, 0.5], ['tijeras', 1, 1, 0.12]],
+};
+
+// Sitios especiales. En la isla global: el Pueblo olvidado, una aldea, un pueblo del mar y un círculo
+// de runas. En los mundos infinitos salen al azar por regiones (INFINITO.sitios), con estos pesos.
+// aviso: lo que dice al llegar; seguro: ahí no entran ni salen bichos peligrosos.
+export const SITIOS = {
+  olvidado: { peso: 0.18, nombre: 'Pueblo olvidado', aviso: 'Aquí nadie vive desde hace mucho' },
+  aldea:    { peso: 0.20, nombre: 'Aldea', aviso: 'Los aldeanos truecan cosas por otras', seguro: true },
+  muelle:   { peso: 0.24, nombre: 'Puerto', aviso: 'Un pueblo sobre el mar', seguro: true },   // si no hay orilla, sale una aldea
+  ruinas:   { peso: 0.22, nombre: 'Ruinas antiguas', aviso: 'Algo quedó enterrado aquí' },
+  runas:    { peso: 0.16, nombre: 'Círculo de runas', aviso: 'Toca el altar: las runas te llenan de energía', seguro: true },
+};
+export const NOMBRES_ALDEA = ['Trigal', 'Piedrabuena', 'Valle Miel', 'Los Sauces', 'Arroyo Claro', 'Monte Verde', 'Las Moras', 'Campanario', 'La Colmena', 'Robledal'];
+export const NOMBRES_PUERTO = ['Puerto Ancla', 'Puerto Coral', 'Caleta Azul', 'Puerto Gaviota', 'Muelle Viejo', 'Bahía Sal', 'Puerto Brisa', 'Caleta Perla'];
+// Ruinas: su cofre da otras cosas. Altar de runas: cada cuánto se puede volver a tocar.
+export const RUINAS = { botin: [['oro', 1, 3, 0.6], ['lingote', 1, 2, 0.5], ['cristal', 1, 2, 0.4], ['pocion', 1, 2, 0.4], ['hueso', 2, 4, 0.5], ['amuleto', 1, 1, 0.08], ['lingote-oro', 1, 1, 0.2]] };
+export const RUNAS = { espera: 20 * 60, comida: 25, agua: 25 };
+// Mazmorras (en los mundos infinitos): cuartos y pasillos de piedra con esqueletos, zombis y gólems,
+// y el tesoro en el cuarto más lejano.
+export const MAZMORRA = {
+  cuartos: [7, 10], bichos: 6,
+  botin: [['oro', 2, 5, 0.7], ['lingote-oro', 1, 2, 0.45], ['cristal', 1, 3, 0.6], ['pocion', 1, 2, 0.6], ['lingote', 2, 3, 0.5], ['amuleto', 1, 1, 0.15],
+    ['corazon-cristal', 1, 1, 0.06], ['estofado', 1, 2, 0.4]],
+};
+// Trueques de los aldeanos: [lo que das, lo que te dan]. Cada aldeano ofrece 3 de su lista y cambian
+// cada hora.
+export const TRUEQUES = {
+  aldeano: [
+    [['piedra', 4], ['jugo', 1]], [['madera', 6], ['pan', 1]], [['baya', 5], ['pastel', 1]], [['carne', 2], ['estofado', 1]],
+    [['lana', 2], ['semillas', 4]], [['trigo', 3], ['miel', 1]], [['hueso', 3], ['antorcha', 2]], [['hierro', 2], ['lingote', 1]],
+    [['carbon', 3], ['vidrio', 1]], [['cristal', 1], ['pocion', 1]], [['pluma', 4], ['lana', 2]], [['madera', 10], ['cerca', 4]],
+    [['oro', 2], ['estofado', 2]], [['arena', 8], ['botella', 2]],
+  ],
+  pescador: [
+    [['pez', 3], ['pez-asado', 2]], [['madera', 8], ['cana', 1]], [['pez-mar', 2], ['estofado', 1]], [['lana', 3], ['botella', 2]],
+    [['arena', 6], ['vidrio', 2]], [['cristal', 2], ['escafandra', 1]], [['hueso', 4], ['pez-mar', 2]], [['baya', 4], ['jugo', 2]],
+    [['piedra', 6], ['pez', 2]], [['oro', 1], ['miel', 2]],
+  ],
 };
 export const INTERIOR = { ancho: 9, alto: 7, puerta: 4 };   // casillas; la puerta va en la pared de abajo
 export const ZONA_SIN_CONSTRUIR = 4;                       // casillas alrededor del punto de aparición
@@ -279,6 +335,12 @@ export const CRIATURAS = {
     embestida: { distancia: 150, carga: 480, cada: 3400, vel: 400, dano: 14 } },
   'gelatina-lava': { nombre: 'Gelatina de lava', plural: 'gelatinas', vida: 8, velocidad: 40, agresivo: 'siempre', vision: 150, dano: 8, alcance: 24, espera: 1100, suelta: [['gel', 1, 2], ['carbon', 0, 1]], escala: 0.95, alto: 34 },
   murcielago: { nombre: 'Murciélago', vida: 4, velocidad: 92, agresivo: 'siempre', vision: 210, dano: 5, alcance: 26, espera: 900, suelta: [['gel', 0, 1]], escala: 0.9, alto: 60, noche: true },
+  // de los pueblos: no pelean (no se les puede hacer daño) y truecan cosas por otras
+  aldeano:    { nombre: 'Aldeano', plural: 'aldeanos', vida: 20, velocidad: 38, manso: true, aldeano: 'aldeano', suelta: [], escala: 1, alto: 58 },
+  pescador:   { nombre: 'Pescador', plural: 'pescadores', vida: 20, velocidad: 36, manso: true, aldeano: 'pescador', suelta: [], escala: 1, alto: 58 },
+  // ganado de las aldeas
+  vaca:       { nombre: 'Vaca', plural: 'vacas', vida: 8, velocidad: 32, manso: true, crias: [1, 1], suelta: [['carne', 2, 3]], escala: 1.15, alto: 46 },
+  gallina:    { nombre: 'Gallina', plural: 'gallinas', vida: 3, velocidad: 52, manso: true, crias: [1, 3], suelta: [['pluma', 1, 2], ['carne', 0, 1]], escala: 0.75, alto: 32 },
 };
 // Crías: siguen a su mamá y a los `crece` segundos son adultas. vida: parte de la vida del adulto.
 // Si alguien mata a una cría o a una mascota, esa especie le tiene miedo `miedo` segundos.

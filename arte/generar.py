@@ -1197,9 +1197,157 @@ def pueblo_y_amenazas():
     write("criaturas/rey-cristal.svg", golem(True).replace("#8a9bc2", "#a98ad0").replace("#6e7fa3", "#7d5fa8").replace("#7b8db5", "#8e6fb8"))
 
 
+
+VCOLUMNA = "0 0 40 80"   # columnas y piedras rúnicas: 1 casilla, altas; base en y=76
+
+
+def sitios():
+    """Aldea, pueblo del mar, ruinas, círculo de runas, mazmorras, aldeanos, ganado y comida de trueque."""
+    leer = lambda rel: open(os.path.join(OUT, rel)).read()
+    # ---------- aldea: casa de yeso con techo azul y jardineras ----------
+    flores = "".join(f'<rect x="{x}" y="99" width="24" height="7" rx="2" fill="#8b5a34" stroke="{OL}" stroke-width="3"/>' +
+                     "".join(ci(x + dx, 97, 3.2, c, 2) for dx, c in ((5, "#ef4b5a"), (12, "#ffd34d"), (19, "#ff8fd1")))
+                     for x in (18, 78))
+    casa_aldea = (dibujo_casa().replace("#c98a4b", "#f3e6cf").replace('stroke="#a8693a" stroke-width="2.5"', 'stroke="#e2d2b4" stroke-width="2.5"')
+                  .replace("#e2563f", "#3f8fd8").replace("#b83c2b", "#2f6fb0").replace("#7a4a25", "#5e8a3a"))
+    write("objetos/casa-aldea.svg", casa_aldea.replace("</svg>", flores + "</svg>") if casa_aldea.startswith("<svg") else wrap(VCASA, casa_aldea + flores))
+    # ---------- casa sobre el agua (palafito): la casa más arriba, con pilotes y escalones ----------
+    arriba = (dibujo_casa(False).replace("#c98a4b", "#b98a5e").replace("#e2563f", "#2f8f8a").replace("#b83c2b", "#226e6a"))
+    pilotes = ("".join(f'<rect x="{x}" y="116" width="8" height="21" rx="2" fill="#6b4f3d" stroke="{OL}" stroke-width="3.5"/>' for x in (16, 42, 70, 96)) +
+               f'<path d="M20,124 L104,124" stroke="{OL}" stroke-width="6"/><path d="M20,124 L104,124" stroke="#8b5a34" stroke-width="2.5"/>' +
+               pa("M50,118 L70,118 L70,122 L50,122 Z", "#a8693a", 2.5) + pa("M50,126 L70,126 L70,130 L50,130 Z", "#a8693a", 2.5) +
+               "".join(el(x + 4, 136, 9, 2.4, "#9fd8ef", 0, 'opacity=".8"') for x in (16, 42, 70, 96)))
+    write("objetos/casa-palafito.svg", wrap("0 -20 120 160", f'<g transform="translate(0,-18)">{arriba}</g>' + pilotes))   # más alto: base en y=136 de 140 (156/160)
+    # ---------- muelle (tablas sobre el agua); "borde": con pilotes abajo ----------
+    tablas = (f'<rect x="0" y="0" width="40" height="31" fill="#b8875a"/>' +
+              "".join(f'<rect x="0" y="{y}" width="40" height="9" rx="1.5" fill="#c99868" stroke="#7d5636" stroke-width="2"/>' for y in (1, 11, 21)) +
+              '<path d="M9,3 L9,8 M27,13 L27,18 M15,23 L15,28" stroke="#7d5636" stroke-width="1.6"/>' +
+              f'<circle cx="4" cy="5.5" r="1.3" fill="#5e4230"/><circle cx="36" cy="15.5" r="1.3" fill="#5e4230"/><circle cx="4" cy="25.5" r="1.3" fill="#5e4230"/>')
+    write("objetos/muelle.svg", wrap("0 0 40 40", tablas + f'<rect x="0" y="31" width="40" height="9" fill="#b8875a"/><rect x="0" y="31" width="40" height="9" rx="1.5" fill="#c99868" stroke="#7d5636" stroke-width="2"/>'))
+    write("objetos/muelle-borde.svg", wrap("0 0 40 40", tablas + f'<rect x="0" y="30" width="40" height="4" fill="#7d5636" stroke="{OL}" stroke-width="2"/>' +
+                                           "".join(f'<rect x="{x}" y="33" width="5" height="7" fill="#5e4230" stroke="{OL}" stroke-width="2"/>' for x in (5, 30))))
+    # ---------- barril, red de pesca y heno ----------
+    barril = ('<ellipse cx="32" cy="60" rx="16" ry="4" fill="#000" opacity=".18"/>' +
+              pa("M18,22 Q16,40 18,58 L46,58 Q48,40 46,22 Z", "#a8693a") + el(32, 22, 14, 5, "#c98a4b", 3.5) +
+              f'<path d="M17,32 Q32,36 47,32 M17,48 Q32,52 47,48" stroke="{OL}" stroke-width="4" fill="none"/><path d="M17,32 Q32,36 47,32 M17,48 Q32,52 47,48" stroke="#8e9bab" stroke-width="2" fill="none"/>' +
+              '<path d="M26,26 L26,56 M38,26 L38,56" stroke="#8b5a34" stroke-width="2"/><path d="M21,36 Q20,44 21,50" stroke="#fff" stroke-width="2" opacity=".35"/>')
+    write("objetos/barril.svg", wrap(VCOFRE, barril))
+    red = ('<ellipse cx="32" cy="60" rx="22" ry="4" fill="#000" opacity=".16"/>' +
+           f'<rect x="8" y="16" width="6" height="44" rx="2" fill="#8b5a34" stroke="{OL}" stroke-width="3"/><rect x="50" y="16" width="6" height="44" rx="2" fill="#8b5a34" stroke="{OL}" stroke-width="3"/>' +
+           line_ol("M8,18 L56,18", "#a8693a", 5) +
+           pa("M12,20 Q32,30 52,20 L50,46 Q32,54 14,46 Z", "#e8dcc0", 3) +
+           '<path d="M18,24 L22,48 M26,27 L28,51 M34,28 L34,52 M42,27 L40,51 M48,24 L46,48 M14,30 Q32,38 50,30 M14,38 Q32,46 50,38" stroke="#a89a7c" stroke-width="1.6" fill="none"/>' +
+           ci(20, 46, 3.5, "#ef4b5a", 2) + ci(44, 47, 3.5, "#ffd34d", 2))
+    write("objetos/red-pesca.svg", wrap(VCOFRE, red))
+    heno = ('<ellipse cx="32" cy="60" rx="22" ry="4" fill="#000" opacity=".16"/>' +
+            f'<rect x="10" y="30" width="44" height="28" rx="6" fill="#e8c35a" stroke="{OL}" stroke-width="4"/>' +
+            pa("M10,34 Q32,20 54,34 L54,38 L10,38 Z", "#f2d77a", 3) +
+            '<path d="M16,42 L22,52 M28,40 L30,54 M38,42 L36,52 M46,40 L48,52" stroke="#c9a03f" stroke-width="2"/>' +
+            f'<path d="M24,30 L24,58 M40,30 L40,58" stroke="{OL}" stroke-width="4"/><path d="M24,30 L24,58 M40,30 L40,58" stroke="#a8693a" stroke-width="2"/>')
+    write("objetos/heno.svg", wrap(VCOFRE, heno))
+    write("objetos/farol-calido.svg", leer("objetos/farol.svg").replace("#d9f27a", "#ffd36b").replace("#eaff9e", "#ffe7a0").replace("#8a9a4a", "#c98a2e").replace("#4a3a40", "#5e4230"))
+    # ---------- ruinas ----------
+    muro_ruina = (f'<path d="M2,52 L2,24 L8,20 L12,26 L18,14 L24,22 L30,16 L38,24 L38,52 Z" fill="#a3a8b0" stroke="{OL}" stroke-width="3.5"/>' +
+                  '<path d="M2,34 L38,34 M2,44 L38,44 M14,34 L14,44 M28,44 L28,52 M24,24 L24,34" stroke="#7d838c" stroke-width="2"/>' +
+                  el(10, 22, 5, 2.4, "#6b8a3a", 0) + el(30, 50, 6, 2.4, "#6b8a3a", 0) + ci(34, 48, 2.5, "#8e9bab", 2))
+    write("objetos/muro-ruina.svg", wrap(VMURO, muro_ruina))
+    columna = ('<ellipse cx="20" cy="76" rx="14" ry="3.5" fill="#000" opacity=".18"/>' +
+               f'<rect x="6" y="68" width="28" height="8" rx="2" fill="#c3c7cd" stroke="{OL}" stroke-width="3"/>' +
+               pa("M10,68 L10,26 L14,20 L18,28 L22,18 L27,24 L30,20 L30,68 Z", "#d5d8dd", 3) +
+               '<path d="M15,30 L15,66 M20,30 L20,66 M25,30 L25,66" stroke="#a9adb4" stroke-width="2"/>' +
+               el(14, 46, 5, 2.4, "#6b8a3a", 0) + pa("M2,76 L8,70 L14,76 Z", "#c3c7cd", 2.5))
+    write("objetos/columna.svg", wrap(VCOLUMNA, columna))
+    # ---------- runas ----------
+    runa_luz = '<radialGradient id="runa-luz"><stop offset="0" stop-color="#c58cff" stop-opacity=".9"/><stop offset="1" stop-color="#c58cff" stop-opacity="0"/></radialGradient>'
+    piedra_runa = ('<ellipse cx="20" cy="76" rx="15" ry="3.5" fill="#000" opacity=".2"/>' +
+                   pa("M6,76 L8,24 Q12,8 22,6 Q32,8 34,26 L34,76 Z", "#7f8794") +
+                   '<path d="M12,26 Q14,14 22,10" stroke="#fff" stroke-width="2.5" fill="none" opacity=".35"/>' +
+                   '<ellipse cx="20" cy="44" rx="16" ry="22" fill="url(#runa-luz)"/>' +
+                   '<path d="M20,26 L20,40 M14,30 L26,36 M26,30 L14,36 M15,50 L20,44 L25,50 L20,56 Z M17,62 L23,62" stroke="#e7c8ff" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+                   el(10, 72, 6, 2.5, "#6b8a3a", 0))
+    write("objetos/piedra-runa.svg", wrap(VCOLUMNA, piedra_runa, runa_luz))
+    altar_luz = '<radialGradient id="altar-luz"><stop offset="0" stop-color="#9ff2ff" stop-opacity=".95"/><stop offset="1" stop-color="#9ff2ff" stop-opacity="0"/></radialGradient>'
+    altar_runa = ('<ellipse cx="32" cy="58" rx="26" ry="6" fill="#000" opacity=".2"/>' +
+                  pa("M8,50 L10,40 Q32,32 54,40 L56,50 Q32,58 8,50 Z", "#7f8794") + el(32, 41, 22, 7, "#9aa3ae", 3.5) +
+                  '<ellipse cx="32" cy="40" rx="20" ry="9" fill="url(#altar-luz)"/>' +
+                  '<ellipse cx="32" cy="41" rx="12" ry="4" fill="none" stroke="#bff8ff" stroke-width="2.2"/>' +
+                  '<path d="M26,41 L32,38 L38,41 L32,44 Z M32,34 L32,30" stroke="#bff8ff" stroke-width="2" fill="none"/>' +
+                  sparkle(48, 26, 5, "#bff8ff") + sparkle(16, 30, 4, "#e7c8ff"))
+    write("objetos/altar-runa.svg", wrap(VCOFRE, altar_runa, altar_luz))
+    # ---------- entrada de mazmorra: escaleras que bajan entre pilares con cráneos ----------
+    craneo = lambda x, y: ci(x, y, 7, "#efe9dc", 3) + el(x - 2.5, y, 1.8, 2.2, OL, 0) + el(x + 2.5, y, 1.8, 2.2, OL, 0) + f'<rect x="{x - 4}" y="{y + 5}" width="8" height="4" rx="1" fill="#efe9dc" stroke="{OL}" stroke-width="2"/>'
+    mazmorra = ('<ellipse cx="60" cy="104" rx="58" ry="6" fill="#000" opacity=".2"/>' +
+                pa("M10,104 L14,58 L106,58 L110,104 Z", "#6f6a73", 5) +
+                '<path d="M14,72 L106,72 M12,88 L108,88 M38,58 L38,72 M78,58 L78,72 M26,72 L26,88 M60,72 L60,88 M94,72 L94,88 M44,88 L44,104 M80,88 L80,104" stroke="#55505a" stroke-width="2.5"/>' +
+                pa("M32,104 L36,66 L84,66 L88,104 Z", "#1a1220", 4) +
+                "".join(f'<path d="M{36 + k * 1.5},{74 + k * 8} L{84 - k * 1.5},{74 + k * 8}" stroke="#3a3340" stroke-width="5"/>' for k in range(4)) +
+                '<path d="M40,98 Q60,90 80,98" stroke="#ff5a5a" stroke-width="3" fill="none" opacity=".35"/>' +
+                f'<rect x="8" y="34" width="16" height="70" rx="3" fill="#7d7884" stroke="{OL}" stroke-width="4"/><rect x="96" y="34" width="16" height="70" rx="3" fill="#7d7884" stroke="{OL}" stroke-width="4"/>' +
+                craneo(16, 26) + craneo(104, 26) +
+                el(30, 60, 8, 3, "#6b8a3a", 0) + f'<path d="M100,46 L104,56 L100,64" stroke="{OL}" stroke-width="2.5" fill="none"/>')
+    write("objetos/mazmorra.svg", wrap(VCUEVA, mazmorra))
+
+    # ---------- aldeanos (mirando a la derecha) ----------
+    def persona(camisa, mandil, sombrero, extra=""):
+        piel = "#f5c39b"
+        return (el(60, 92, 20, 4, "#000", 0, 'opacity=".18"') +
+                f'<rect x="50" y="76" width="8" height="15" rx="3" fill="#5a3a28" stroke="{OL}" stroke-width="3"/><rect x="62" y="76" width="8" height="15" rx="3" fill="#5a3a28" stroke="{OL}" stroke-width="3"/>' +
+                pa("M44,80 Q42,60 50,54 L70,54 Q78,60 76,80 Z", camisa, SW2) + (pa("M50,58 L70,58 L72,80 L48,80 Z", mandil, 3) if mandil else "") +
+                ci(44, 70, 6, piel, 3) + ci(76, 70, 6, piel, 3) +
+                ci(60, 36, 21, piel) +
+                el(66, 36, 3.2, 4.4, OL, 0) + ci(67, 34.5, 1.3, "#fff", 0) + el(53, 36, 3.2, 4.4, OL, 0) + ci(54, 34.5, 1.3, "#fff", 0) +
+                el(72, 44, 4, 2.4, "#ff8fa3", 0, 'opacity=".6"') + el(47, 44, 4, 2.4, "#ff8fa3", 0, 'opacity=".6"') +
+                f'<path d="M57,46 Q61,49 65,46" stroke="{OL}" stroke-width="2.5" fill="none"/>' + sombrero + extra)
+    aldeano = persona("#e8913f", "#6fbf5f", pa("M38,28 Q60,4 82,28 Q60,22 38,28 Z", "#e8c35a", 3.5) + pa("M30,30 Q60,20 90,30 Q60,36 30,30 Z", "#f2d77a", 3.5) + '<path d="M44,27 Q60,22 76,27" stroke="#c9a03f" stroke-width="2.5" fill="none"/>')
+    write("criaturas/aldeano.svg", wrap(VO, aldeano))
+    pescador = persona("#3f8fd8", "", pa("M36,30 Q38,10 60,10 Q82,10 84,30 L92,36 Q60,30 28,36 Z", "#ffd34d", 3.5) + '<path d="M40,26 Q60,20 80,26" stroke="#e0a92e" stroke-width="2.5" fill="none"/>',
+                       pa("M78,66 L94,60 L98,66 L94,72 Z", "#7fb6e8", 2.5) + ci(93, 65, 1.2, OL, 0))
+    write("criaturas/pescador.svg", wrap(VO, pescador))
+    # ---------- vaca y gallina ----------
+    vaca = (el(60, 92, 32, 5, "#000", 0, 'opacity=".18"') +
+            "".join(f'<rect x="{x}" y="74" width="8" height="17" rx="3" fill="#fbf7f0" stroke="{OL}" stroke-width="3"/>' for x in (32, 44, 68, 80)) +
+            "".join(f'<rect x="{x}" y="86" width="8" height="5" rx="2" fill="#4a3a45"/>' for x in (32, 44, 68, 80)) +
+            pa("M24,58 Q24,44 40,44 L80,44 Q92,46 92,58 L92,72 Q90,80 80,80 L36,80 Q24,80 24,70 Z", "#fbf7f0") +
+            el(42, 56, 9, 7, "#3a3040", 0) + el(68, 66, 8, 6, "#3a3040", 0) + el(56, 50, 5, 3.5, "#3a3040", 0) +
+            pa("M24,54 Q16,60 18,70", "none", 3) +
+            el(96, 52, 13, 12, "#fbf7f0") + el(102, 60, 9, 6.5, "#ffb3c1", 3) + ci(99, 60, 1.3, OL, 0) + ci(105, 60, 1.3, OL, 0) +
+            ci(98, 48, 2.6, OL, 0) + ci(98.6, 47.3, 1, "#fff", 0) +
+            pa("M88,42 L84,34 L90,38 Z", "#e8dcc0", 2.5) + pa("M102,40 L106,32 L106,40 Z", "#e8dcc0", 2.5) +
+            el(86, 48, 5, 3, "#fbf7f0", 2.5, 'transform="rotate(-30 86 48)"'))
+    write("criaturas/vaca.svg", wrap(VO, vaca))
+    gallina = (el(60, 92, 20, 4, "#000", 0, 'opacity=".18"') +
+               f'<path d="M54,78 L54,90 M66,78 L66,90 M50,90 L58,90 M62,90 L70,90" stroke="{OL}" stroke-width="5"/><path d="M54,78 L54,90 M66,78 L66,90 M50,90 L58,90 M62,90 L70,90" stroke="#f2a33a" stroke-width="2.5"/>' +
+               pa("M36,62 Q34,44 46,48 Q52,42 60,46 L80,46 Q90,52 84,70 Q78,82 60,82 Q42,82 36,62 Z", "#fbf7f0") +
+               pa("M44,60 Q56,56 64,64 Q54,72 44,66 Z", "#e9e1d4", 2.5) +
+               ci(82, 40, 11, "#fbf7f0") + pa("M76,30 L79,24 L82,29 L85,23 L88,30 Z", "#ef4b5a", 2.5) +
+               pa("M92,40 L100,43 L92,46 Z", "#f2a33a", 2.5) + el(88, 48, 2.6, 4, "#ef4b5a", 2) +
+               ci(85, 38, 2.4, OL, 0) + ci(85.6, 37.3, 0.9, "#fff", 0))
+    write("criaturas/gallina.svg", wrap(VO, gallina))
+
+    # ---------- comida de trueque ----------
+    estofado = ('<ellipse cx="32" cy="54" rx="22" ry="4" fill="#000" opacity=".15"/>' +
+                pa("M8,32 Q10,54 32,54 Q54,54 56,32 Z", "#c98a4b") + el(32, 32, 24, 7, "#a8693a", 4) + el(32, 32, 19, 4.5, "#b85a2e", 0) +
+                ci(25, 31, 3.5, "#f2a33a", 2) + ci(36, 30, 3, "#6fbf5f", 2) + ci(42, 33, 3, "#e8913f", 2) +
+                '<path d="M24,20 Q20,14 24,8 M34,20 Q30,14 34,8 M44,20 Q40,14 44,8" stroke="#fff" stroke-width="2.5" fill="none" opacity=".7"/>')
+    write("items/estofado.svg", wrap(VI, estofado))
+    miel = ('<ellipse cx="32" cy="58" rx="16" ry="3.5" fill="#000" opacity=".15"/>' +
+            f'<rect x="16" y="22" width="32" height="34" rx="9" fill="#f2b32e" stroke="{OL}" stroke-width="4"/>' +
+            pa("M18,30 Q32,36 46,30 L46,26 Q32,30 18,26 Z", "#ffd36b", 0) +
+            f'<rect x="14" y="14" width="36" height="10" rx="3" fill="#c98a4b" stroke="{OL}" stroke-width="3.5"/>' +
+            pa("M20,24 Q22,32 26,30 Q28,36 32,32 Q36,38 38,30 Q42,34 44,24 Z", "#e09a1c", 0) +
+            '<path d="M22,38 Q22,48 28,50" stroke="#fff" stroke-width="3" fill="none" opacity=".5"/>')
+    write("items/miel.svg", wrap(VI, miel))
+    pastel = ('<ellipse cx="32" cy="54" rx="24" ry="4" fill="#000" opacity=".15"/>' +
+              pa("M8,38 L56,38 L52,52 L12,52 Z", "#e8b46a") +
+              pa("M8,38 Q32,18 56,38 Z", "#f2c98a") +
+              "".join(ci(x, y, 3.6, "#7d3c98", 2) for x, y in ((22, 32), (32, 28), (42, 32), (28, 36), (38, 36))) +
+              '<path d="M14,44 L50,44" stroke="#c98a4b" stroke-width="2.5"/>')
+    write("items/pastel.svg", wrap(VI, pastel))
+
+
 if __name__ == "__main__":
     pieces = [guerrero(), sanadora(), mago(), arquero(), cientifica(), arbol()]
-    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); construccion_y_profundidades(); sapo_y_pluma(); pueblo_y_amenazas(); biomas(); icono_app(pieces[0])
+    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); construccion_y_profundidades(); sapo_y_pluma(); pueblo_y_amenazas(); biomas(); sitios(); icono_app(pieces[0])
     # hoja de prueba con todo junto (no se publica)
     inner = ""
     for i, p in enumerate(pieces):

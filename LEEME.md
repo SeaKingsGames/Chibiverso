@@ -112,13 +112,31 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   de lava) y una regla (`BIOMAS`): calor de día en el desierto, frío en la tundra (se quita con abrigo,
   fogata cerca o antorcha) y lava que quema. El HUD muestra los efectos (`efectos`) y avisa al entrar.
   Fogata (`calor: true`): calienta a `CALOR_FOGATA` casillas y alumbra de noche.
-- **Pueblo olvidado** (solo el mundo global). `fundarPueblo()` lo pone una vez, la primera vez que se
-  crea la sala sin que exista (`servidor/src/pueblo.js`): busca un lugar a 32–72 casillas del inicio sin
-  nada de los jugadores cerca (`zonaLibre`) y guarda todo como construcciones del dueño `pueblo` (nadie
-  las puede mover ni quitar): 5 `casa-vieja` con interior oscuro (`dibujarInterior(true)`) y un
-  `cofre-olvidado` adentro (cada quien lo vacía una vez, botín `PUEBLO.botin`), `pozo` (agua dulce:
-  `aguaAqui`), faroles que parpadean de noche, panteón con lápidas y cerca rota, letrero y caminos de
-  tierra. De noche, a menos de `PUEBLO.radio` del pozo salen zombis y esqueletos; de día graznan cuervos.
+- **Sitios** (`servidor/src/sitios.js`, tablas `sitios` y `regiones` del guardado). Cada sitio es un plan
+  de construcciones del dueño `pueblo` (nadie las puede mover ni quitar) más quiénes viven ahí; `SITIOS`
+  en `compartido/reglas.js` da su peso, nombre y aviso al llegar. El cliente recibe la lista (`'sitios'`),
+  anuncia al entrar y los marca en el mapa y el minimapa con una estrella de color.
+  - **Pueblo olvidado**: 5 `casa-vieja` con interior oscuro y `cofre-olvidado` (botín `PUEBLO.botin`),
+    pozo de agua dulce (`aguaAqui`), faroles, panteón y cerca rota. De noche salen zombis y esqueletos;
+    de día graznan cuervos.
+  - **Aldea**: 4 `casa-aldea`, pozo, faroles cálidos, huerto de trigo, corral con vacas, gallinas y una
+    oveja, y 2 aldeanos que hacen **trueques** (sin monedas): cada uno ofrece 3 de `TRUEQUES` según su
+    lugar y la hora (cambian cada hora). Mensajes `'trueques'` → panel (`cliente/src/trueque.js`) y
+    `'trocar'`. A los aldeanos no se les puede pegar; si matan al ganado, vuelve a los 3 minutos.
+  - **Pueblo del mar** (`muelle`): muelles de tablas que se caminan sobre el agua (`mundo.pasarela`;
+    las barcas no pasan por ahí) y `casa-palafito` sobre pilotes, con pescadores que también truecan. Si
+    la región no tiene orilla, en mar abierto sale un **pueblo flotante** (plaza, puentes y embarcadero:
+    se llega en barca); si es pura tierra, sale una aldea.
+  - **Ruinas**: muros caídos, columnas y un cofre en medio (`RUINAS.botin`). De noche, esqueletos y zombis.
+  - **Círculo de runas**: piedras que brillan de noche y un altar (`'tocarRuna'`): llena la vida, quita el
+    veneno y da comida y agua; cada quien puede volver a usarlo cada `RUNAS.espera` segundos.
+  - **Dónde salen.** En el mundo global, uno de cada uno al empezar (`fundarSitiosGlobales`; el pueblo
+    olvidado de antes se respeta). En los mundos infinitos, `revisarRegiones()` revisa una vez cada región
+    de 64×64 alrededor de los jugadores: `sitioDeRegion` decide con la semilla si toca sitio
+    (`INFINITO.sitios`) y cuál, lejos de la isla de inicio.
+- **Mazmorras** (solo mundos infinitos). Algunas regiones (`INFINITO.mazmorras`) tienen, en vez de cueva,
+  una mazmorra: cuartos y pasillos de ladrillo (`generarMazmorra`) con antorchas, esqueletos, zombis,
+  esqueletos de fuego y gólems, y el tesoro en el cuarto más lejano de la entrada (`MAZMORRA.botin`).
 - **Bichos más amenazantes.** Esqueletos (y los de fuego) y gólems más grandes, con dibujo nuevo y
   texturas al doble. Embestida (`def.embestida`): el esqueleto tiembla en rojo (`carga`) y se lanza en
   línea recta; se esquiva con dash. Pisotón del gólem (`def.pisoton`): círculo rojo de aviso y golpe en

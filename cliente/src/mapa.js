@@ -5,6 +5,14 @@ import { TILE, TERRENO, COLORES_PUNTO } from '../../compartido/reglas.js';
 
 const $ = (s) => document.querySelector(s);
 const ESCALA = 3;   // px del lienzo por casilla
+// Color de cada sitio en los mapas.
+export const COLOR_SITIO = { aldea: '#6fbf5f', muelle: '#3f8fd8', ruinas: '#a3a8b0', runas: '#c58cff', olvidado: '#7d6f86' };
+export function estrella(ctx, x, y, r, color) {
+  ctx.beginPath();
+  for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5, rr = k % 2 ? r * 0.48 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  ctx.closePath(); ctx.fillStyle = color; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#2b1d2e'; ctx.stroke();
+}
+
 export const COLOR = {
   [TERRENO.HONDA]: [61, 143, 216], [TERRENO.BAJA]: [99, 181, 234], [TERRENO.ARENA]: [241, 216, 153],
   [TERRENO.PASTO]: [124, 203, 105], [TERRENO.BOSQUE]: [88, 166, 76], [TERRENO.TIERRA]: [201, 146, 94], [TERRENO.ROCA]: [180, 172, 164],
@@ -67,11 +75,12 @@ export function crearMapa({ alCrear, alBorrar }) {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(fondo, 0, 0, lienzo.width, lienzo.height);
     ctx.lineJoin = 'round';
-    for (const c of datos.cuevas) {   // cuevas: arco oscuro
+    for (const c of datos.cuevas) {   // cuevas: arco oscuro (las mazmorras, con borde rojo)
       const [x, y] = aLienzo(c.puerta.x, c.puerta.y - 20);
       ctx.beginPath(); ctx.arc(x, y + 3, 9, Math.PI, 0); ctx.lineTo(x + 9, y + 6); ctx.lineTo(x - 9, y + 6); ctx.closePath();
-      ctx.fillStyle = '#2b1d2e'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff8ec'; ctx.stroke();
+      ctx.fillStyle = '#2b1d2e'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = c.mazmorra ? '#ff6b6b' : '#fff8ec'; ctx.stroke();
     }
+
     for (const b of datos.buceos ?? []) {   // manchas de buceo
       const [x, y] = aLienzo(b.x, b.y);
       ctx.beginPath(); ctx.ellipse(x, y, 9, 6, 0, 0, Math.PI * 2);
@@ -79,10 +88,19 @@ export function crearMapa({ alCrear, alBorrar }) {
     }
     for (const h of datos.casas) {   // casas: cuadrito con techo
       const [x, y] = aLienzo(h.x, h.y);
-      ctx.fillStyle = h.mia ? '#ffd34d' : h.vieja ? '#8d8f96' : '#c98a4b'; ctx.strokeStyle = '#2b1d2e'; ctx.lineWidth = 2.5;
+      ctx.fillStyle = h.mia ? '#ffd34d' : '#c98a4b'; ctx.strokeStyle = '#2b1d2e'; ctx.lineWidth = 2.5;
       ctx.fillRect(x - 6, y - 6, 12, 9); ctx.strokeRect(x - 6, y - 6, 12, 9);
       ctx.beginPath(); ctx.moveTo(x - 9, y - 5); ctx.lineTo(x, y - 13); ctx.lineTo(x + 9, y - 5); ctx.closePath();
-      ctx.fillStyle = h.vieja ? '#7a4a3c' : '#e2563f'; ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e2563f'; ctx.fill(); ctx.stroke();
+    }
+    // sitios: estrella de color con su nombre (encima de todo, para que se lea)
+    ctx.font = '600 15px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    for (const st of datos.sitios ?? []) {
+      const [x, y] = aLienzo(st.x, st.y);
+      if (x < -40 || y < -40 || x > lienzo.width + 40 || y > lienzo.height + 40) continue;
+      estrella(ctx, x, y, 12, COLOR_SITIO[st.tipo]);
+      ctx.lineWidth = 5; ctx.strokeStyle = '#fff8ec'; ctx.strokeText(st.nombre, x, y - 17);
+      ctx.fillStyle = '#2b1d2e'; ctx.fillText(st.nombre, x, y - 17);
     }
     for (const p of datos.puntos) { const [x, y] = aLienzo(p.x, p.y); rombo(x, y, 10, p.color); }
     if (nuevo) { const [x, y] = aLienzo(nuevo.x, nuevo.y); rombo(x, y, 10, color, 0.75); }

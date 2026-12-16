@@ -4,13 +4,13 @@ import { Room } from 'colyseus';
 import { randomUUID } from 'node:crypto';
 import { EstadoMundo, Jugador, Drop, Estructura, Planta } from './estado.js';
 import { Fauna } from './criaturas.js';
-import { planearPueblo, mueblesDeCasa } from './pueblo.js';
+import { planear, alrededorDelInicio, sitioDeRegion, enRegion, mueblesDeCasa, mueblesDeAldea } from './sitios.js';
 
 // Segundos que se guarda el lugar de quien perdió la conexión.
 const RECONEXION = 40;
 // Código de salida cuando el dueño cambió el código del mundo (los de Colyseus van de 4000 a 4010).
 const CODIGO_CAMBIADO = 4101;
-import { crearMundo, casillasDe, puertaCasa, puertaCapa, xDeCasaVieja, INICIO_ZONAS } from '../../compartido/mundo.js';
+import { crearMundo, casillasDe, puertaCasa, puertaCapa, xDeCasaVieja, INICIO_ZONAS, hash2 } from '../../compartido/mundo.js';
 import {
   nuevaIdentidad, verificar, datosDe, mundoPorId, mundosDe, esMiembro, agregarMiembro, crearMundoPrivado, cambiarCodigo, limpiarCodigo, MAX_MUNDOS,
 } from './guardado.js';
@@ -19,6 +19,7 @@ import {
   COLORES_PUNTO, MAX_PUNTOS, PLANTAS, TRASQUILAR, PESCA, ZONA_SIN_CONSTRUIR, VELOCIDAD_BARCA, BARCOS, CRIATURAS, JEFE, MISION, AMULETO,
   CLASES, ITEMS, RECURSOS, RECETAS, STATS, SEMILLA_POR_DEFECTO, ESTRUCTURAS, RADIO_JUGADOR,
   VELOCIDAD_PROYECTIL, horaDelJuego, EXCAVAR, HORNO, COMBUSTIBLE, COLA_HORNO, CUEVAS, DASH, COMBO, CRIAS, BIOMAS, CALOR_FOGATA, TERRENO, esDeNoche, PUEBLO,
+  SITIOS, NOMBRES_ALDEA, NOMBRES_PUERTO, TRUEQUES, RUNAS, INFINITO, MAZMORRA, RUINAS,
 } from '../../compartido/reglas.js';
 
 const limpiarNombre = (n) => String(n ?? '').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 16) || 'Viajero';
@@ -107,10 +108,11 @@ export class SalaMundo extends Room {
     this.plantas = new Map();       // "tx,ty" -> { tipo, tx, ty, plantada, vida, s }
     this.proximoCrecer = 0;
     for (const f of this.datos.cargarPlantas()) if (PLANTAS[f.tipo]) this.agregarPlanta(f);
-    // el Pueblo olvidado del mundo global (se funda la primera vez)
-    if (!this.registro && ![...this.estructuras.values()].some((e) => e.duenoId === 'pueblo')) this.fundarPueblo(semilla);
-    const pozo = [...this.estructuras.values()].find((e) => e.tipo === 'pozo' && e.duenoId === 'pueblo');
-    this.pueblo = pozo ? { x: (pozo.tx + 1) * TILE, y: (pozo.ty + 0.5) * TILE } : null;
+    // sitios especiales: en el global se fundan al empezar; en los infinitos, al explorar
+    this.sitios = this.datos.cargarSitios();
+    this.regiones = new Set(this.datos.cargarRegiones());
+    this.proximaRegion = 0;
+    if (!this.registro) this.fundarSitiosGlobales(semilla);
 
     this.setPatchRate(50);
     this.setSimulationInterval((dt) => this.tick(dt), 100);
@@ -122,6 +124,9 @@ export class SalaMundo extends Room {
     this.onMessage('excavar', (client) => this.alExcavar(client));
     this.onMessage('abrirHorno', (client, m) => this.alAbrirHorno(client, m));
     this.onMessage('hornear', (client, m) => this.alHornear(client, m));
+    this.onMessage('trueques', (client, m) => this.alPedirTrueques(client, m));
+    this.onMessage('trocar', (client, m) => this.alTrocar(client, m));
+    this.onMessage('tocarRuna', (client, m) => this.alTocarRuna(client, m));
     this.onMessage('sacarHorno', (client) => this.alSacarHorno(client));
     this.onMessage('cerrarHorno', (client) => { const p = this.privado.get(client.sessionId); if (p) p.horno = null; });
     this.onMessage('abrirOlvidado', (client, m) => this.alAbrirOlvidado(client, m));
@@ -241,6 +246,7 @@ export class SalaMundo extends Room {
     this.enviarInventario(client);
     client.send('saqueados', [...p.saqueados]);
     client.send('puntos', p.puntos);
+    client.send('sitios', this.listaSitios());
     if (this.mundo.enProfundo(j.x, j.y) && p.mision === 0) p.mision = 1;
     this.actualizarMision(client, true);
     if (!g) this.guardarJugador(client.sessionId);
@@ -520,42 +526,177 @@ export class SalaMundo extends Room {
   // Agua que hay cerca: la del terreno o la de un pozo (dulce).
   aguaAqui(x, y, distancia) {
     const a = this.mundo.aguaDe(x, y, distancia);
-    if (a === 'dulce' || !this.pueblo) return a;
+    if (a === 'dulce') return a;
     for (const e of this.estructuras.values()) if (e.tipo === 'pozo' && Math.hypot((e.tx + 1) * TILE - x, (e.ty + 0.5) * TILE - y) < distancia + 30) return 'dulce';
     return a;
   }
 
-  // Funda el Pueblo olvidado: casas abandonadas (con un cofre olvidado adentro), pozo, panteón,
-  // faroles, letrero y caminos de tierra. Lejos de lo que ya construyeron los jugadores.
-  fundarPueblo(semilla) {
+  // ---------- sitios especiales (aldeas, pueblos del mar, ruinas, runas, pueblo olvidado) ----------
+  // libre: cabe en tierra sin pisar lo de nadie ni a nadie; libreAgua: casilla de mar libre (muelles).
+  reglasDeSitio(semilla) {
+    const cercaDeAlguien = (tx, ty) => [...this.state.jugadores.values()].some((j) => Math.abs(j.x / TILE - tx - 0.5) < 2.5 && Math.abs(j.y / TILE - ty - 0.5) < 2.5);
     const libre = (tipo, tx, ty, extra) =>
       this.mundo.sePuedeConstruir(tipo, tx, ty, { has: (k) => this.ocupado.has(k) || extra.has(k) }) &&
-      !casillasDe(tipo, tx, ty).some(([x, y]) => this.plantas.has(x + ',' + y) || this.state.suelo.has(x + ',' + y));
-    const zonaLibre = (cx, cy) => {
-      for (const e of this.estructuras.values()) if (e.tx > cx - 16 && e.tx < cx + 24 && e.ty > cy - 15 && e.ty < cy + 14) return false;
+      !casillasDe(tipo, tx, ty).some(([x, y]) => this.plantas.has(x + ',' + y) || this.state.suelo.has(x + ',' + y) || cercaDeAlguien(x, y));
+    const libreAgua = (tx, ty) => this.mundo.dentro(tx, ty) && this.mundo.esAgua(this.mundo.tile(tx, ty)) && this.mundo.esMar(tx, ty) &&
+      !this.ocupado.has(tx + ',' + ty) && !this.mundo.esFija(tx, ty) && !cercaDeAlguien(tx, ty);
+    const zonaLibre = (cx, cy, r) => {
+      for (const e of this.estructuras.values()) if (Math.abs(e.tx - cx) < r && Math.abs(e.ty - cy) < r) return false;
       return true;
     };
-    const plan = planearPueblo(this.mundo, semilla, libre, zonaLibre);
-    if (!plan) return console.log('No hubo lugar para el Pueblo olvidado');
+    return { libre, libreAgua, zonaLibre, semilla };
+  }
+
+  // Crea las piezas del plan como construcciones del dueño `pueblo` (nadie las puede quitar), los
+  // caminos y el huerto, y guarda el sitio con quiénes viven ahí (aldeanos, pescadores, ganado).
+  fundarSitio(plan, semilla) {
+    const { tipo, centro } = plan;
+    const h = hash2(semilla + 410, centro.tx, centro.ty);
+    // nombre al azar de su lista, sin repetir uno que ya exista (mientras queden)
+    const lista = tipo === 'aldea' ? NOMBRES_ALDEA.map((n) => `Aldea ${n}`) : tipo === 'muelle' ? NOMBRES_PUERTO : null;
+    let nombre = SITIOS[tipo].nombre;
+    if (lista) {
+      const usados = new Set(this.sitios.map((q) => q.nombre)), k0 = Math.floor(h * lista.length);
+      nombre = lista[k0];
+      for (let k = 0; k < lista.length; k++) { const c = lista[(k0 + k) % lista.length]; if (!usados.has(c)) { nombre = c; break; } }
+    }
+    const id = `${tipo}-${centro.tx}_${centro.ty}`;
     let n = 0;
-    const nueva = (tipo, tx, ty, lugar = -1) => {
-      const e = { id: `pueblo-${n++}`, tipo, tx, ty, duenoId: 'pueblo', duenoNombre: PUEBLO.nombre, lugar, datos: {} };
+    const nueva = (t, tx, ty, lugar = -1, datos = {}) => {
+      const e = { id: `${id}-${n++}`, tipo: t, tx, ty, duenoId: 'pueblo', duenoNombre: nombre, lugar, datos };
       this.agregarEstructura(e);
       this.datos.guardarEstructura(e);
       return e;
     };
-    for (const { tipo, tx, ty } of plan.piezas) {
-      const e = nueva(tipo, tx, ty, tipo === 'casa-vieja' ? this.siguienteLugar++ : -1);
-      if (tipo !== 'casa-vieja') continue;
+    for (const pz of plan.piezas) {
+      const ed = ESTRUCTURAS[pz.tipo];
+      const e = nueva(pz.tipo, pz.tx, pz.ty, ed.casa ? this.siguienteLugar++ : -1, pz.datos);
+      if (!ed.casa) continue;
       const o = this.mundo.origenInterior(e.lugar), otx = o.x / TILE, oty = o.y / TILE;
-      for (const mu of mueblesDeCasa(semilla, e.lugar)) nueva(mu.tipo, otx + mu.lx, oty + mu.ly);
+      const muebles = pz.tipo === 'casa-vieja' ? mueblesDeCasa(semilla, e.lugar) : mueblesDeAldea(semilla, e.lugar);
+      for (const mu of muebles) nueva(mu.tipo, otx + mu.lx, oty + mu.ly);
     }
-    for (const [tx, ty] of plan.camino) {
+    for (const [tx, ty] of [...plan.camino, ...(plan.huerto ?? [])]) {
       this.mundo.cambiarSuelo(tx, ty, TERRENO.TIERRA);
       this.state.suelo.set(tx + ',' + ty, TERRENO.TIERRA);
       this.datos.guardarSuelo(tx, ty, TERRENO.TIERRA);
     }
-    console.log(`Pueblo olvidado fundado en ${plan.centro.tx},${plan.centro.ty} (${plan.casas} casas)`);
+    for (const [tx, ty] of plan.cultivos ?? []) {   // trigo ya crecido
+      const pl = { tipo: 'trigo', tx, ty, plantada: Date.now() - 3600000 };
+      this.agregarPlanta(pl);
+      this.datos.guardarPlanta(pl);
+    }
+    const sitio = { id, tipo, nombre, x: plan.x, y: plan.y, radio: plan.radio, habitantes: plan.habitantes ?? [] };
+    this.sitios.push(sitio);
+    this.datos.guardarSitio(sitio);
+    this.broadcast('sitios', this.listaSitios());
+    console.log(`${nombre} fundado en ${centro.tx},${centro.ty}`);
+    return sitio;
+  }
+
+  listaSitios() { return this.sitios.map(({ id, tipo, nombre, x, y, radio }) => ({ id, tipo, nombre, x, y, radio })); }
+
+  // Isla global: uno de cada uno (el Pueblo olvidado ya estaba), lejos de lo de los jugadores.
+  fundarSitiosGlobales(semilla) {
+    // el Pueblo olvidado de antes se registra como sitio
+    const pozo = [...this.estructuras.values()].find((e) => e.tipo === 'pozo' && e.id.startsWith('pueblo-'));
+    if (pozo && !this.sitios.some((s) => s.tipo === 'olvidado')) {
+      const sitio = { id: 'pueblo', tipo: 'olvidado', nombre: PUEBLO.nombre, x: (pozo.tx + 1) * TILE, y: (pozo.ty + 0.5) * TILE, radio: PUEBLO.radio, habitantes: [] };
+      this.sitios.push(sitio);
+      this.datos.guardarSitio(sitio);
+    }
+    const reglas = this.reglasDeSitio(semilla);
+    for (const [tipo, rmin, rmax] of [['olvidado', 32, 72], ['aldea', 26, 84], ['muelle', 30, 126], ['runas', 20, 96]]) {
+      if (this.sitios.some((s) => s.tipo === tipo)) continue;
+      const plan = planear(tipo, this.mundo, alrededorDelInicio(this.mundo, semilla, tipo, rmin, rmax), reglas);
+      if (plan) this.fundarSitio(plan, semilla);
+      else console.log(`No hubo lugar para: ${tipo}`);
+    }
+  }
+
+  // Mundos infinitos: al acercarse alguien, cada región de alrededor se revisa una sola vez y, si le
+  // toca, se funda su sitio.
+  revisarRegiones() {
+    if (!this.mundo.infinito) return;
+    const R = INFINITO.region, vistas = new Set();
+    this.state.jugadores.forEach((j) => {
+      if (!this.mundo.enMapa(j.x, j.y)) return;
+      const rx = Math.floor(j.x / TILE / R), ry = Math.floor(j.y / TILE / R);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) vistas.add((rx + dx) + ',' + (ry + dy));
+    });
+    for (const k of vistas) {
+      if (this.regiones.has(k)) continue;
+      this.regiones.add(k);
+      const [rx, ry] = k.split(',').map(Number);
+      this.datos.marcarRegion(rx, ry);
+      const tipo = sitioDeRegion(this.mundo, this.state.semilla, rx, ry);
+      if (!tipo) continue;
+      // si al pueblo del mar no le tocó orilla, en esa región va una aldea en tierra
+      for (const t of tipo === 'muelle' ? ['muelle', 'aldea'] : [tipo]) {
+        const plan = planear(t, this.mundo, enRegion(this.mundo, this.state.semilla, t, rx, ry), this.reglasDeSitio(this.state.semilla));
+        if (plan) { this.fundarSitio(plan, this.state.semilla); break; }
+      }
+    }
+  }
+
+  // ---------- trueques con aldeanos y pescadores ----------
+  // Cada aldeano ofrece 3 trueques de su lista; cambian cada hora.
+  ofertasDe(b) {
+    const lista = TRUEQUES[CRIATURAS[b.tipo].aldeano] ?? [];
+    let h = 0;
+    for (const ch of `${b.sitio}:${b.slot}`) h = (h * 31 + ch.charCodeAt(0)) | 0;
+    const hora = Math.floor(Date.now() / 3600000);
+    const elegidas = [];
+    for (let k = 0; elegidas.length < Math.min(3, lista.length) && k < 40; k++) {
+      const i = Math.floor(hash2(h, hora, k) * lista.length);
+      if (!elegidas.includes(i)) elegidas.push(i);
+    }
+    return elegidas.map((i) => ({ da: lista[i][0], recibe: lista[i][1] }));
+  }
+
+  aldeanoCerca(client, id) {
+    const j = this.state.jugadores.get(client.sessionId), b = this.fauna.bichos.get(id);
+    if (!j || !b || !CRIATURAS[b.tipo].aldeano || Math.hypot(b.x - j.x, b.y - j.y) > ALCANCE + 40) return null;
+    return b;
+  }
+
+  alPedirTrueques(client, m) {
+    const b = this.aldeanoCerca(client, m?.id);
+    if (!b) return;
+    b.quieta = Date.now() + 8000;   // se queda a platicar
+    client.send('trueques', { id: b.id, tipo: b.tipo, ofertas: this.ofertasDe(b) });
+  }
+
+  alTrocar(client, m) {
+    const p = this.privado.get(client.sessionId), b = this.aldeanoCerca(client, m?.id);
+    const oferta = b && this.ofertasDe(b)[m?.k];
+    if (!p || !oferta) return;
+    const [da, n] = oferta.da, [recibe, r] = oferta.recibe;
+    if (this.contar(p.inv, da) < n) return client.send('aviso', { texto: `Te faltan ${ITEMS[da].nombre.toLowerCase()}` });
+    const prueba = p.inv.map((c) => (c ? { ...c } : null));
+    this.quitar(prueba, da, n);
+    if (this.agregar(prueba, recibe, r) > 0) return client.send('aviso', { texto: 'No te cabe en el inventario' });
+    p.inv.splice(0, p.inv.length, ...prueba);
+    this.enviarInventario(client);
+    b.quieta = Date.now() + 8000;
+    client.send('trocado', { item: recibe, n: r });
+    client.send('trueques', { id: b.id, tipo: b.tipo, ofertas: this.ofertasDe(b) });
+  }
+
+  // Altar de runas: te llena la vida y un poco la comida y el agua (cada RUNAS.espera segundos).
+  alTocarRuna(client, m) {
+    const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId), e = this.estructuras.get(m?.id);
+    if (!j || !p || !e || !ESTRUCTURAS[e.tipo].runa || Math.hypot(j.x - (e.tx + 0.5) * TILE, j.y - (e.ty + 0.8) * TILE) > ALCANCE + 30) return;
+    const ahora = Date.now();
+    p.runas ??= {};
+    if (p.runas[e.id] > ahora) return client.send('aviso', { texto: `Las runas descansan. Vuelve en ${Math.ceil((p.runas[e.id] - ahora) / 60000)} min` });
+    p.runas[e.id] = ahora + RUNAS.espera * 1000;
+    p.vida = STATS.max;
+    p.comida = Math.min(STATS.max, p.comida + RUNAS.comida);
+    p.agua = Math.min(STATS.max, p.agua + RUNAS.agua);
+    p.veneno = null;
+    j.vida = STATS.max; j.comida = Math.round(p.comida); j.agua = Math.round(p.agua);
+    this.broadcast('runa', { id: e.id, quien: client.sessionId });
   }
 
   alBeber(client) {
@@ -771,6 +912,7 @@ export class SalaMundo extends Room {
     this.estructuras.set(e.id, e);
     const set = ESTRUCTURAS[e.tipo].pasable ? this.pisables : this.bloqueadas;
     for (const [cx, cy] of casillasDe(e.tipo, e.tx, e.ty)) set.add(cx + ',' + cy);
+    if (ESTRUCTURAS[e.tipo].pasarela) this.mundo.pasarela(e.tx, e.ty, true);   // muelle: se camina encima del agua
   }
 
   // Quitar algo tuyo: vuelve a tu inventario (el cofre y el horno, vacíos; la casa no).
@@ -1382,7 +1524,9 @@ export class SalaMundo extends Room {
     if (!cofre || Math.hypot(j.x - cofre.x, j.y - cofre.y) > ALCANCE + 20) return;
     if (p.saqueados.has(cofre.id)) return client.send('aviso', { texto: 'Ya vaciaste este cofre' });
     const items = [];
-    const botin = delPueblo ? PUEBLO.botin : zb ? BARCOS.botin : zp ? [...CUEVAS.botin, ['oro', 1, 3, 0.7], ['lingote-oro', 1, 1, 0.3]] : CUEVAS.botin;
+    const mazmorra = !delPueblo && cv && this.mundo.cueva(cv.i).mazmorra;
+    const botin = delPueblo ? (e.datos?.botin === 'ruinas' ? RUINAS.botin : PUEBLO.botin) : mazmorra ? MAZMORRA.botin
+      : zb ? BARCOS.botin : zp ? [...CUEVAS.botin, ['oro', 1, 3, 0.7], ['lingote-oro', 1, 1, 0.3]] : CUEVAS.botin;
     for (const [item, min, max, prob] of botin) {
       if (Math.random() < prob) items.push([item, min + Math.floor(Math.random() * (max - min + 1))]);
     }
@@ -1439,6 +1583,7 @@ export class SalaMundo extends Room {
     if (this.state.hora !== hora) this.state.hora = hora;
     this.fauna.tick(seg, ahora);
     if (ahora >= this.proximoCrecer) { this.proximoCrecer = ahora + 2000; this.crecer(ahora); }
+    if (ahora >= this.proximaRegion) { this.proximaRegion = ahora + 2000; this.revisarRegiones(); }
 
     // reaparecen los recursos
     for (const [id, cuando] of this.reaparecen) {
