@@ -233,6 +233,122 @@ function planRuinas(mundo, cx, cy, libre, h) {
   return { centro: { tx: cx, ty: cy }, x: (cx + 0.5) * T, y: (cy + 0.5) * T, piezas: c.piezas, camino: [], casas: 0, radio: 11 };
 }
 
+// ---------- Fortalezas: cada una con sus bichos, su jefe y un tesoro ----------
+// Un habitante: quién, dónde (casilla) y qué tanto se aleja (casillas).
+const hab = (tipo, tx, ty, r) => ({ tipo, x: (tx + 0.5) * T, y: (ty + 0.5) * T, r });
+const fortaleza = (c, cx, cy, habitantes, radio, caja) => ({ centro: { tx: cx, ty: cy }, x: (cx + 0.5) * T, y: (cy + 0.5) * T, piezas: c.piezas, camino: [], casas: 0, habitantes, radio, caja });
+
+// Muralla rectangular (de x0,y0 a x1,y1) con torres en las esquinas y un hueco de entrada abajo.
+// Devuelve cuántos tramos se pusieron de los que debían ir.
+function muralla(c, x0, y0, x1, y1, muro, torre, cx) {
+  let puestos = 0, total = 0;
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+    if (x !== x0 && x !== x1 && y !== y0 && y !== y1) continue;
+    if (y === y1 && Math.abs(x - cx) <= 1) continue;   // la entrada
+    total++;
+    const esquina = (x === x0 || x === x1) && (y === y0 || y === y1);
+    if (c.poner(esquina || (y === y1 && Math.abs(x - cx) === 2) ? torre : muro, x, y)) puestos++;
+  }
+  return puestos / total;
+}
+
+// Castillo (pradera): murallas con torres, patio con alfombra hasta el trono, estandartes y braseros.
+function planCastillo(mundo, cx, cy, libre) {
+  const c = colocador(libre);
+  if (!c.poner('trono', cx, cy - 5) || !c.poner('cofre-olvidado', cx + 1, cy - 5, { botin: 'castillo' })) return null;
+  if (muralla(c, cx - 7, cy - 6, cx + 7, cy + 6, 'muro-castillo', 'torre-castillo', cx) < 0.85) return null;
+  for (const x of [cx - 2, cx + 2]) c.poner('estandarte', x, cy - 5);
+  for (const [x, y] of [[cx - 4, cy - 2], [cx + 4, cy - 2], [cx - 4, cy + 3], [cx + 4, cy + 3]]) c.poner('brasero', x, y);
+  for (let y = cy - 4; y <= cy + 6; y++) c.poner('alfombra', cx, y);
+  for (const [x, y] of [[cx - 6, cy - 5], [cx + 6, cy - 5], [cx - 6, cy + 5], [cx + 6, cy + 5]]) c.poner('barril', x, y);
+  return fortaleza(c, cx, cy, [hab('rey-caido', cx, cy - 3, 3), hab('caballero', cx - 3, cy, 3), hab('caballero', cx + 3, cy, 3),
+    hab('esqueleto-arquero', cx - 5, cy - 4, 1.5), hab('esqueleto-arquero', cx + 5, cy - 4, 1.5), hab('esqueleto', cx, cy + 8, 3), hab('esqueleto', cx - 2, cy + 8, 3)], 11, [cx - 7, cy - 6, cx + 7, cy + 6]);
+}
+
+// Pirámide (desierto): la pirámide, un patio de arenisca enfrente con obeliscos, jarrones, el sarcófago y el tesoro.
+function planPiramide(mundo, cx, cy, libre) {
+  const c = colocador(libre);
+  if (!c.poner('piramide', cx - 3, cy - 6) || !c.poner('cofre-olvidado', cx, cy - 1, { botin: 'piramide' }) || !c.poner('sarcofago', cx, cy + 1)) return null;
+  let obeliscos = 0;
+  for (const [x, y] of [[cx - 5, cy - 1], [cx + 5, cy - 1], [cx - 5, cy + 4], [cx + 5, cy + 4]]) if (c.poner('obelisco', x, y)) obeliscos++;
+  if (obeliscos < 3) return null;
+  for (const [x, y] of [[cx - 3, cy + 3], [cx + 3, cy + 3], [cx - 4, cy], [cx + 4, cy]]) c.poner('jarron', x, y);
+  for (let y = cy - 1; y <= cy + 5; y++) for (let x = cx - 4; x <= cx + 4; x++) c.poner('piso-arenisca', x, y);
+  return fortaleza(c, cx, cy, [hab('faraon', cx, cy + 2, 3), hab('momia', cx - 3, cy + 1, 3), hab('momia', cx + 3, cy + 1, 3), hab('momia', cx, cy + 4, 3),
+    hab('alacran', cx - 6, cy + 3, 4), hab('alacran', cx + 6, cy + 2, 4)], 10, [cx - 5, cy - 6, cx + 5, cy + 5]);
+}
+
+// Fortaleza de hielo (tundra): muros y torres de hielo, piso helado y el trono del yeti.
+function planHielo(mundo, cx, cy, libre) {
+  const c = colocador(libre);
+  if (!c.poner('trono-hielo', cx, cy - 3) || !c.poner('cofre-olvidado', cx - 1, cy - 3, { botin: 'fortaleza-hielo' })) return null;
+  if (muralla(c, cx - 5, cy - 4, cx + 5, cy + 4, 'muro-hielo', 'torre-hielo', cx) < 0.85) return null;
+  for (let y = cy - 2; y <= cy + 4; y++) for (let x = cx - 3; x <= cx + 3; x++) if ((x + y) % 2 === 0 || Math.abs(x - cx) <= 1) c.poner('piso-hielo', x, y);
+  return fortaleza(c, cx, cy, [hab('yeti', cx, cy, 3), hab('muneco-nieve', cx - 3, cy - 2, 1.5), hab('muneco-nieve', cx + 3, cy - 2, 1.5), hab('muneco-nieve', cx - 3, cy + 2, 1.5),
+    hab('oso-polar', cx + 6, cy + 6, 4)], 9, [cx - 5, cy - 4, cx + 5, cy + 4]);
+}
+
+// Templo de lava (bioma muerto): plataforma de obsidiana con columnas, braseros y el altar de fuego.
+function planTemplo(mundo, cx, cy, libre) {
+  const c = colocador(libre);
+  if (!c.poner('altar-fuego', cx, cy - 3) || !c.poner('cofre-olvidado', cx + 1, cy - 3, { botin: 'templo-lava' })) return null;
+  let columnas = 0;
+  for (const [x, y] of [[cx - 4, cy - 4], [cx + 4, cy - 4], [cx - 4, cy], [cx + 4, cy], [cx - 4, cy + 4], [cx + 4, cy + 4], [cx - 2, cy - 4], [cx + 2, cy - 4]]) if (c.poner('columna-obsidiana', x, y)) columnas++;
+  if (columnas < 6) return null;
+  for (const [x, y] of [[cx - 1, cy - 3], [cx + 2, cy - 3], [cx - 3, cy + 2], [cx + 3, cy + 2]]) c.poner('brasero', x, y);
+  let piso = 0;
+  for (let y = cy - 3; y <= cy + 5; y++) for (let x = cx - 3; x <= cx + 3; x++) if (c.poner('piso-obsidiana', x, y)) piso++;
+  if (piso < 30) return null;
+  return fortaleza(c, cx, cy, [hab('dragon-ceniza', cx, cy, 3), hab('demonio-fuego', cx - 3, cy + 3, 3), hab('demonio-fuego', cx + 3, cy + 3, 3), hab('demonio-fuego', cx, cy + 5, 3),
+    hab('esqueleto-fuego', cx - 6, cy, 3), hab('esqueleto-fuego', cx + 6, cy, 3)], 9, [cx - 4, cy - 4, cx + 4, cy + 5]);
+}
+
+// Campamento de bandidos (pradera): empalizada, tiendas, fogata en medio, carreta y el botín.
+function planCampamento(mundo, cx, cy, libre) {
+  const c = colocador(libre);
+  if (!c.poner('fogata', cx, cy) || !c.poner('cofre-olvidado', cx + 1, cy - 4, { botin: 'campamento' })) return null;
+  let tiendas = 0;
+  for (const [x, y] of [[cx - 4, cy - 4], [cx + 2, cy - 4], [cx - 5, cy + 1], [cx + 3, cy + 1]]) if (c.poner('tienda', x, y)) tiendas++;
+  if (tiendas < 3) return null;
+  let estacas = 0, total = 0;
+  for (let k = 0; k < 40; k++) {   // empalizada en óvalo, con la entrada abajo
+    const a = (k / 40) * Math.PI * 2, x = cx + Math.round(Math.cos(a) * 7.5), y = cy + Math.round(Math.sin(a) * 6.5);
+    if (y > cy + 4 && Math.abs(x - cx) <= 1) continue;
+    total++;
+    if (c.poner('empalizada', x, y)) estacas++;
+  }
+  if (estacas < total * 0.6) return null;
+  c.poner('carreta', cx - 2, cy + 4); c.poner('barril', cx + 2, cy + 3); c.poner('barril', cx + 3, cy + 3);
+  return fortaleza(c, cx, cy, [hab('jefe-bandido', cx, cy - 2, 3), hab('bandido', cx - 2, cy + 2, 3), hab('bandido', cx + 2, cy + 1, 3), hab('bandido', cx, cy + 3, 3),
+    hab('bandido-arquero', cx - 5, cy - 2, 1.5), hab('bandido-arquero', cx + 5, cy - 2, 1.5)], 10, [cx - 7, cy - 6, cx + 7, cy + 6]);
+}
+
+// Barco fantasma (mar abierto): cubierta que se camina, mástiles, timón, cañones y el cofre del capitán.
+function planBarco(mundo, cx, cy, libreAgua) {
+  const piso = new Set(), solidos = new Set(), piezas = [];
+  for (let y = cy - 7; y <= cy + 7; y++) for (let x = cx - 10; x <= cx + 10; x++) if (!libreAgua(x, y)) return null;   // todo alrededor, mar
+  const filas = { [-2]: [-4, 3], [-1]: [-5, 4], 0: [-6, 6], 1: [-5, 4], 2: [-4, 3] };   // de dónde a dónde va la cubierta en cada fila
+  const sobre = (tipo, x, y, datos) => { solidos.add(x + ',' + y); piezas.push(datos ? { tipo, tx: x, ty: y, datos } : { tipo, tx: x, ty: y }); };
+  sobre('mastil', cx - 2, cy); sobre('mastil', cx + 2, cy); sobre('timon', cx - 5, cy);
+  sobre('canon', cx - 3, cy - 2); sobre('canon', cx + 1, cy - 2); sobre('canon', cx - 3, cy + 2); sobre('canon', cx + 1, cy + 2);
+  sobre('cofre-pirata', cx + 4, cy, { botin: 'barco-fantasma' }); sobre('barril', cx - 4, cy - 1);
+  for (const [dy, [a, b]] of Object.entries(filas)) for (let x = cx + a; x <= cx + b; x++) {
+    const y = cy + Number(dy);
+    if (!solidos.has(x + ',' + y)) { piso.add(x + ',' + y); piezas.push({ tipo: 'cubierta', tx: x, ty: y }); }
+  }
+  return { centro: { tx: cx, ty: cy }, x: (cx + 0.5) * T, y: (cy + 0.5) * T, piezas, camino: [], casas: 0, radio: 9, flotante: true,
+    habitantes: [hab('capitan-pirata', cx, cy, 2), hab('pirata', cx - 3, cy - 1, 2), hab('pirata', cx + 3, cy + 1, 2), hab('pirata', cx - 1, cy + 1, 2), hab('pirata', cx + 1, cy - 1, 2)] };
+}
+
+// Torre del mago oscuro: la torre, un círculo mágico enfrente y cristales que flotan.
+function planTorre(mundo, cx, cy, libre) {
+  const c = colocador(libre);
+  if (!c.poner('torre-mago', cx - 1, cy - 3) || !c.poner('cofre-olvidado', cx + 2, cy - 1, { botin: 'torre-mago' })) return null;
+  if (!c.poner('circulo-magico', cx - 2, cy)) return null;   // 5 × 5 casillas enfrente de la torre
+  for (const [x, y] of [[cx - 3, cy - 1], [cx + 3, cy + 1], [cx - 3, cy + 5], [cx + 3, cy + 5]]) c.poner('cristal-flotante', x, y);
+  return fortaleza(c, cx, cy, [hab('mago-oscuro', cx, cy + 2, 3), hab('esqueleto', cx - 3, cy + 3, 3), hab('esqueleto', cx + 3, cy + 3, 3)], 9, [cx - 4, cy - 4, cx + 4, cy + 5]);
+}
+
 // ---------- Círculo de runas: siete piedras alrededor de un altar ----------
 function planRunas(mundo, cx, cy, libre, h) {
   const c = colocador(libre);
@@ -281,7 +397,8 @@ export function mueblesDeAldea(semilla, n) {
   return [{ tipo: 'mesa', lx: x, ly: 2 }, { tipo: 'banca', lx: x + 1 === INTERIOR.puerta ? x - 1 : x + 1, ly: 3 }];
 }
 
-const PLANES = { olvidado: planOlvidado, aldea: planAldea, ruinas: planRuinas, runas: planRunas };
+const PLANES = { olvidado: planOlvidado, aldea: planAldea, ruinas: planRuinas, runas: planRunas, castillo: planCastillo, piramide: planPiramide,
+  'fortaleza-hielo': planHielo, 'templo-lava': planTemplo, campamento: planCampamento, 'torre-mago': planTorre };
 
 // Busca dónde poner un sitio. alrededor: lista de centros a probar (en orden). zonaLibre(cx, cy, radio):
 // no hay nada de los jugadores cerca. Devuelve el mejor plan (más casas y menos árboles en medio).
@@ -294,15 +411,18 @@ export function planear(tipo, mundo, alrededor, { libre, libreAgua, zonaLibre, s
       const dirs = orillas(mundo, cx, cy);
       if (!dirs.length) plan = planIslote(mundo, cx, cy, libreAgua);   // en mar abierto: pueblo flotante
       for (const d of dirs) if ((plan = planMuelle(mundo, cx, cy, d, libre, libreAgua))) break;
-    } else plan = PLANES[tipo](mundo, cx, cy, libre, semilla + cx * 7 + cy * 13);
+    } else if (tipo === 'barco-fantasma') plan = planBarco(mundo, cx, cy, libreAgua);
+    else plan = PLANES[tipo](mundo, cx, cy, libre, semilla + cx * 7 + cy * 13);
     if (!plan) continue;
+    // los pueblos y las fortalezas: mejor donde haya menos árboles y rocas en medio
+    const caja = plan.caja ?? (tipo === 'olvidado' || tipo === 'aldea' ? [cx - 11, cy - 10, cx + 14, cy + 9] : null);
     let estorbos = 0;
-    if (tipo === 'olvidado' || tipo === 'aldea') for (let j = -10; j <= 9; j++) for (let i = -11; i <= 14; i++) if (mundo.recurso(cx + i, cy + j)) estorbos++;
+    if (caja) for (let y = caja[1]; y <= caja[3]; y++) for (let x = caja[0]; x <= caja[2]; x++) if (mundo.recurso(x, y)) estorbos++;
     plan.puntos = plan.casas * 100 - estorbos;
     plan.tipo = tipo;
     if (!mejor || plan.puntos > mejor.puntos) mejor = plan;
-    if (tipo !== 'olvidado' && tipo !== 'aldea') break;   // los demás: el primero que quepa
-    if (estorbos < 25 && plan.casas >= (tipo === 'aldea' ? 4 : 5)) break;
+    if (!caja) break;   // los demás: el primero que quepa
+    if (plan.caja ? estorbos < 6 : estorbos < 25 && plan.casas >= (tipo === 'aldea' ? 4 : 5)) break;
   }
   return mejor;
 }
@@ -312,13 +432,22 @@ export function sitioDeRegion(mundo, semilla, rx, ry) {
   const R = INFINITO.region, { spawn } = mundo;
   if (Math.hypot((rx + 0.5) * R - spawn.tx, (ry + 0.5) * R - spawn.ty) < INFINITO.isla + R) return null;
   if (hash2(semilla + 400, rx, ry) >= INFINITO.sitios) return null;
-  let h = hash2(semilla + 401, rx, ry);
-  for (const [tipo, s] of Object.entries(SITIOS)) { if (h < s.peso) return tipo; h -= s.peso; }
-  return 'ruinas';
+  // qué puede salir depende de lo que hay en medio de la región: en mar abierto, barcos y pueblos
+  // flotantes; en tierra, según el bioma (la pirámide en el desierto, el castillo en la pradera…)
+  const cx = Math.floor((rx + 0.5) * R), cy = Math.floor((ry + 0.5) * R);
+  const mar = mundo.esAgua(mundo.tile(cx, cy)) && mundo.esMar(cx, cy), bioma = mundo.bioma(cx, cy);
+  const opciones = Object.entries(SITIOS).filter(([t, s]) => (mar ? s.mar || t === 'muelle' : !s.mar && (!s.biomas || s.biomas.includes(bioma))));
+  let h = hash2(semilla + 401, rx, ry) * opciones.reduce((n, [, s]) => n + s.peso, 0);
+  for (const [tipo, s] of opciones) { if (h < s.peso) return tipo; h -= s.peso; }
+  return opciones.at(-1)?.[0] ?? null;
 }
 // Centros a probar dentro de la región (rx, ry).
 export function enRegion(mundo, semilla, tipo, rx, ry) {
   const R = INFINITO.region, lista = [];
+  if (tipo === 'barco-fantasma') {   // en mar abierto, cerca del centro
+    for (const [i, j] of [[32, 32], [26, 30], [38, 34], [30, 38], [36, 26], [22, 36], [42, 28]]) lista.push([rx * R + i, ry * R + j]);
+    return lista;
+  }
   if (tipo === 'muelle') {
     for (let j = 6; j < R - 6; j += 3) for (let i = 6; i < R - 6; i += 3) {
       const tx = rx * R + i, ty = ry * R + j;

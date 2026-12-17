@@ -33,6 +33,10 @@ const ORIGEN_ESTRUCTURA = {   // base de cada dibujo
   'casa-aldea': 136 / 140, 'casa-palafito': 156 / 160, muelle: 1, barril: 60 / 64, 'red-pesca': 60 / 64, heno: 60 / 64, 'altar-runa': 60 / 64,
   'farol-calido': 76 / 80, columna: 76 / 80, 'piedra-runa': 76 / 80, 'muro-ruina': 52 / 56,
   generador: 60 / 64, 'cofre-premio': 60 / 64, cartel: 60 / 64, guia: 92 / 110,
+  'muro-castillo': 52 / 56, 'muro-hielo': 52 / 56, empalizada: 52 / 56, 'torre-castillo': 76 / 80, 'torre-hielo': 76 / 80, estandarte: 76 / 80, obelisco: 76 / 80,
+  'columna-obsidiana': 76 / 80, 'cristal-flotante': 76 / 80, trono: 60 / 64, 'trono-hielo': 60 / 64, brasero: 60 / 64, jarron: 60 / 64, sarcofago: 60 / 64, 'altar-fuego': 60 / 64,
+  timon: 1, canon: 1, 'cofre-pirata': 1, alfombra: 1, 'piso-arenisca': 1, 'piso-hielo': 1, 'piso-obsidiana': 1, 'circulo-magico': 1, cubierta: 1,
+  piramide: 226 / 230, 'torre-mago': 236 / 240, tienda: 86 / 90, carreta: 52 / 56, mastil: 1,
 };
 const TEXTURA_ESTRUCTURA = { 'cofre-olvidado': 'cofre-viejo', cartel: 'letrero' };
 // Lo que alumbra de noche (y en la oscuridad): dónde va la luz en la casilla, su estilo y su color.
@@ -42,6 +46,10 @@ const LUCES = {
   'farol-calido': { dx: 0.75, dy: -0.2, clase: 'luz-fuego', radio: 95 },
   'piedra-runa': { dx: 0.5, dy: -0.5, clase: 'luz-cristal', radio: 55, color: '#c58cff' },
   'altar-runa': { dx: 0.5, dy: 0.4, clase: 'luz-cristal', radio: 75, color: '#9ff2ff' },
+  brasero: { dx: 0.5, dy: 0.1, clase: 'luz-fuego', radio: 105 },
+  'altar-fuego': { dx: 0.5, dy: 0.1, clase: 'luz-fuego', radio: 120 },
+  'cristal-flotante': { dx: 0.5, dy: -0.7, clase: 'luz-cristal', radio: 70, color: '#c58cff' },
+  'torre-mago': { dx: 1.5, dy: -4.5, clase: 'luz-cristal', radio: 90, color: '#c58cff' },
 };
 const ETIQUETA = {
   beber: 'Beber', entrar: 'Entrar', salir: 'Salir', abrir: 'Abrir', atacar: 'Atacar', excavar: 'Excavar', mar: 'Agua salada', olvidado: 'Abrir',
@@ -103,6 +111,17 @@ export class Juego extends Phaser.Scene {
     // modo creativo
     for (const o of ['generador', 'cofre-premio', 'cofre-premio-abierto']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 96 });
     this.load.svg('guia', '/arte/objetos/guia.svg', { width: 180, height: 165 });
+    // fortalezas
+    for (const o of ['muro-castillo', 'muro-hielo', 'empalizada']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 134 });
+    for (const o of ['torre-castillo', 'torre-hielo', 'estandarte', 'obelisco', 'columna-obsidiana', 'cristal-flotante']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 192 });
+    for (const o of ['trono', 'trono-hielo', 'brasero', 'jarron', 'sarcofago', 'altar-fuego', 'timon', 'canon', 'cofre-pirata']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 96 });
+    for (const o of ['alfombra', 'piso-arenisca', 'piso-hielo', 'piso-obsidiana', 'cubierta', 'cubierta-borde']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 96 });
+    this.load.svg('circulo-magico', '/arte/objetos/circulo-magico.svg', { width: 480, height: 480 });
+    this.load.svg('piramide', '/arte/objetos/piramide.svg', { width: 672, height: 552 });
+    this.load.svg('torre-mago', '/arte/objetos/torre-mago.svg', { width: 288, height: 576 });
+    this.load.svg('tienda', '/arte/objetos/tienda.svg', { width: 192, height: 216 });
+    this.load.svg('carreta', '/arte/objetos/carreta.svg', { width: 192, height: 134 });
+    this.load.svg('mastil', '/arte/objetos/mastil.svg', { width: 288, height: 480 });
     this.load.svg('cofre', '/arte/objetos/cofre.svg', { width: 96, height: 96 });
     for (const o of ['muro-madera', 'muro-piedra', 'cerca']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 134 });
     for (const o of ['camino', 'maceta', 'mesa', 'banca']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 96 });
@@ -381,7 +400,8 @@ export class Juego extends Phaser.Scene {
       this.saqueados.add(id);
       this.cuevaVista?.cofres.get(id)?.setTexture('cofre-viejo-abierto');
       const st = this.estructuras.get(id);
-      st?.img.setTexture(st.tipo === 'cofre-premio' ? 'cofre-premio-abierto' : 'cofre-viejo-abierto');
+      if (st?.tipo === 'cofre-pirata') st.img.setAlpha(0.6);
+      else st?.img.setTexture(st.tipo === 'cofre-premio' ? 'cofre-premio-abierto' : 'cofre-viejo-abierto');
       const texto = items.length ? items.map(([it, n]) => `${n} ${ITEMS[it].nombre.toLowerCase()}`).join(', ') : 'nada… alguien llegó antes';
       this.hud.aviso(`Encontraste: ${texto}`, 4200);
       this.sonido?.efecto('tesoro');
@@ -448,6 +468,38 @@ export class Juego extends Phaser.Scene {
       this.polvo(pj.x, pj.y);
     });
     sala.onMessage('acido', (m) => this.lanzarAcido(m));
+    // fortalezas: escudo que para el golpe, jefe que llama ayuda o desaparece, y jefe vencido
+    sala.onMessage('bloqueo', ({ id }) => {
+      const b = this.bichos.get(id);
+      if (!b) return;
+      this.sonido?.efecto('piedra');
+      const ch = this.add.star(b.x, b.y - b.def.alto * 0.5, 5, 4, 10, 0xffffff).setDepth(b.y + 40);
+      this.tweens.add({ targets: ch, scale: 1.8, alpha: 0, angle: 90, duration: 260, onComplete: () => ch.destroy() });
+    });
+    sala.onMessage('invoca', ({ id }) => {
+      const b = this.bichos.get(id);
+      if (!b) return;
+      this.sonido?.efecto('invocar');
+      if (this.local && Math.hypot(b.x - this.local.x, b.y - this.local.y) < 700) this.hud.aviso(`${b.def.nombre} llama a sus guardias`, 2200);
+    });
+    sala.onMessage('salto', ({ id, x0, y0, x, y }) => {
+      for (const [px, py] of [[x0, y0], [x, y]]) for (let k = 0; k < 12; k++) {
+        const ch = this.add.circle(px + (Math.random() - 0.5) * 30, py - Math.random() * 60, 3 + Math.random() * 3, k % 2 ? 0xc58cff : 0x3a2050, 0.9).setDepth(py + 40);
+        this.tweens.add({ targets: ch, y: ch.y - 20, alpha: 0, duration: 500, onComplete: () => ch.destroy() });
+      }
+      const b = this.bichos.get(id);
+      if (b) { b.x = x; b.y = y; }
+      this.sonido?.efecto('esquivo');
+    });
+    sala.onMessage('jefeVencido', ({ tipo, quien, x, y }) => {
+      this.sonido?.efecto('victoria');
+      this.hud.aviso(`¡${quien} derrotó a ${CRIATURAS[tipo].nombre}! Su tesoro está abierto`, 4000);
+      for (let k = 0; k < 24; k++) {
+        const ch = this.add.star(x, y - 40, 5, 3, 7, [0xffd34d, 0xffffff, 0xff8fd1][k % 3]).setDepth(y + 60);
+        const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 80;
+        this.tweens.add({ targets: ch, x: x + Math.cos(a) * d, y: y - 40 + Math.sin(a) * d, alpha: 0, angle: 180, duration: 900 + Math.random() * 400, onComplete: () => ch.destroy() });
+      }
+    });
     sala.onMessage('efectos', ({ lista }) => this.hud.efectos(lista));
     sala.onMessage('esquivo', ({ a }) => {
       const pj = this.jugadores.get(a);
@@ -702,7 +754,59 @@ export class Juego extends Phaser.Scene {
   }
 
   // Ácido del sapo: marca verde donde va a caer, un globo que vuela en arco y un charco que burbujea.
-  lanzarAcido({ id, x0, y0, x1, y1, t }) {
+  // Lo que lanzan arqueros, muñecos de nieve y jefes: flecha, nieve, fuego, magia, arena o bala.
+  lanzarProyectil({ id, x0, y0, x1, y1, t, p, r, c }) {
+    this.bichos.get(id)?.escupir();
+    const cerca = this.local && Math.hypot(x0 - this.local.x, y0 - this.local.y) < 520;
+    if (cerca) this.sonido?.efecto(p === 'flecha' ? 'ataque' : 'lanzar');
+    const COL = { flecha: 0xc9a06b, nieve: 0xf4fbff, fuego: 0xff7a2a, magia: 0xc58cff, arena: 0xe6c98a, bala: 0x3a3a4a };
+    const col = COL[p] ?? 0xffffff;
+    const marca = this.add.ellipse(x1, y1, r * 2, r * 1.2).setStrokeStyle(3, p === 'flecha' ? 0xff5a5a : col, 0.9).setFillStyle(col, 0.12).setDepth(-1e5 + 4);
+    this.tweens.add({ targets: marca, scale: 0.7, yoyo: true, repeat: -1, duration: 220 });
+    let cosa;
+    if (p === 'flecha') {
+      cosa = this.add.rectangle(x0, y0, 20, 3, col).setStrokeStyle(1.5, 0x2b1d2e).setRotation(Math.atan2(y1 - y0, x1 - x0));
+    } else {
+      cosa = this.add.circle(x0, y0, p === 'bala' ? 7 : p === 'fuego' ? 9 : 7, col).setStrokeStyle(3, 0x2b1d2e);
+      if (p === 'fuego' || p === 'magia') this.tweens.add({ targets: cosa, scale: 1.25, yoyo: true, repeat: -1, duration: 120 });
+    }
+    const alto = p === 'flecha' ? 8 : 20 + Math.hypot(x1 - x0, y1 - y0) * 0.15;
+    let n = 0;
+    this.tweens.addCounter({
+      from: 0, to: 1, duration: t, ease: 'Linear',
+      onUpdate: (tw) => {
+        const k = tw.getValue();
+        cosa.setPosition(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k - Math.sin(Math.PI * k) * alto).setDepth(y0 + (y1 - y0) * k + 20);
+        if (p !== 'flecha' && ++n % 2 === 0) {   // estela
+          const g = this.add.circle(cosa.x, cosa.y, p === 'fuego' ? 5 : 3, p === 'fuego' ? 0xffb020 : col, 0.8).setDepth(cosa.depth - 1);
+          this.tweens.add({ targets: g, alpha: 0, scale: 0.3, y: g.y - (p === 'fuego' ? 8 : 0), duration: 320, onComplete: () => g.destroy() });
+        }
+      },
+      onComplete: () => {
+        cosa.destroy(); marca.destroy();
+        if (this.local && Math.hypot(x1 - this.local.x, y1 - this.local.y) < 420) this.sonido?.efecto(p === 'flecha' ? 'golpe' : 'impacto');
+        for (let k = 0; k < (p === 'flecha' ? 3 : 9); k++) {   // chispas al caer
+          const ch = this.add.circle(x1, y1, 2 + Math.random() * 3, p === 'fuego' ? (k % 2 ? 0xffb020 : 0xff5a2a) : col, 0.9).setDepth(y1 + 30);
+          const a = Math.random() * Math.PI * 2, d = 10 + Math.random() * r;
+          this.tweens.add({ targets: ch, x: x1 + Math.cos(a) * d, y: y1 + Math.sin(a) * d * 0.6 - 6, alpha: 0, duration: 380 + Math.random() * 200, onComplete: () => ch.destroy() });
+        }
+        if (c) {   // fuego: el suelo se queda ardiendo un rato
+          const charco = this.add.ellipse(x1, y1, c.r * 2, c.r * 1.2, 0xff5a2a, 0.45).setStrokeStyle(2, 0xffb020, 0.8).setDepth(-1e5 + 4);
+          const llamas = this.time.addEvent({
+            delay: 160, repeat: Math.floor(c.d / 160) - 2,
+            callback: () => {
+              const f = this.add.circle(x1 + (Math.random() - 0.5) * c.r * 1.4, y1 + (Math.random() - 0.5) * c.r * 0.7, 3 + Math.random() * 3, Math.random() < 0.5 ? 0xffb020 : 0xff5a2a, 0.9).setDepth(y1 + 10);
+              this.tweens.add({ targets: f, y: f.y - 14, alpha: 0, scale: 0.4, duration: 450, onComplete: () => f.destroy() });
+            },
+          });
+          this.tweens.add({ targets: charco, alpha: 0, delay: c.d - 600, duration: 600, onComplete: () => { charco.destroy(); llamas.remove(); } });
+        }
+      },
+    });
+  }
+
+  lanzarAcido({ id, x0, y0, x1, y1, t, p, r, c }) {
+    if (p && p !== 'acido') return this.lanzarProyectil({ id, x0, y0, x1, y1, t, p, r, c });
     const b = this.bichos.get(id);
     b?.escupir();
     if (this.local && Math.hypot(x0 - this.local.x, y0 - this.local.y) < 500) this.sonido?.efecto('escupe');
@@ -783,11 +887,11 @@ export class Juego extends Phaser.Scene {
     let textura = TEXTURA_ESTRUCTURA[e.tipo] ?? e.tipo;
     if (e.tipo === 'cofre-olvidado' && this.saqueados.has(id)) textura = 'cofre-viejo-abierto';
     if (e.tipo === 'cofre-premio' && this.saqueados.has(id)) textura = 'cofre-premio-abierto';
-    if (ed.pasarela) {   // muelle: se camina encima; si abajo no sigue el muelle, se le ven los pilotes
+    if (ed.pasarela) {   // muelle o cubierta: se camina encima; si abajo no sigue, se ven los pilotes (o el casco)
       this.mundo.pasarela(e.tx, e.ty, true);
-      if (!this.mundo.esPasarela(e.tx, e.ty + 1)) textura = 'muelle-borde';
+      if (!this.mundo.esPasarela(e.tx, e.ty + 1)) textura = `${e.tipo}-borde`;
       const arriba = this.muelleEn(e.tx, e.ty - 1);
-      if (arriba) arriba.img.setTexture('muelle');
+      if (arriba) arriba.img.setTexture(arriba.tipo);
     }
     const img = this.add.image(x, y, textura).setOrigin(0.5, ORIGEN_ESTRUCTURA[e.tipo]).setScale(ESCALA)
       .setDepth(ed.pasable ? -1e5 - 1 : y - (e.tipo === 'cofre' || e.tipo === 'cofre-olvidado' || e.tipo === 'cofre-premio' ? 2 : 0));
@@ -800,6 +904,8 @@ export class Juego extends Phaser.Scene {
     }
     if (e.tipo === 'letrero') extras.push(this.add.text(x, y - 34, e.dueno, estiloLetrero).setOrigin(0.5, 1).setResolution(2).setDepth(y + 1));
     if (e.tipo === 'fogata') this.tweens.add({ targets: img, scaleY: ESCALA * 1.06, scaleX: ESCALA * 0.97, duration: 180, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    if (e.tipo === 'cofre-pirata' && this.saqueados.has(id)) img.setAlpha(0.6);
+    if (e.tipo === 'cristal-flotante') this.tweens.add({ targets: img, y: y - 4, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     // modo creativo: el letrero dice lo que escribieron; el aldeano con misión respira y tiene su «!»
     if (e.tipo === 'cartel' && e.texto) extras.push(this.add.text(x, y - 34, e.texto, { ...estiloLetrero, align: 'center', wordWrap: { width: 170 } }).setOrigin(0.5, 1).setResolution(2).setDepth(y + 1));
     if (e.tipo === 'guia') {
@@ -1635,7 +1741,7 @@ export class Juego extends Phaser.Scene {
     }
     const creando = !!this.creativoUI?.activo;
     for (const [id, s] of this.estructuras) {
-      if (s.tipo !== 'cofre' && s.tipo !== 'horno' && s.tipo !== 'cofre-olvidado' && s.tipo !== 'altar-runa' && !ESTRUCTURAS[s.tipo].evento) continue;
+      if (s.tipo !== 'cofre' && s.tipo !== 'horno' && !ESTRUCTURAS[s.tipo].tesoro && s.tipo !== 'altar-runa' && !ESTRUCTURAS[s.tipo].evento) continue;
       const cx = (s.tx + 0.5) * TILE, cy = (s.ty + 0.8) * TILE;
       const d = Math.hypot(x - cx, y - cy);
       if (d >= ALCANCE + (s.tipo === 'guia' ? 16 : 4)) continue;
@@ -1650,7 +1756,7 @@ export class Juego extends Phaser.Scene {
         continue;
       }
       if (s.tipo === 'altar-runa') { probar({ tipo: 'runa', id, x: cx, y: (s.ty + 1) * TILE, alto: 34 }, d); continue; }
-      if (s.tipo === 'cofre-olvidado') { if (!this.saqueados.has(id)) probar({ tipo: 'olvidado', id, x: cx, y: (s.ty + 1) * TILE, alto: 40 }, d); }
+      if (ESTRUCTURAS[s.tipo].tesoro) { if (!this.saqueados.has(id)) probar({ tipo: 'olvidado', id, x: cx, y: (s.ty + 1) * TILE, alto: 40 }, d); }
       else probar({ tipo: 'abrir', estructura: s.tipo, id, x: cx, y: (s.ty + 1) * TILE, alto: 40 }, d);
     }
     // un bicho peligroso pegado a ti gana a puertas, escaleras y cofres (salvo que estés encima de ellos)
@@ -1820,7 +1926,7 @@ export class Juego extends Phaser.Scene {
     const estado = jefe ? Math.round(jefe.vida) : null;
     if (estado === this.jefeVisto) return;
     this.jefeVisto = estado;
-    this.hud.jefe(estado, jefe?.def.vida ?? 1);
+    this.hud.jefe(estado, jefe?.def.vida ?? 1, jefe?.def.nombre);
   }
 
   // la herramienta que traes en la mano, si sirve para este recurso

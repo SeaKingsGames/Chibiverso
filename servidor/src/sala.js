@@ -20,7 +20,7 @@ import {
   COLORES_PUNTO, MAX_PUNTOS, PLANTAS, TRASQUILAR, PESCA, ZONA_SIN_CONSTRUIR, VELOCIDAD_BARCA, BARCOS, CRIATURAS, JEFE, MISION, AMULETO,
   CLASES, ITEMS, RECURSOS, RECETAS, STATS, ESTRUCTURAS, RADIO_JUGADOR,
   VELOCIDAD_PROYECTIL, horaDelJuego, EXCAVAR, HORNO, COMBUSTIBLE, COLA_HORNO, CUEVAS, DASH, COMBO, CRIAS, BIOMAS, CALOR_FOGATA, TERRENO, esDeNoche, PUEBLO,
-  SITIOS, NOMBRES_ALDEA, NOMBRES_PUERTO, TRUEQUES, RUNAS, INFINITO, MAZMORRA, RUINAS, CREATIVO,
+  SITIOS, NOMBRES_ALDEA, NOMBRES_PUERTO, TRUEQUES, RUNAS, INFINITO, MAZMORRA, RUINAS, CREATIVO, FORTALEZAS,
 } from '../../compartido/reglas.js';
 
 const limpiarNombre = (n) => String(n ?? '').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 16) || 'Viajero';
@@ -450,6 +450,8 @@ export class SalaMundo extends Room {
     j.dir = b.x >= j.x ? 1 : -1;
     const sid = client.sessionId, fuerte = p.combo === 3;
     let dano = this.contar(p.inv, 'amuleto') ? Math.round(at.dano * AMULETO.dano) : at.dano;
+    const arma = p.equipado >= 0 && ITEMS[p.inv[p.equipado]?.item]?.arma;   // arma de un jefe en la mano
+    if (arma) dano = Math.round(dano * arma);
     if (fuerte) dano = Math.round(dano * COMBO.dano);
     const golpe = { x: j.x, y: j.y, fuerte };
     if (at.tipo === 'cerca') {
@@ -645,7 +647,7 @@ export class SalaMundo extends Room {
       const tipo = sitioDeRegion(this.mundo, this.state.semilla, rx, ry);
       if (!tipo) continue;
       // si al pueblo del mar no le tocó orilla, en esa región va una aldea en tierra
-      for (const t of tipo === 'muelle' ? ['muelle', 'aldea'] : [tipo]) {
+      for (const t of tipo === 'muelle' ? ['muelle', 'aldea'] : FORTALEZAS.botin[tipo] && !SITIOS[tipo].mar ? [tipo, 'ruinas'] : [tipo]) {
         const plan = planear(t, this.mundo, enRegion(this.mundo, this.state.semilla, t, rx, ry), this.reglasDeSitio(this.state.semilla));
         if (plan) { this.fundarSitio(plan, this.state.semilla); break; }
       }
@@ -1352,6 +1354,12 @@ export class SalaMundo extends Room {
   }
 
   // Todos los que estaban cerca cuentan como que lo derrotaron.
+  // Un jefe de fortaleza cayó: todos se enteran y su tesoro se abre.
+  alVencerJefe(b, sid) {
+    const quien = this.state.jugadores.get(sid)?.nombre ?? 'Alguien';
+    this.broadcast('jefeVencido', { tipo: b.tipo, quien, x: b.x, y: b.y });
+  }
+
   alDerrotarJefe(b) {
     this.state.jugadores.forEach((o, sid) => {
       const p = this.privado.get(sid), c = this.clients.getById(sid);
@@ -1708,13 +1716,19 @@ export class SalaMundo extends Room {
     const lista = cv ? this.mundo.cueva(cv.i).cofres : zb ? this.mundo.barco(zb.i).cofres : zp ? this.mundo.capa('profundo', zp.i).cofres : [];
     const e = this.estructuras.get(m.id);
     if (e?.tipo === 'cofre-premio') return this.tomarPremio(client, j, p, e);
-    const delPueblo = e?.tipo === 'cofre-olvidado' ? { id: e.id, x: (e.tx + 0.5) * TILE, y: (e.ty + 0.8) * TILE } : null;
+    const delPueblo = e && ESTRUCTURAS[e.tipo].tesoro ? { id: e.id, x: (e.tx + 0.5) * TILE, y: (e.ty + 0.8) * TILE } : null;
     const cofre = delPueblo ?? lista.find((c) => c.id === m.id);
     if (!cofre || Math.hypot(j.x - cofre.x, j.y - cofre.y) > ALCANCE + 20) return;
     if (p.saqueados.has(cofre.id)) return client.send('aviso', { texto: 'Ya vaciaste este cofre' });
+    const deFortaleza = delPueblo && FORTALEZAS.botin[e.datos?.botin];
+    if (deFortaleza) {   // el tesoro de una fortaleza se abre cuando ya no está su jefe
+      const jefe = [...this.fauna.bichos.values()].find((b) => CRIATURAS[b.tipo].jefe && b.sitio && Math.hypot(b.x - cofre.x, b.y - cofre.y) < 30 * TILE
+        && this.sitios.find((q) => q.id === b.sitio)?.tipo === e.datos.botin);
+      if (jefe) return client.send('aviso', { texto: `${CRIATURAS[jefe.tipo].nombre} protege este tesoro` });
+    }
     const items = [];
     const mazmorra = !delPueblo && cv && this.mundo.cueva(cv.i).mazmorra;
-    const botin = delPueblo ? (e.datos?.botin === 'ruinas' ? RUINAS.botin : PUEBLO.botin) : mazmorra ? MAZMORRA.botin
+    const botin = deFortaleza ? deFortaleza : delPueblo ? (e.datos?.botin === 'ruinas' ? RUINAS.botin : PUEBLO.botin) : mazmorra ? MAZMORRA.botin
       : zb ? BARCOS.botin : zp ? [...CUEVAS.botin, ['oro', 1, 3, 0.7], ['lingote-oro', 1, 1, 0.3]] : CUEVAS.botin;
     for (const [item, min, max, prob] of botin) {
       if (Math.random() < prob) items.push([item, min + Math.floor(Math.random() * (max - min + 1))]);

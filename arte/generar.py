@@ -4,6 +4,7 @@ Todos salen de la misma base (cabeza, cuerpo, manos de bola, pies),
 así que comparten proporciones y grosor de línea.
 """
 import os
+import math
 
 OL = "#2b1d2e"      # color del outline
 SW = 6              # grosor principal
@@ -1380,9 +1381,270 @@ def creativo():
     icono("letrero", "cartel")
 
 
+def fortalezas():
+    """Fortalezas: castillo, pirámide, fortaleza de hielo, templo de lava, campamento, barco fantasma y torre del
+    mago, con sus bichos, jefes y armas."""
+    leer = lambda rel: open(os.path.join(OUT, rel)).read()
+    G = '<g stroke-linejoin="round" stroke-linecap="round">'
+    atras = lambda svg, c: svg.replace(G, G + c, 1)
+    adelante = lambda svg, c: svg.replace("</g></svg>", c + "</g></svg>")
+    sombra = lambda rx=24: el(60, 92, rx, 4.5, "#000", 0, 'opacity=".2"')
+    ojos_brillo = lambda x1, x2, y, color, r=2.6: ci(x1, y, r, color, 0) + ci(x2, y, r, color, 0) + ci(x1, y, r + 3, color, 0, 'opacity=".25"') + ci(x2, y, r + 3, color, 0, 'opacity=".25"')
+
+    # ---------- esqueletos: sin la espada vieja para los que llevan otra cosa ----------
+    espada = (pa("M84,66 L108,26 L112,30 L90,70 Z", "#8e9bab", 3) + pa("M96,48 L99,44 L101,48 Z", "#5b4a60", 0) + pa("M103,36 L106,33 L107,37 Z", "#5b4a60", 0) +
+              el(100, 44, 2.5, 1.8, "#b0643c", 0) + el(93, 56, 2.2, 1.6, "#b0643c", 0) +
+              f'<path d="M80,64 L92,72" stroke="{OL}" stroke-width="7" stroke-linecap="round"/><path d="M80,64 L92,72" stroke="#6b4f3d" stroke-width="3" stroke-linecap="round"/>')
+    esq = leer("criaturas/esqueleto.svg")
+    assert espada in esq
+    esq_sin = esq.replace(espada, "")
+    arco = (f'<path d="M88,30 Q106,56 88,84" stroke="{OL}" stroke-width="8" fill="none"/><path d="M88,30 Q106,56 88,84" stroke="#9a6a3c" stroke-width="4" fill="none"/>'
+            f'<path d="M88,30 L88,84" stroke="#f3e6cf" stroke-width="1.6"/>')
+    flecha = f'<path d="M70,57 L104,57" stroke="{OL}" stroke-width="5"/><path d="M70,57 L104,57" stroke="#c9a06b" stroke-width="2.2"/>' + pa("M104,53 L112,57 L104,61 Z", "#cfd6de", 2.5)
+    carcaj = pa("M38,40 L48,36 L54,62 L44,66 Z", "#7a4a25", 3) + "".join(f'<path d="M{x},38 L{x - 4},28" stroke="{OL}" stroke-width="2.5"/>' for x in (42, 46, 50))
+    write("criaturas/esqueleto-arquero.svg", adelante(atras(esq_sin, carcaj), arco + flecha))
+    casco = (pa("M40,28 Q40,6 60,6 Q80,6 80,28 L78,34 L42,34 Z", "#9aa3ae", 4) + f'<rect x="45" y="24" width="30" height="5" rx="2" fill="{OL}"/>' +
+             pa("M58,6 L60,-2 L62,6 Z", "#e2563f", 2.5) + f'<path d="M60,8 L60,22" stroke="#cfd6de" stroke-width="2.5"/>')
+    escudo = pa("M26,44 L46,40 L48,66 Q38,78 28,70 Z", "#c0392b", 4) + pa("M33,48 L41,46 L42,64 Q37,70 33,66 Z", "#ffd34d", 0) + f'<path d="M37,47 L37,68 M30,56 L45,54" stroke="#ffd34d" stroke-width="3"/>'
+    write("criaturas/caballero.svg", adelante(esq, casco + escudo))
+    capa = pa("M40,44 Q30,70 26,92 L94,92 Q90,70 80,44 Z", "#5b2a86", 4) + pa("M44,44 Q50,52 60,50 Q70,52 76,44 Z", "#f3e6cf", 3)
+    corona = pa("M44,14 L46,0 L53,9 L60,-3 L67,9 L74,0 L76,14 Z", "#ffd34d", 3.5) + ci(60, 6, 2.6, "#e2563f", 1.5) + ci(50, 9, 2, "#3f8fd8", 1.5) + ci(70, 9, 2, "#3f8fd8", 1.5)
+    rey = esq.replace("#ff5a5a", "#b77cff").replace(espada, espada.replace("#8e9bab", "#d9dee6").replace("#6b4f3d", "#ffd34d"))
+    write("criaturas/rey-caido.svg", adelante(atras(rey, capa), corona))
+    pirata = (pa("M41,22 Q44,8 60,8 Q76,8 79,22 Q60,16 41,22 Z", "#e2483d", 3.5) + pa("M78,18 L90,14 L86,24 Z", "#e2483d", 3) +
+              f'<path d="M44,22 L76,34" stroke="{OL}" stroke-width="2.5"/>' + el(68, 28, 7, 6.5, OL, 0))
+    sable = esq.replace("#8e9bab", "#cfd6de")
+    write("criaturas/pirata.svg", adelante(sable, pirata))
+
+    # ---------- personas: bandidos y mago ----------
+    def persona(camisa, piel, extra_cuerpo="", cabeza="", cara=True, pantalon="#4a3a30"):
+        return (sombra(20) +
+                f'<rect x="50" y="76" width="8" height="15" rx="3" fill="{pantalon}" stroke="{OL}" stroke-width="3"/><rect x="62" y="76" width="8" height="15" rx="3" fill="{pantalon}" stroke="{OL}" stroke-width="3"/>' +
+                pa("M44,80 Q42,60 50,54 L70,54 Q78,60 76,80 Z", camisa, SW2) + extra_cuerpo +
+                ci(44, 70, 6, piel, 3) + ci(76, 70, 6, piel, 3) + ci(60, 36, 21, piel) +
+                ((el(66, 36, 3.2, 4.4, OL, 0) + ci(67, 34.5, 1.3, "#fff", 0) + el(53, 36, 3.2, 4.4, OL, 0) + ci(54, 34.5, 1.3, "#fff", 0) +
+                  f'<path d="M48,28 L57,31 M72,28 L63,31" stroke="{OL}" stroke-width="3"/>') if cara else "") + cabeza)
+    piel = "#e8b48a"
+    mascara = pa("M40,40 Q60,52 80,40 L79,50 Q60,60 41,50 Z", "#c0392b", 3) + pa("M78,44 L90,48 L84,52 Z", "#c0392b", 2.5)
+    daga = pa("M78,70 L96,52 L99,55 L81,73 Z", "#cfd6de", 3) + f'<path d="M76,66 L84,74" stroke="{OL}" stroke-width="6"/><path d="M76,66 L84,74" stroke="#7a4a25" stroke-width="2.5"/>'
+    write("criaturas/bandido.svg", wrap(VO, persona("#7a5a3c", piel, pa("M44,60 L76,60 L76,64 L44,64 Z", OL, 0), mascara + daga)))
+    capucha = pa("M36,40 Q34,12 60,10 Q86,12 84,40 Q80,22 60,22 Q40,22 36,40 Z", "#3f7a3a", 4) + pa("M36,40 Q40,60 50,56 L46,40 Z", "#3f7a3a", 3)
+    arco_b = (f'<path d="M84,36 Q102,62 84,88" stroke="{OL}" stroke-width="8" fill="none"/><path d="M84,36 Q102,62 84,88" stroke="#9a6a3c" stroke-width="4" fill="none"/>'
+              f'<path d="M84,36 L84,88" stroke="#f3e6cf" stroke-width="1.6"/>')
+    write("criaturas/bandido-arquero.svg", wrap(VO, persona("#5a7a3c", piel, "", capucha + mascara.replace("#c0392b", "#6b4f3d") + arco_b)))
+    sombrero = el(60, 18, 30, 6, "#5a3a28", 4) + pa("M44,18 Q46,0 60,0 Q74,0 76,18 Z", "#5a3a28", 4) + f'<rect x="45" y="11" width="30" height="5" fill="#c0392b"/>'
+    parche = el(66, 36, 6, 5.5, OL, 0) + f'<path d="M42,26 L80,40" stroke="{OL}" stroke-width="2.5"/>'
+    bigote = pa("M48,46 Q54,42 60,45 Q66,42 72,46 Q66,50 60,47 Q54,50 48,46 Z", "#3a2418", 2.5)
+    garrote = (f'<path d="M78,74 L100,34" stroke="{OL}" stroke-width="12" stroke-linecap="round"/><path d="M78,74 L100,34" stroke="#8a5a34" stroke-width="7" stroke-linecap="round"/>' +
+               ci(101, 32, 8, "#8a5a34", 4) + "".join(ci(101 + dx, 32 + dy, 2, "#cfd6de", 1.5) for dx, dy in ((-6, -2), (5, -4), (2, 6))))
+    write("criaturas/jefe-bandido.svg", wrap(VO, persona("#8a3a2a", piel, pa("M44,62 L76,62 L76,67 L44,67 Z", OL, 0) + ci(60, 64.5, 3.5, "#ffd34d", 2), sombrero + parche + bigote + garrote)))
+    tunica = pa("M38,90 Q42,56 52,50 L68,50 Q78,56 82,90 Z", "#3a2050", SW2) + pa("M54,50 L60,90 L66,50 Z", "#5b2a86", 0) + "".join(star(x, y, 2.6, "#ffd34d", 1, 5, .45) for x, y in ((46, 78), (74, 70), (66, 84)))
+    sombrero_m = pa("M34,26 Q60,16 86,26 Q60,32 34,26 Z", "#2b1d40", 4) + pa("M44,24 Q52,-14 78,-6 Q64,2 74,22 Z", "#3a2050", 4) + star(62, 8, 3.5, "#ffd34d", 1.5, 5, .45)
+    cara_m = ci(60, 34, 15, "#2b1d40", 4) + ojos_brillo(54, 66, 33, "#c58cff", 2.8)
+    baculo = f'<path d="M86,90 L94,20" stroke="{OL}" stroke-width="8"/><path d="M86,90 L94,20" stroke="#5a3a28" stroke-width="4"/>' + ci(95, 16, 8, "#c58cff", 4) + ci(95, 16, 14, "#c58cff", 0, 'opacity=".25"') + ci(93, 13, 2.5, "#fff", 0)
+    write("criaturas/mago-oscuro.svg", wrap(VO, sombra(22) + tunica + ci(44, 68, 6, "#2b1d40", 3) + ci(78, 64, 6, "#2b1d40", 3) + cara_m + sombrero_m + baculo))
+
+    # ---------- momias y faraón ----------
+    venda = "#e8dcc0"
+    def momia(cabeza_extra="", color_ojo="#7be36b", cuerpo=venda, extra=""):
+        lineas = "".join(f'<path d="M{44 + (k % 2) * 2},{58 + k * 5} Q60,{55 + k * 5 + (k % 3)} {76 - (k % 2) * 3},{60 + k * 5}" stroke="#bfae8a" stroke-width="2" fill="none"/>' for k in range(5))
+        cab = "".join(f'<path d="M{41 + (k % 2) * 3},{24 + k * 6} Q60,{20 + k * 6 + (k % 2) * 3} {79 - (k % 2) * 3},{26 + k * 6}" stroke="#bfae8a" stroke-width="2" fill="none"/>' for k in range(5))
+        return (sombra(20) + f'<rect x="50" y="76" width="9" height="15" rx="3" fill="{cuerpo}" stroke="{OL}" stroke-width="3"/><rect x="61" y="76" width="9" height="15" rx="3" fill="{cuerpo}" stroke="{OL}" stroke-width="3"/>' +
+                pa("M44,82 Q42,58 50,52 L70,52 Q78,58 76,82 Z", cuerpo, SW2) + lineas +
+                pa("M70,58 L92,56 L92,64 L72,66 Z", cuerpo, 3) + pa("M50,58 L28,60 L28,68 L48,66 Z", cuerpo, 3) +   # brazos hacia adelante
+                ci(60, 34, 20, cuerpo) + cab + el(52, 34, 5, 4, OL, 0) + el(68, 34, 5, 4, OL, 0) + ojos_brillo(52, 68, 34, color_ojo, 2.2) + cabeza_extra + extra)
+    write("criaturas/momia.svg", wrap(VO, momia()))
+    nemes = (pa("M36,40 Q34,10 60,10 Q86,10 84,40 L90,62 L74,56 L74,34 L46,34 L46,56 L30,62 Z", "#ffd34d", 4) +
+             "".join(f'<path d="M{x},14 L{x - (x - 60) * 0.2 + (6 if x > 60 else -6)},58" stroke="#3f8fd8" stroke-width="3.5"/>' for x in (44, 52, 68, 76)) +
+             pa("M56,10 Q60,2 64,10 L62,16 L58,16 Z", "#3f8fd8", 2.5))
+    collar = pa("M46,52 Q60,62 74,52 L74,58 Q60,68 46,58 Z", "#3f8fd8", 3) + "".join(ci(x, 58 + abs(x - 60) * -0.12 + 2, 1.8, "#ffd34d", 0) for x in (50, 55, 60, 65, 70))
+    cetro = f'<path d="M94,92 L94,36" stroke="{OL}" stroke-width="8"/><path d="M94,92 L94,36" stroke="#ffd34d" stroke-width="4"/>' + f'<path d="M94,36 Q94,22 104,24 Q108,30 102,34" stroke="{OL}" stroke-width="8" fill="none"/>' + f'<path d="M94,36 Q94,22 104,24 Q108,30 102,34" stroke="#3f8fd8" stroke-width="4" fill="none"/>'
+    write("criaturas/faraon.svg", wrap(VO, momia(nemes, "#ffd34d", "#d9c79c", collar + cetro)))
+
+    # ---------- muñeco de nieve y yeti ----------
+    nieve, nieve_s = "#f4fbff", "#cfe6f5"
+    muneco = (sombra(22) + ci(60, 76, 18, nieve) + el(56, 72, 9, 6, nieve_s, 0) + ci(60, 50, 14, nieve) + ci(60, 30, 11, nieve) +
+              ci(60, 46, 2, OL, 0) + ci(60, 54, 2, OL, 0) + ci(60, 74, 2.2, OL, 0) +
+              ci(56, 28, 2, OL, 0) + ci(65, 28, 2, OL, 0) + f'<path d="M52,23 L58,25 M68,23 L62,25" stroke="{OL}" stroke-width="2.5"/>' +
+              pa("M61,31 L74,34 L61,35 Z", "#ff8a3d", 2) +
+              f'<path d="M47,48 L32,40 L28,32 M32,40 L26,42 M73,48 L88,42" stroke="{OL}" stroke-width="5"/><path d="M47,48 L32,40 L28,32 M32,40 L26,42 M73,48 L88,42" stroke="#7a4a25" stroke-width="2.5"/>' +
+              ci(92, 40, 7, nieve, 3) + pa("M50,20 L70,20 L68,6 L52,6 Z", "#3a3a4a", 3) + f'<rect x="46" y="18" width="28" height="4" rx="2" fill="#3a3a4a" stroke="{OL}" stroke-width="2.5"/>' +
+              f'<path d="M51,40 Q60,44 69,40" stroke="#e2483d" stroke-width="5" fill="none"/>')
+    write("criaturas/muneco-nieve.svg", wrap(VO, muneco))
+    pelo, pelo_s = "#eef4f8", "#c8d6e2"
+    mechon = lambda x, y, r=7: ci(x, y, r, pelo, 3)
+    yeti = (sombra(30) + el(48, 88, 10, 6, pelo_s, 3) + el(72, 88, 10, 6, pelo_s, 3) +
+            pa("M30,86 Q26,46 44,36 Q60,30 76,36 Q94,46 90,86 Z", pelo, SW) + "".join(mechon(x, y) for x, y in ((34, 60), (86, 60), (40, 80), (80, 80), (60, 84))) +
+            pa("M30,48 Q14,58 18,82 L28,84 Q28,66 38,58 Z", pelo, 4) + pa("M90,48 Q106,58 102,82 L92,84 Q92,66 82,58 Z", pelo, 4) +
+            "".join(pa(f"M{x},84 l3,6 l3,-6", "#cfd6de", 2) for x in (17, 23, 95, 101)) +
+            pa("M46,40 Q46,26 60,26 Q74,26 74,40 Q74,54 60,54 Q46,54 46,40 Z", "#7fa8c8", 4) +
+            ci(54, 38, 3, OL, 0) + ci(66, 38, 3, OL, 0) + ci(54, 37, 1, "#fff", 0) + ci(66, 37, 1, "#fff", 0) + f'<path d="M50,33 L57,35 M70,33 L63,35" stroke="{OL}" stroke-width="3"/>' +
+            pa("M52,46 Q60,52 68,46 L66,50 Q60,54 54,50 Z", "#fff", 2.5) + mechon(50, 24, 6) + mechon(60, 22, 6) + mechon(70, 24, 6) +
+            pa("M44,26 L40,14 L50,22 Z", "#cfd6de", 2.5) + pa("M76,26 L80,14 L70,22 Z", "#cfd6de", 2.5))
+    write("criaturas/yeti.svg", wrap(VO, yeti))
+
+    # ---------- demonio de fuego y dragón de ceniza ----------
+    def llamita(x, y, s=1.0, c1="#ffb020", c2="#ff5a2a"):
+        return pa(f"M{x},{y} q{-6 * s},{-10 * s} {0},{-20 * s} q{2 * s},{8 * s} {7 * s},{9 * s} q{3 * s},{6 * s} {-7 * s},{11 * s} Z", c1, 2.5) + pa(f"M{x},{y - 3 * s} q{-3 * s},{-5 * s} {0},{-11 * s} q{3 * s},{6 * s} {0},{11 * s} Z", c2, 0)
+    demonio = (sombra(18) + f'<path d="M80,74 Q98,70 100,54" stroke="{OL}" stroke-width="7" fill="none"/>' + f'<path d="M80,74 Q98,70 100,54" stroke="#c0392b" stroke-width="3.5" fill="none"/>' + llamita(100, 54, 0.8) +
+               pa("M36,52 Q22,40 26,30 Q36,40 46,46 Z", "#7a1f1f", 3) + pa("M84,52 Q98,40 94,30 Q84,40 74,46 Z", "#7a1f1f", 3) +
+               f'<rect x="50" y="76" width="8" height="14" rx="3" fill="#c0392b" stroke="{OL}" stroke-width="3"/><rect x="62" y="76" width="8" height="14" rx="3" fill="#c0392b" stroke="{OL}" stroke-width="3"/>' +
+               el(60, 66, 16, 14, "#e2483d", SW2) + el(60, 68, 8, 7, "#ff8a3d", 0) + ci(60, 40, 18, "#e2483d") +
+               pa("M46,28 L40,12 L52,24 Z", "#ffd34d", 3) + pa("M74,28 L80,12 L68,24 Z", "#ffd34d", 3) +
+               ojos_brillo(53, 67, 40, "#ffd34d", 2.6) + f'<path d="M47,33 L56,37 M73,33 L64,37" stroke="{OL}" stroke-width="3"/>' +
+               pa("M52,48 Q60,54 68,48 L64,51 L60,48 L56,51 Z", "#fff", 2) + ci(42, 70, 5, "#e2483d", 3) + ci(78, 70, 5, "#e2483d", 3))
+    write("criaturas/demonio-fuego.svg", wrap(VO, demonio))
+    cuerpo_d, panza_d = "#5a5560", "#ff9a3d"
+    dragon = (el(60, 94, 34, 4.5, "#000", 0, 'opacity=".2"') +
+              pa("M26,74 Q4,76 2,60 Q10,70 22,64 Z", cuerpo_d, 4) + pa("M2,60 L-2,52 L8,58 Z", "#ff5a2a", 2) +
+              pa("M40,40 Q14,10 4,24 Q18,26 16,40 Q26,36 30,48 Z", "#3d3944", 4) + pa("M76,40 Q102,8 116,22 Q102,26 104,40 Q94,36 90,48 Z", "#3d3944", 4) +
+              f'<path d="M40,40 L14,20 M76,40 L104,18" stroke="{OL}" stroke-width="2"/>' +
+              el(46, 88, 9, 6, cuerpo_d, 3) + el(74, 88, 9, 6, cuerpo_d, 3) +
+              pa("M28,86 Q22,52 44,44 L76,44 Q98,52 92,86 Z", cuerpo_d, SW) + pa("M46,52 Q60,48 74,52 L72,84 Q60,88 48,84 Z", panza_d, 3) +
+              "".join(f'<path d="M50,{y} L70,{y}" stroke="#c96a20" stroke-width="2"/>' for y in (60, 68, 76)) +
+              pa("M48,46 Q44,26 54,16 L66,16 Q76,26 72,46 Z", cuerpo_d, SW) +
+              pa("M50,20 Q46,6 56,2 Q54,10 58,14 Z", "#3d3944", 3) + pa("M70,20 Q74,6 64,2 Q66,10 62,14 Z", "#3d3944", 3) +
+              pa("M52,10 L48,0 L56,8 Z", "#e8e0d0", 2) + pa("M68,10 L72,0 L64,8 Z", "#e8e0d0", 2) +
+              ojos_brillo(54, 66, 24, "#ff5a2a", 2.8) + f'<path d="M48,19 L57,22 M72,19 L63,22" stroke="{OL}" stroke-width="3"/>' +
+              el(60, 36, 9, 6, "#6a6470", 3) + ci(57, 35, 1.5, OL, 0) + ci(63, 35, 1.5, OL, 0) + pa("M54,40 L57,44 L60,40 L63,44 L66,40", "#fff", 1.5) +
+              "".join(pa(f"M{x},{y} l4,-7 l4,7 Z", "#ff5a2a", 2) for x, y in ((52, 48), (58, 46), (64, 48))))
+    write("criaturas/dragon-ceniza.svg", wrap(VO, dragon))
+
+    # ---------- capitán fantasma ----------
+    fantasma, fantasma_s = "#8ff0e0", "#5fd0c0"
+    capitan = (el(60, 94, 22, 4, "#5fd0c0", 0, 'opacity=".25"') +
+               pa("M36,88 Q32,50 44,40 Q60,30 76,40 Q88,50 84,88 Q78,82 72,90 Q66,82 60,90 Q54,82 48,90 Q42,82 36,88 Z", fantasma, SW2, 'opacity=".92"') +
+               pa("M44,46 L76,46 L74,70 L46,70 Z", "#3a3a5a", 3, 'opacity=".85"') + "".join(ci(60, y, 2, "#ffd34d", 1) for y in (52, 58, 64)) +
+               ci(60, 34, 17, fantasma, SW, 'opacity=".95"') + ojos_brillo(53, 67, 34, "#ffffff", 3) + el(53, 34, 4.5, 5, OL, 0, 'opacity=".5"') + el(67, 34, 4.5, 5, OL, 0, 'opacity=".5"') +
+               pa("M48,44 Q60,56 72,44 Q66,60 60,62 Q54,60 48,44 Z", "#e8eef0", 2.5) +
+               pa("M30,24 Q60,4 90,24 Q78,18 60,20 Q42,18 30,24 Z", "#2b2b40", 4) + pa("M40,22 Q60,-2 80,22 Z", "#2b2b40", 4) + ci(60, 12, 4, "#f4efe6", 1.5) +
+               f'<path d="M58,11 L62,13 M62,11 L58,13" stroke="{OL}" stroke-width="1.5"/>' +
+               pa("M80,64 L104,30 L108,34 L86,68 Z", "#d9dee6", 3) + '<path d="M78,60 Q86,66 90,72" stroke="#ffd34d" stroke-width="4" fill="none"/>')
+    write("criaturas/capitan-pirata.svg", wrap(VO, capitan))
+
+    # ---------- piezas: castillo ----------
+    def muro(arriba, frente, lineas, almenas=""):
+        return wrap(VMURO, almenas + f'<rect x="2" y="4" width="36" height="22" rx="3" fill="{arriba}" stroke="{OL}" stroke-width="3"/>' +
+                    f'<rect x="2" y="24" width="36" height="28" rx="3" fill="{frente}" stroke="{OL}" stroke-width="3"/>' + lineas)
+    almenas = lambda c: "".join(f'<rect x="{x}" y="0" width="8" height="10" rx="1.5" fill="{c}" stroke="{OL}" stroke-width="2.5"/>' for x in (3, 16, 29))
+    write("objetos/muro-castillo.svg", muro("#b8c0cc", "#8d96a3", '<path d="M4,15 L36,15 M14,6 L14,15 M26,15 L26,24 M4,38 L36,38 M12,26 L12,38 M26,26 L26,38 M18,38 L18,50" stroke="#6f7682" stroke-width="2"/>', almenas("#c8cfd9")))
+    write("objetos/muro-hielo.svg", muro("#e6f6ff", "#b5dcf2", '<path d="M8,30 L14,40 L11,48 M26,28 L22,38 L30,46" stroke="#8cc4e4" stroke-width="2" fill="none"/><path d="M6,8 L16,8" stroke="#fff" stroke-width="2.5"/>', almenas("#f4fbff")))
+    def torre(c1, c2, techo, bandera):
+        return wrap(VCOLUMNA, el(20, 76, 17, 3.5, "#000", 0, 'opacity=".18"') + f'<rect x="4" y="22" width="32" height="54" rx="4" fill="{c2}" stroke="{OL}" stroke-width="3"/>' +
+                    "".join(f'<rect x="{x}" y="12" width="7" height="12" rx="1.5" fill="{c1}" stroke="{OL}" stroke-width="2.5"/>' for x in (3, 12, 21, 30)) +
+                    f'<rect x="4" y="20" width="32" height="8" fill="{c1}" stroke="{OL}" stroke-width="2.5"/><rect x="16" y="40" width="8" height="12" rx="4" fill="#2b1d2e"/>' +
+                    f'<path d="M6,36 L34,36 M6,58 L34,58 M14,58 L14,76 M26,58 L26,76" stroke="{techo}" stroke-width="1.8"/>' +
+                    f'<path d="M20,12 L20,-2" stroke="{OL}" stroke-width="2.5"/>' + pa("M20,-2 L34,2 L20,7 Z", bandera, 2))
+    write("objetos/torre-castillo.svg", torre("#c8cfd9", "#9aa3ae", "#6f7682", "#e2483d"))
+    write("objetos/torre-hielo.svg", wrap(VCOLUMNA, el(20, 76, 17, 3.5, "#000", 0, 'opacity=".18"') + pa("M6,76 L10,24 L20,4 L30,24 L34,76 Z", "#cdeeff", 3) +
+          pa("M20,4 L24,30 L20,76 L16,30 Z", "#f4fbff", 0) + pa("M2,40 L8,30 L10,52 Z", "#e6f6ff", 2.5) + pa("M38,46 L32,34 L30,58 Z", "#e6f6ff", 2.5) +
+          '<path d="M14,40 L18,52 M24,58 L27,66" stroke="#8cc4e4" stroke-width="2"/>'))
+    write("objetos/estandarte.svg", wrap(VCOLUMNA, el(20, 76, 10, 2.5, "#000", 0, 'opacity=".18"') + f'<path d="M20,76 L20,4" stroke="{OL}" stroke-width="6"/><path d="M20,76 L20,4" stroke="#8a5a34" stroke-width="2.5"/>' +
+          ci(20, 4, 3.5, "#ffd34d", 2) + pa("M8,10 L32,10 L32,46 L20,40 L8,46 Z", "#5b2a86", 3) + star(20, 24, 6, "#ffd34d", 1.5, 5, .45)))
+    trono = (el(32, 60, 22, 4, "#000", 0, 'opacity=".2"') + pa("M14,58 L14,10 Q32,0 50,10 L50,58 Z", "#5b2a86", 3.5) + pa("M18,56 L18,14 Q32,6 46,14 L46,56 Z", "#8a4fd0", 0) +
+             pa("M10,58 L10,36 L54,36 L54,58 Z", "#ffd34d", 3.5) + pa("M14,40 L50,40 L50,48 L14,48 Z", "#c0392b", 2) + ci(32, 10, 4, "#ffd34d", 2))
+    write("objetos/trono.svg", wrap(VCOFRE, trono))
+    write("objetos/trono-hielo.svg", wrap(VCOFRE, trono.replace("#5b2a86", "#8cc4e4").replace("#8a4fd0", "#cdeeff").replace("#ffd34d", "#f4fbff").replace("#c0392b", "#5fa8d6")))
+    def piso(base, lineas):
+        return wrap("0 0 40 40", f'<rect x="0" y="0" width="40" height="40" fill="{base}"/>' + lineas)
+    write("objetos/alfombra.svg", piso("#b0302a", '<rect x="0" y="0" width="5" height="40" fill="#ffd34d"/><rect x="35" y="0" width="5" height="40" fill="#ffd34d"/><path d="M20,8 L26,20 L20,32 L14,20 Z" fill="#8a2020"/>'))
+    write("objetos/piso-arenisca.svg", piso("#e6c98a", '<path d="M0,20 L40,20 M20,0 L20,20 M10,20 L10,40 M30,20 L30,40" stroke="#c9a86a" stroke-width="2"/>'))
+    write("objetos/piso-hielo.svg", piso("#d8f0fb", '<path d="M4,6 L14,6 M24,26 L36,26 M8,30 L12,34" stroke="#fff" stroke-width="2.5"/><path d="M0,0 L40,40" stroke="#bfe3f5" stroke-width="1.5"/>'))
+    write("objetos/piso-obsidiana.svg", piso("#2f2a36", '<path d="M0,20 L40,20 M20,0 L20,40" stroke="#1d1a22" stroke-width="2.5"/><path d="M6,8 L12,14 L10,18 M28,26 L33,32" stroke="#ff7a2a" stroke-width="1.8" fill="none"/>'))
+    # círculo mágico: 5 × 5 casillas planas (se camina encima), anillos con runas que brillan
+    runas = "".join(f'<path d="M{100 + 72 * math.cos(a) - 5},{100 + 72 * math.sin(a) - 6} l5,12 l5,-12 M{100 + 72 * math.cos(a) - 4},{100 + 72 * math.sin(a)} l8,0" stroke="#e2c6ff" stroke-width="2.5" fill="none"/>'
+                    for a in [k * math.pi / 6 for k in range(12)])
+    estrella6 = "".join(f'<path d="M{100 + 52 * math.cos(a)},{100 + 52 * math.sin(a)} L{100 + 52 * math.cos(a + 2 * math.pi / 3)},{100 + 52 * math.sin(a + 2 * math.pi / 3)} L{100 + 52 * math.cos(a + 4 * math.pi / 3)},{100 + 52 * math.sin(a + 4 * math.pi / 3)} Z" fill="none" stroke="#c58cff" stroke-width="3"/>' for a in (-math.pi / 2, math.pi / 2))
+    write("objetos/circulo-magico.svg", wrap("0 0 200 200", '<circle cx="100" cy="100" r="92" fill="#2b1d40" opacity=".55"/>' +
+          '<circle cx="100" cy="100" r="88" fill="none" stroke="#c58cff" stroke-width="4"/><circle cx="100" cy="100" r="60" fill="none" stroke="#c58cff" stroke-width="3"/>' +
+          runas + estrella6 + '<circle cx="100" cy="100" r="14" fill="#c58cff" opacity=".5"/><circle cx="100" cy="100" r="7" fill="#f4e6ff"/>'))
+    brasero = (el(32, 60, 14, 3, "#000", 0, 'opacity=".2"') + f'<path d="M22,58 L28,40 M42,58 L36,40 M32,58 L32,40" stroke="{OL}" stroke-width="5"/><path d="M22,58 L28,40 M42,58 L36,40 M32,58 L32,40" stroke="#5a5560" stroke-width="2.5"/>' +
+               pa("M16,30 L48,30 Q46,44 32,44 Q18,44 16,30 Z", "#5a5560", 3.5) + llamita(32, 30, 1.1) + llamita(25, 31, 0.7) + llamita(39, 31, 0.7))
+    write("objetos/brasero.svg", wrap(VCOFRE, brasero))
+
+    # ---------- pirámide (7 × 4 casillas) ----------
+    VPIRAMIDE = "0 0 280 230"   # base en y=226
+    piramide = (el(140, 222, 140, 8, "#000", 0, 'opacity=".18"') + pa("M4,224 L140,14 L276,224 Z", "#e6c98a", 4) + pa("M140,14 L276,224 L200,224 Z", "#c9a86a", 0) +
+                "".join(f'<path d="M{140 - k * 13},{14 + k * 21} L{140 + k * 13},{14 + k * 21}" stroke="#b8965a" stroke-width="2.5"/>' for k in range(1, 10)) +
+                pa("M118,224 L118,182 Q140,164 162,182 L162,224 Z", "#2b1d2e", 3) + pa("M128,40 L140,14 L152,40 Z", "#ffd34d", 3) +
+                "".join(pa(f"M{x},{y} l8,0 l-4,-8 Z", "#a07a40", 0) for x, y in ((100, 160), (170, 150), (126, 120), (150, 100))))
+    write("objetos/piramide.svg", wrap(VPIRAMIDE, piramide))
+    write("objetos/obelisco.svg", wrap(VCOLUMNA, el(20, 76, 12, 3, "#000", 0, 'opacity=".18"') + pa("M10,76 L14,14 L20,4 L26,14 L30,76 Z", "#e6c98a", 3) + pa("M20,4 L26,14 L30,76 L22,76 Z", "#c9a86a", 0) +
+          pa("M14,14 L20,4 L26,14 Z", "#ffd34d", 2.5) + "".join(f'<path d="M16,{y} L24,{y}" stroke="#a07a40" stroke-width="2"/>' for y in (26, 34, 42, 50, 58)) + ci(20, 64, 2.5, "#3f8fd8", 1.5)))
+    write("objetos/jarron.svg", wrap(VCOFRE, el(32, 60, 12, 3, "#000", 0, 'opacity=".2"') + pa("M24,22 L40,22 L38,28 Q50,40 42,58 L22,58 Q14,40 26,28 Z", "#c96a3a", 3.5) +
+          f'<path d="M20,40 L44,40" stroke="#3f2a1e" stroke-width="3"/>' + "".join(ci(x, 46, 1.8, "#ffd34d", 0) for x in (26, 32, 38))))
+    write("objetos/sarcofago.svg", wrap(VCOFRE, el(32, 60, 22, 4, "#000", 0, 'opacity=".2"') + pa("M14,58 L12,26 Q12,8 32,6 Q52,8 52,26 L50,58 Z", "#ffd34d", 3.5) +
+          pa("M20,20 Q32,10 44,20 L42,34 Q32,40 22,34 Z", "#3f8fd8", 2.5) + ci(27, 25, 2, OL, 0) + ci(37, 25, 2, OL, 0) +
+          "".join(f'<path d="M18,{y} L46,{y}" stroke="#c9a12e" stroke-width="2"/>' for y in (40, 46, 52))))
+
+    # ---------- templo de lava ----------
+    col = leer("objetos/columna.svg")
+    write("objetos/columna-obsidiana.svg", col.replace("#c3c7cd", "#3d3944").replace("#d5d8dd", "#4a4552").replace("#a9adb4", "#ff7a2a").replace("#6b8a3a", "#ff5a2a"))
+    write("objetos/altar-fuego.svg", wrap(VCOFRE, el(32, 60, 22, 4, "#000", 0, 'opacity=".2"') + pa("M10,58 L14,36 L50,36 L54,58 Z", "#3d3944", 3.5) + pa("M10,36 L54,36 L50,30 L14,30 Z", "#5a5560", 3) +
+          '<path d="M20,44 L26,50 L24,56 M40,42 L36,50" stroke="#ff7a2a" stroke-width="2" fill="none"/>' + llamita(32, 30, 1.5) + llamita(22, 31, 0.9) + llamita(42, 31, 0.9)))
+
+    # ---------- campamento ----------
+    VTIENDA = "0 0 80 90"   # 2 × 2 casillas, base en y=86
+    write("objetos/tienda.svg", wrap(VTIENDA, el(40, 84, 38, 5, "#000", 0, 'opacity=".2"') + pa("M4,84 L40,14 L76,84 Z", "#d9c79c", 4) +
+          "".join(pa(f"M{40 + (x0 - 40) * 1},{84} L40,14 L{40 + (x0 - 40) + 10},{84} Z", "#b0302a", 0) for x0 in (12, 32, 52)) +
+          pa("M30,84 L40,52 L50,84 Z", "#3a2418", 3) + f'<path d="M40,14 L40,4 M40,14 L4,84 M40,14 L76,84" stroke="{OL}" stroke-width="3"/>' + pa("M40,4 L52,8 L40,12 Z", "#e2483d", 2)))
+    write("objetos/empalizada.svg", wrap(VMURO, el(20, 52, 18, 3, "#000", 0, 'opacity=".15"') +
+          "".join(pa(f"M{x},52 L{x},12 L{x + 5},4 L{x + 10},12 L{x + 10},52 Z", "#9a6a3c", 3) for x in (2, 15, 28)) + '<path d="M2,30 L38,30" stroke="#5a3a28" stroke-width="3"/>'))
+    VCARRETA = "0 0 80 56"   # 2 × 1 casillas, base en y=52
+    write("objetos/carreta.svg", wrap(VCARRETA, el(40, 52, 36, 4, "#000", 0, 'opacity=".2"') + pa("M8,40 L72,40 L72,24 L8,24 Z", "#8a5a34", 3.5) + pa("M10,24 Q40,-2 70,24 Z", "#e8dcc0", 3.5) +
+          f'<path d="M24,24 Q40,6 56,24" stroke="#c9b88f" stroke-width="2" fill="none"/>' + ci(20, 44, 9, "#6b4f3d", 3.5) + ci(60, 44, 9, "#6b4f3d", 3.5) + ci(20, 44, 2.5, OL, 0) + ci(60, 44, 2.5, OL, 0) +
+          f'<path d="M72,36 L80,40" stroke="{OL}" stroke-width="4"/>'))
+
+    # ---------- barco fantasma ----------
+    tablas = lambda base: (f'<rect x="0" y="0" width="40" height="40" fill="{base}"/>' + "".join(f'<path d="M0,{y} L40,{y}" stroke="#4a3a40" stroke-width="2"/>' for y in (10, 20, 30)) +
+                           '<path d="M14,0 L14,10 M30,10 L30,20 M8,20 L8,30 M24,30 L24,40" stroke="#4a3a40" stroke-width="1.5"/>')
+    write("objetos/cubierta.svg", wrap("0 0 40 40", tablas("#6e5a5a")))
+    write("objetos/cubierta-borde.svg", wrap("0 0 40 40", tablas("#6e5a5a").replace('height="40"', 'height="22"', 1) + f'<rect x="0" y="22" width="40" height="18" fill="#3d3038"/><path d="M0,22 L40,22" stroke="{OL}" stroke-width="3"/><path d="M0,31 L40,31" stroke="#2b2228" stroke-width="2"/>'))
+    base_tablas = ('<rect x="0" y="0" width="64" height="64" fill="#6e5a5a"/>' + "".join(f'<path d="M0,{y} L64,{y}" stroke="#4a3a40" stroke-width="2.5"/>' for y in (16, 32, 48)) +
+                   '<path d="M22,0 L22,16 M48,16 L48,32 M12,32 L12,48 M38,48 L38,64" stroke="#4a3a40" stroke-width="2"/>')
+    VMASTIL = "0 0 120 200"   # 1 casilla de ancho (las velas sobresalen), base en y=200
+    vela = lambda y, w: pa(f"M{60 - w},{y} Q60,{y - 6} {60 + w},{y} L{60 + w - 4},{y + 34} Q60,{y + 40} {60 - w + 4},{y + 34} Z", "#d8d2c8", 3.5, 'opacity=".95"') + "".join(f'<path d="M{x},{y + 4} L{x + 2},{y + 30}" stroke="#a8a090" stroke-width="2"/>' for x in (60 - w // 2, 60 + w // 3))
+    write("objetos/mastil.svg", wrap(VMASTIL, f'<rect x="40" y="160" width="40" height="40" fill="#6e5a5a"/><path d="M40,170 L80,170 M40,180 L80,180 M40,190 L80,190" stroke="#4a3a40" stroke-width="2"/>' +
+          f'<path d="M60,190 L60,8" stroke="{OL}" stroke-width="9"/><path d="M60,190 L60,8" stroke="#6b4f3d" stroke-width="5"/>' + vela(40, 46) + vela(104, 54) +
+          pa("M60,8 L80,14 L60,20 Z", "#2b2b40", 2.5) + ci(70, 14, 2.5, "#f4efe6", 0) + f'<path d="M22,140 L98,140" stroke="{OL}" stroke-width="5"/>'))
+    write("objetos/timon.svg", wrap(VCOFRE, base_tablas + f'<path d="M32,60 L32,40" stroke="{OL}" stroke-width="6"/>' + f'<circle cx="32" cy="28" r="13" fill="none" stroke="{OL}" stroke-width="9"/><circle cx="32" cy="28" r="13" fill="none" stroke="#8a5a34" stroke-width="5"/>' +
+          "".join(f'<path d="M{32 + 17 * math.cos(a)},{28 + 17 * math.sin(a)} L{32 - 17 * math.cos(a)},{28 - 17 * math.sin(a)}" stroke="#8a5a34" stroke-width="3.5"/>' for a in (0, math.pi / 4, math.pi / 2, 3 * math.pi / 4)) + ci(32, 28, 4, "#ffd34d", 2)))
+    write("objetos/canon.svg", wrap(VCOFRE, base_tablas + pa("M14,44 L48,36 Q54,36 54,42 Q54,48 48,48 L14,52 Z", "#3a3a4a", 3.5) + ci(54, 42, 4, OL, 0) + ci(22, 54, 7, "#6b4f3d", 3) + ci(40, 54, 7, "#6b4f3d", 3)))
+    write("objetos/cofre-pirata.svg", wrap(VCOFRE, base_tablas + dibujo_cofre_viejo(False).replace("#8d7a68", "#6b4f3d").replace("#a08c78", "#8a5a34") + star(32, 22, 4, "#ffd34d", 1.5, 5, .45)))
+
+    # ---------- torre del mago (3 × 3 casillas) ----------
+    VTORRE = "0 0 120 240"   # base en y=236
+    torre_m = (el(60, 232, 54, 7, "#000", 0, 'opacity=".2"') + pa("M22,234 L28,80 L92,80 L98,234 Z", "#4a4458", 4) + pa("M60,80 L92,80 L98,234 L60,234 Z", "#3d3849", 0) +
+               "".join(f'<path d="M{24 + (y - 80) * -0.04},{y} L{96 - (y - 80) * -0.04},{y}" stroke="#2f2a3a" stroke-width="2.5"/>' for y in (110, 140, 170, 200)) +
+               pa("M48,234 L48,200 Q60,186 72,200 L72,234 Z", "#2b1d2e", 3) + "".join(pa(f"M{x},{y} l0,-14 q6,-8 12,0 l0,14 Z", "#c58cff", 2.5) for x, y in ((40, 128), (68, 158), (44, 184))) +
+               pa("M18,82 L60,-2 L102,82 Z", "#2b1d40", 4) + pa("M60,-2 L102,82 L72,82 Z", "#3a2050", 0) + star(60, 26, 6, "#ffd34d", 2, 5, .45) +
+               "".join(star(x, y, 3, "#ffd34d", 1, 4, .4) for x, y in ((42, 60), (78, 52))) + ci(60, -2, 5, "#c58cff", 2.5))
+    write("objetos/torre-mago.svg", wrap(VTORRE, torre_m))
+    write("objetos/cristal-flotante.svg", wrap(VCOLUMNA, el(20, 76, 10, 2.5, "#000", 0, 'opacity=".2"') + pa("M10,76 L12,66 L28,66 L30,76 Z", "#4a4458", 3) +
+          pa("M20,18 L30,36 L20,58 L10,36 Z", "#c58cff", 3) + pa("M20,18 L24,36 L20,58 Z", "#e2c6ff", 0) + ci(20, 38, 18, "#c58cff", 0, 'opacity=".18"')))
+
+    # ---------- armas de los jefes (íconos) ----------
+    def hoja(c1, c2, empu):
+        return (pa("M14,50 L44,12 L52,12 L52,20 L22,56 Z", c1, 3.5) + pa("M18,50 L46,16 L48,18 L20,52 Z", c2, 0) +
+                pa("M10,44 L22,56 L18,60 L6,48 Z", empu, 3) + f'<path d="M12,52 L4,60" stroke="{OL}" stroke-width="7"/><path d="M12,52 L4,60" stroke="#6b4f3d" stroke-width="3.5"/>')
+    write("items/espada-real.svg", wrap(VI, hoja("#d9dee6", "#fff", "#ffd34d") + ci(5, 59, 3.5, "#c0392b", 2)))
+    write("items/sable-pirata.svg", wrap(VI, pa("M16,50 Q30,40 50,10 Q46,30 22,56 Z", "#d9dee6", 3.5) + pa("M10,44 Q16,54 24,58 L20,62 Q10,56 6,48 Z", "#ffd34d", 3) +
+          f'<path d="M12,52 L4,60" stroke="{OL}" stroke-width="7"/><path d="M12,52 L4,60" stroke="#3a3a5a" stroke-width="3.5"/>'))
+    write("items/daga-bandido.svg", wrap(VI, pa("M24,42 L46,14 L50,18 L28,46 Z", "#cfd6de", 3.5) + pa("M18,38 L30,50 L26,54 L14,42 Z", "#c0392b", 3) +
+          f'<path d="M20,46 L10,56" stroke="{OL}" stroke-width="7"/><path d="M20,46 L10,56" stroke="#5a3a28" stroke-width="3.5"/>'))
+    write("items/cetro-sol.svg", wrap(VI, f'<path d="M14,58 L44,20" stroke="{OL}" stroke-width="8"/><path d="M14,58 L44,20" stroke="#ffd34d" stroke-width="4"/>' +
+          ci(46, 17, 10, "#ffd34d", 3.5) + ci(46, 17, 5, "#3f8fd8", 2) + "".join(f'<path d="M{46 + 13 * math.cos(a)},{17 + 13 * math.sin(a)} L{46 + 17 * math.cos(a)},{17 + 17 * math.sin(a)}" stroke="#ffd34d" stroke-width="3"/>' for a in [k * math.pi / 4 for k in range(8)])))
+    write("items/hacha-hielo.svg", wrap(VI, f'<path d="M14,58 L40,14" stroke="{OL}" stroke-width="8"/><path d="M14,58 L40,14" stroke="#8a5a34" stroke-width="4"/>' +
+          pa("M34,14 Q52,6 58,22 Q48,20 40,32 Z", "#cdeeff", 3.5) + pa("M38,16 Q50,12 54,20 Q46,20 41,27 Z", "#f4fbff", 0)))
+    write("items/colmillo-dragon.svg", wrap(VI, pa("M12,56 Q16,30 48,8 Q38,30 22,58 Z", "#f4efe6", 3.5) + pa("M18,52 Q22,34 42,16 Q34,32 24,54 Z", "#fff", 0) +
+          pa("M8,50 L24,60 L20,64 L4,54 Z", "#5a5560", 3) + "".join(ci(x, y, 1.8, "#ff5a2a", 0) for x, y in ((12, 53), (18, 57)))))
+    write("items/baculo-oscuro.svg", wrap(VI, f'<path d="M12,60 L42,18" stroke="{OL}" stroke-width="8"/><path d="M12,60 L42,18" stroke="#5a3a28" stroke-width="4"/>' +
+          ci(46, 14, 9, "#c58cff", 3.5) + ci(46, 14, 14, "#c58cff", 0, 'opacity=".25"') + ci(43, 11, 2.5, "#fff", 0)))
+
+
 if __name__ == "__main__":
     pieces = [guerrero(), sanadora(), mago(), arquero(), cientifica(), arbol()]
-    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); construccion_y_profundidades(); sapo_y_pluma(); pueblo_y_amenazas(); biomas(); sitios(); creativo(); icono_app(pieces[0])
+    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); construccion_y_profundidades(); sapo_y_pluma(); pueblo_y_amenazas(); biomas(); sitios(); creativo(); fortalezas(); icono_app(pieces[0])
     # hoja de prueba con todo junto (no se publica)
     inner = ""
     for i, p in enumerate(pieces):

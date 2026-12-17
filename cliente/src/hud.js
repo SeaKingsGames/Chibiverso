@@ -316,9 +316,10 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
       const caja = $('#efectos-hud');
       caja.replaceChildren(...lista.map((e) => { const s = document.createElement('span'); s.className = e; s.textContent = NOMBRES[e] ?? e; return s; }));
     },
-    jefe(vida, max) {
+    jefe(vida, max, nombre) {
       const el = $('#barra-jefe');
       el.hidden = vida === null;
+      if (nombre) el.querySelector('b').textContent = `👑 ${nombre}`;
       if (vida !== null) el.querySelector('i').style.width = `${Math.max(0, (vida / max) * 100)}%`;
     },
     jugadores(n) { alJugadores?.(n); },

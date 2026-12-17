@@ -8,7 +8,7 @@ export const MUNDO = 256;        // casillas por lado del mundo (isla)
 // De punta a punta es más de una hora caminando.
 // mazmorras: probabilidad de que una región tenga mazmorra en vez de cueva; sitios: de que tenga un
 // lugar especial (aldea, pueblo del mar, ruinas, runas o pueblo olvidado), que se funda al acercarse.
-export const INFINITO = { region: 64, regiones: 256, cuevas: 0.6, buceos: 0.5, mazmorras: 0.07, sitios: 0.2, isla: 150 };
+export const INFINITO = { region: 64, regiones: 256, cuevas: 0.6, buceos: 0.5, mazmorras: 0.07, sitios: 0.3, isla: 150 };
 export const VELOCIDAD = 140;    // px por segundo caminando
 export const RADIO_JUGADOR = 9;  // colisión en los pies
 export const ALCANCE = 50;       // px para golpear o beber
@@ -124,6 +124,14 @@ export const ITEMS = {
   pico:   { nombre: 'Pico de piedra',  pila: 1, herramienta: 'roca',  dano: 2, extra: 1, usos: 40 },
   casa:   { nombre: 'Casa de madera', pila: 1, coloca: 'casa' },
   cofre:  { nombre: 'Cofre', pila: 5, coloca: 'cofre' },
+  // armas de los jefes de las fortalezas: en la mano, tus golpes pegan más fuerte (arma: multiplica el daño)
+  'espada-real': { nombre: 'Espada del Rey Caído', pila: 1, herramienta: 'arma', arma: 1.6 },
+  'cetro-sol': { nombre: 'Cetro del Faraón', pila: 1, herramienta: 'arma', arma: 1.6 },
+  'hacha-hielo': { nombre: 'Hacha del Yeti', pila: 1, herramienta: 'arma', arma: 1.7 },
+  'colmillo-dragon': { nombre: 'Colmillo de Dragón', pila: 1, herramienta: 'arma', arma: 1.9 },
+  'daga-bandido': { nombre: 'Daga del Tuerto', pila: 1, herramienta: 'arma', arma: 1.5 },
+  'sable-pirata': { nombre: 'Sable del Capitán', pila: 1, herramienta: 'arma', arma: 1.7 },
+  'baculo-oscuro': { nombre: 'Báculo Oscuro', pila: 1, herramienta: 'arma', arma: 1.8 },
   // solo en el modo creativo (no se craftean): para armar eventos y decorar
   generador: { nombre: 'Generador de criaturas', pila: 16, coloca: 'generador', creativo: true },
   'cofre-premio': { nombre: 'Cofre de premio', pila: 16, coloca: 'cofre-premio', creativo: true },
@@ -167,7 +175,7 @@ export const ESTRUCTURAS = {
   lapida: { nombre: 'Lápida', ancho: 1, alto: 1, pueblo: true },
   farol:  { nombre: 'Farol', ancho: 1, alto: 1, pueblo: true },   // de noche alumbra (poquito)
   letrero: { nombre: 'Letrero', ancho: 1, alto: 1, pueblo: true },
-  'cofre-olvidado': { nombre: 'Cofre olvidado', ancho: 1, alto: 1, interior: true, pueblo: true },   // cada quien lo vacía una vez
+  'cofre-olvidado': { tesoro: true, nombre: 'Cofre olvidado', ancho: 1, alto: 1, interior: true, pueblo: true },   // cada quien lo vacía una vez
   // de los demás sitios (los pone el servidor; tampoco se quitan)
   'casa-aldea': { nombre: 'Casa de la aldea', ancho: 3, alto: 2, puerta: 1, casa: true, pueblo: true },
   'casa-palafito': { nombre: 'Casa sobre el agua', ancho: 3, alto: 2, puerta: 1, casa: true, pueblo: true, sobreAgua: true },
@@ -180,6 +188,36 @@ export const ESTRUCTURAS = {
   columna: { nombre: 'Columna rota', ancho: 1, alto: 1, pueblo: true },
   'piedra-runa': { nombre: 'Piedra rúnica', ancho: 1, alto: 1, pueblo: true },
   'altar-runa': { nombre: 'Altar de runas', ancho: 1, alto: 1, pueblo: true, runa: true },   // tócalo: te llena de energía
+  // fortalezas (castillo, pirámide, fortaleza de hielo, templo de lava, campamento, barco fantasma, torre)
+  'muro-castillo': { nombre: 'Muralla', ancho: 1, alto: 1, pueblo: true },
+  'torre-castillo': { nombre: 'Torre', ancho: 1, alto: 1, pueblo: true },
+  estandarte: { nombre: 'Estandarte', ancho: 1, alto: 1, pueblo: true },
+  trono:  { nombre: 'Trono', ancho: 1, alto: 1, pueblo: true },
+  alfombra: { nombre: 'Alfombra', ancho: 1, alto: 1, pasable: true, pueblo: true },
+  brasero: { nombre: 'Brasero', ancho: 1, alto: 1, pueblo: true },
+  piramide: { nombre: 'Pirámide', ancho: 7, alto: 4, pueblo: true },
+  obelisco: { nombre: 'Obelisco', ancho: 1, alto: 1, pueblo: true },
+  sarcofago: { nombre: 'Sarcófago', ancho: 1, alto: 1, pueblo: true },
+  jarron: { nombre: 'Jarrón', ancho: 1, alto: 1, pueblo: true },
+  'piso-arenisca': { nombre: 'Piso de arenisca', ancho: 1, alto: 1, pasable: true, pueblo: true },
+  'muro-hielo': { nombre: 'Muro de hielo', ancho: 1, alto: 1, pueblo: true },
+  'torre-hielo': { nombre: 'Torre de hielo', ancho: 1, alto: 1, pueblo: true },
+  'trono-hielo': { nombre: 'Trono de hielo', ancho: 1, alto: 1, pueblo: true },
+  'piso-hielo': { nombre: 'Piso de hielo', ancho: 1, alto: 1, pasable: true, pueblo: true },
+  'columna-obsidiana': { nombre: 'Columna de obsidiana', ancho: 1, alto: 1, pueblo: true },
+  'altar-fuego': { nombre: 'Altar de fuego', ancho: 1, alto: 1, pueblo: true },
+  'piso-obsidiana': { nombre: 'Piso de obsidiana', ancho: 1, alto: 1, pasable: true, pueblo: true },
+  tienda: { nombre: 'Tienda', ancho: 2, alto: 2, pueblo: true },
+  empalizada: { nombre: 'Empalizada', ancho: 1, alto: 1, pueblo: true },
+  carreta: { nombre: 'Carreta', ancho: 2, alto: 1, pueblo: true },
+  cubierta: { nombre: 'Cubierta', ancho: 1, alto: 1, pasable: true, pueblo: true, sobreAgua: true, pasarela: true },
+  mastil: { nombre: 'Mástil', ancho: 1, alto: 1, pueblo: true, sobreAgua: true },
+  timon:  { nombre: 'Timón', ancho: 1, alto: 1, pueblo: true, sobreAgua: true },
+  canon:  { nombre: 'Cañón', ancho: 1, alto: 1, pueblo: true, sobreAgua: true },
+  'cofre-pirata': { nombre: 'Cofre del capitán', ancho: 1, alto: 1, pueblo: true, sobreAgua: true, tesoro: true },
+  'torre-mago': { nombre: 'Torre del mago', ancho: 3, alto: 3, pueblo: true },
+  'circulo-magico': { nombre: 'Círculo mágico', ancho: 5, alto: 5, pasable: true, pueblo: true },
+  'cristal-flotante': { nombre: 'Cristal flotante', ancho: 1, alto: 1, pueblo: true },
   // del modo creativo, para armar eventos (evento: qué se configura)
   generador: { nombre: 'Generador de criaturas', ancho: 1, alto: 1, pieza: true, pasable: true, oculto: true, evento: 'generador' },   // solo se ve en creativo
   'cofre-premio': { nombre: 'Cofre de premio', ancho: 1, alto: 1, pieza: true, interior: true, casillas: 10, evento: 'premio' },   // cada quien se lleva una copia
@@ -213,6 +251,28 @@ export const SITIOS = {
   muelle:   { peso: 0.24, nombre: 'Puerto', aviso: 'Un pueblo sobre el mar', seguro: true },   // si no hay orilla, sale una aldea
   ruinas:   { peso: 0.22, nombre: 'Ruinas antiguas', aviso: 'Algo quedó enterrado aquí' },
   runas:    { peso: 0.16, nombre: 'Círculo de runas', aviso: 'Toca el altar: las runas te llenan de energía', seguro: true },
+  // fortalezas: cada una con sus bichos, su jefe (jefe) y un tesoro que se abre cuando lo derrotas
+  castillo: { peso: 0.22, nombre: 'Castillo del Rey Caído', aviso: 'Algo se mueve tras las murallas', biomas: ['pradera'], jefe: 'rey-caido' },
+  piramide: { peso: 0.34, nombre: 'Pirámide del Faraón', aviso: 'El faraón no quiere visitas', biomas: ['desierto'], jefe: 'faraon' },
+  'fortaleza-hielo': { peso: 0.34, nombre: 'Fortaleza de hielo', aviso: 'Huele a yeti', biomas: ['tundra'], jefe: 'yeti' },
+  'templo-lava': { peso: 0.34, nombre: 'Templo de lava', aviso: 'Algo enorme respira entre el humo', biomas: ['muerto'], jefe: 'dragon-ceniza' },
+  campamento: { peso: 0.18, nombre: 'Campamento de bandidos', aviso: 'Los bandidos de El Tuerto vigilan', biomas: ['pradera'], jefe: 'jefe-bandido' },
+  'barco-fantasma': { peso: 0.2, nombre: 'Barco fantasma', aviso: 'Un barco sin rumbo… y con tripulación', mar: true, jefe: 'capitan-pirata' },
+  'torre-mago': { peso: 0.1, nombre: 'Torre del Mago Oscuro', aviso: 'La magia oscura te eriza la piel', jefe: 'mago-oscuro' },
+};
+// Tesoro de cada fortaleza (cada quien se lleva lo suyo una vez, cuando ya no está el jefe):
+// [cosa, mínimo, máximo, probabilidad]. jefeVuelve: segundos para que el jefe regrese.
+export const FORTALEZAS = {
+  jefeVuelve: 20 * 60, bichosVuelven: 150,
+  botin: {
+    castillo: [['lingote-oro', 1, 3, 0.7], ['oro', 3, 6, 0.8], ['pocion', 1, 2, 0.6], ['amuleto', 1, 1, 0.2], ['estofado', 1, 2, 0.5], ['lingote', 2, 4, 0.6]],
+    piramide: [['oro', 4, 8, 0.9], ['lingote-oro', 1, 3, 0.6], ['cristal', 1, 3, 0.5], ['pocion', 1, 2, 0.5], ['aguijon', 1, 3, 0.5], ['corazon-cristal', 1, 1, 0.12]],
+    'fortaleza-hielo': [['abrigo', 1, 1, 0.5], ['cristal', 2, 4, 0.7], ['lingote', 2, 4, 0.6], ['pocion', 1, 2, 0.6], ['estofado', 1, 2, 0.5], ['lingote-oro', 1, 2, 0.4]],
+    'templo-lava': [['cristal', 2, 5, 0.8], ['lingote-oro', 2, 3, 0.6], ['corazon-cristal', 1, 1, 0.25], ['carbon', 4, 8, 0.7], ['pocion', 1, 2, 0.6], ['amuleto', 1, 1, 0.15]],
+    campamento: [['oro', 3, 6, 0.8], ['pan', 2, 4, 0.7], ['carne-asada', 2, 3, 0.6], ['lingote', 1, 3, 0.5], ['tijeras', 1, 1, 0.2], ['pocion', 1, 1, 0.4]],
+    'barco-fantasma': [['oro', 5, 10, 0.9], ['lingote-oro', 1, 3, 0.6], ['pez-mar', 3, 5, 0.6], ['escafandra', 1, 1, 0.15], ['pocion', 1, 2, 0.5], ['cristal', 1, 2, 0.4]],
+    'torre-mago': [['pocion', 2, 3, 0.9], ['cristal', 2, 4, 0.7], ['corazon-cristal', 1, 1, 0.2], ['amuleto', 1, 1, 0.2], ['oro', 2, 5, 0.6], ['gel', 2, 4, 0.5]],
+  },
 };
 export const NOMBRES_ALDEA = ['Trigal', 'Piedrabuena', 'Valle Miel', 'Los Sauces', 'Arroyo Claro', 'Monte Verde', 'Las Moras', 'Campanario', 'La Colmena', 'Robledal'];
 export const NOMBRES_PUERTO = ['Puerto Ancla', 'Puerto Coral', 'Caleta Azul', 'Puerto Gaviota', 'Muelle Viejo', 'Bahía Sal', 'Puerto Brisa', 'Caleta Perla'];
@@ -368,6 +428,47 @@ export const CRIATURAS = {
     embestida: { distancia: 150, carga: 480, cada: 3400, vel: 400, dano: 14 } },
   'gelatina-lava': { nombre: 'Gelatina de lava', plural: 'gelatinas', vida: 8, velocidad: 40, agresivo: 'siempre', vision: 150, dano: 8, alcance: 24, espera: 1100, suelta: [['gel', 1, 2], ['carbon', 0, 1]], escala: 0.95, alto: 34 },
   murcielago: { nombre: 'Murciélago', vida: 4, velocidad: 92, agresivo: 'siempre', vision: 210, dano: 5, alcance: 26, espera: 900, suelta: [['gel', 0, 1]], escala: 0.9, alto: 60, noche: true },
+  // ---------- de las fortalezas ----------
+  // escupe.proyectil: cómo se ve lo que lanza (flecha, nieve, fuego, magia, arena, bala); escudo: parte del
+  // daño que para si le pegas de frente; lanza: los jefes, además de pegar, lanzan cosas desde lejos;
+  // invoca: a media vida llama ayuda; teletransporte: desaparece y sale en otro lado.
+  'esqueleto-arquero': { nombre: 'Esqueleto arquero', plural: 'esqueletos', vida: 12, velocidad: 52, agresivo: 'siempre', vision: 290, dano: 6, alcance: 28, espera: 1200,
+    distancia: [130, 230], escupe: { dano: 9, cada: 2200, vel: 430, radio: 18, proyectil: 'flecha' }, suelta: [['hueso', 1, 2], ['pluma', 0, 2]], escala: 1.3, alto: 72 },
+  caballero:  { nombre: 'Caballero esqueleto', plural: 'caballeros', vida: 30, velocidad: 46, agresivo: 'siempre', vision: 220, dano: 14, alcance: 34, espera: 1400, escudo: 0.5,
+    embestida: { distancia: 160, carga: 600, cada: 4200, vel: 380, dano: 16 }, suelta: [['hueso', 1, 2], ['lingote', 0, 1]], escala: 1.45, alto: 80 },
+  'rey-caido': { nombre: 'Rey Caído', vida: 240, velocidad: 50, agresivo: 'siempre', vision: 380, dano: 18, alcance: 48, espera: 1500, jefe: true, escudo: 0.25,
+    invoca: { tipo: 'caballero', n: 2 }, embestida: { distancia: 200, carga: 700, cada: 5200, vel: 420, dano: 20 },
+    suelta: [['espada-real', 1, 1], ['lingote-oro', 2, 4], ['oro', 3, 6]], escala: 2.3, alto: 130 },
+  momia:      { nombre: 'Momia', plural: 'momias', vida: 20, velocidad: 34, agresivo: 'siempre', vision: 190, dano: 10, alcance: 30, espera: 1300, veneno: { dano: 1, seg: 4 },
+    suelta: [['lana', 1, 2], ['hueso', 0, 1]], escala: 1.2, alto: 66 },
+  faraon:     { nombre: 'Faraón', vida: 230, velocidad: 44, agresivo: 'siempre', vision: 380, dano: 16, alcance: 44, espera: 1500, jefe: true, veneno: { dano: 2, seg: 5 },
+    invoca: { tipo: 'momia', n: 3 }, lanza: { dano: 12, cada: 3200, vel: 260, radio: 34, proyectil: 'arena' },
+    suelta: [['cetro-sol', 1, 1], ['oro', 4, 8], ['lingote-oro', 1, 3]], escala: 2, alto: 116 },
+  'muneco-nieve': { nombre: 'Muñeco de nieve', plural: 'muñecos', vida: 10, velocidad: 40, agresivo: 'siempre', vision: 270, dano: 5, alcance: 26, espera: 1200,
+    distancia: [120, 210], escupe: { dano: 8, cada: 2000, vel: 300, radio: 22, proyectil: 'nieve' }, suelta: [['carbon', 0, 2]], escala: 1.1, alto: 60 },
+  yeti:       { nombre: 'Yeti', vida: 280, velocidad: 58, agresivo: 'siempre', vision: 380, dano: 20, alcance: 50, espera: 1500, jefe: true,
+    invoca: { tipo: 'lobo-blanco', n: 2 }, pisoton: { radio: 92, aviso: 900, cada: 4800, dano: 20 }, embestida: { distancia: 200, carga: 650, cada: 6000, vel: 430, dano: 18 },
+    suelta: [['hacha-hielo', 1, 1], ['abrigo', 1, 1], ['carne', 3, 5]], escala: 2.4, alto: 136 },
+  'demonio-fuego': { nombre: 'Demonio de fuego', plural: 'demonios', vida: 14, velocidad: 78, agresivo: 'siempre', vision: 220, dano: 9, alcance: 26, espera: 900,
+    veneno: { dano: 1, seg: 3 }, suelta: [['carbon', 1, 2]], escala: 1, alto: 52 },
+  'dragon-ceniza': { nombre: 'Dragón de ceniza', vida: 300, velocidad: 46, agresivo: 'siempre', vision: 400, dano: 20, alcance: 54, espera: 1500, jefe: true,
+    lanza: { dano: 14, cada: 2600, vel: 300, radio: 34, proyectil: 'fuego', charco: { dura: 4000, dano: 3, cada: 600, radio: 30 } },
+    pisoton: { radio: 96, aviso: 1000, cada: 5600, dano: 20 }, suelta: [['colmillo-dragon', 1, 1], ['cristal', 2, 4], ['carbon', 3, 6]], escala: 2.6, alto: 150 },
+  bandido:    { nombre: 'Bandido', plural: 'bandidos', vida: 14, velocidad: 70, agresivo: 'siempre', vision: 200, dano: 9, alcance: 28, espera: 1000,
+    suelta: [['oro', 0, 2], ['pan', 0, 1]], escala: 1, alto: 58 },
+  'bandido-arquero': { nombre: 'Bandido arquero', plural: 'bandidos', vida: 10, velocidad: 62, agresivo: 'siempre', vision: 280, dano: 5, alcance: 26, espera: 1100,
+    distancia: [130, 220], escupe: { dano: 8, cada: 2100, vel: 430, radio: 18, proyectil: 'flecha' }, suelta: [['oro', 0, 1], ['pluma', 0, 2]], escala: 1, alto: 58 },
+  'jefe-bandido': { nombre: 'El Tuerto', vida: 190, velocidad: 66, agresivo: 'siempre', vision: 360, dano: 16, alcance: 42, espera: 1200, jefe: true,
+    invoca: { tipo: 'bandido', n: 2 }, embestida: { distancia: 180, carga: 500, cada: 4000, vel: 460, dano: 16 },
+    suelta: [['daga-bandido', 1, 1], ['oro', 5, 9], ['pan', 1, 3]], escala: 1.6, alto: 92 },
+  pirata:     { nombre: 'Pirata esqueleto', plural: 'piratas', vida: 16, velocidad: 62, agresivo: 'siempre', vision: 220, dano: 11, alcance: 30, espera: 1100,
+    suelta: [['hueso', 0, 1], ['oro', 0, 2]], escala: 1.3, alto: 72 },
+  'capitan-pirata': { nombre: 'Capitán Fantasma', vida: 230, velocidad: 56, agresivo: 'siempre', vision: 380, dano: 17, alcance: 46, espera: 1400, jefe: true,
+    invoca: { tipo: 'pirata', n: 2 }, lanza: { dano: 13, cada: 3000, vel: 330, radio: 32, proyectil: 'bala' },
+    suelta: [['sable-pirata', 1, 1], ['oro', 5, 9], ['pez-mar', 2, 4]], escala: 2.1, alto: 120 },
+  'mago-oscuro': { nombre: 'Mago Oscuro', vida: 200, velocidad: 44, agresivo: 'siempre', vision: 400, dano: 12, alcance: 40, espera: 1500, jefe: true,
+    invoca: { tipo: 'esqueleto', n: 3 }, lanza: { dano: 12, cada: 1800, vel: 340, radio: 28, proyectil: 'magia' }, teletransporte: { cada: 5500 },
+    suelta: [['baculo-oscuro', 1, 1], ['cristal', 2, 4], ['pocion', 1, 2]], escala: 1.7, alto: 96 },
   // de los pueblos: no pelean (no se les puede hacer daño) y truecan cosas por otras
   aldeano:    { nombre: 'Aldeano', plural: 'aldeanos', vida: 20, velocidad: 38, manso: true, aldeano: 'aldeano', suelta: [], escala: 1, alto: 58 },
   pescador:   { nombre: 'Pescador', plural: 'pescadores', vida: 20, velocidad: 36, manso: true, aldeano: 'pescador', suelta: [], escala: 1, alto: 58 },

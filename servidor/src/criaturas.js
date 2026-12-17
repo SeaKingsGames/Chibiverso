@@ -2,7 +2,7 @@
 // pantalla), pasean, persiguen o huyen, y sueltan cosas al morir. Se van cuando nadie
 // está cerca, así el mundo se siente vivo donde hay gente sin gastar de más.
 import { Criatura } from './estado.js';
-import { TILE, TERRENO, CRIATURAS, POBLACION, RADIO_JUGADOR, TRASQUILAR, CAPAS, JEFE, CRIAS, COMBO, SITIOS, MAZMORRA, esDeNoche } from '../../compartido/reglas.js';
+import { TILE, TERRENO, CRIATURAS, POBLACION, RADIO_JUGADOR, TRASQUILAR, CAPAS, JEFE, CRIAS, COMBO, SITIOS, MAZMORRA, FORTALEZAS, esDeNoche } from '../../compartido/reglas.js';
 
 const T = TILE;
 const especie = (tipo) => (tipo === 'oveja-pelada' ? 'oveja' : tipo);
@@ -114,9 +114,10 @@ export class Fauna {
   // Al morir: sus crías lloran junto a ella, la mamá grita (o ataca si defiende) y los demás de su especie huyen.
   alMorir(b, sid, ahora) {
     const esp = especie(b.tipo), def = CRIATURAS[b.tipo];
-    if (b.sitio) {   // ganado de una aldea: vuelve en un rato
+    if (b.sitio) {   // ganado de una aldea o guardias de una fortaleza: vuelven en un rato (el jefe tarda más)
       const s = this.sala.sitios.find((x) => x.id === b.sitio);
-      if (s) { s.espera ??= {}; s.espera[b.slot] = ahora + 180000; }
+      const fortaleza = s && FORTALEZAS.botin[s.tipo];
+      if (s) { s.espera ??= {}; s.espera[b.slot] = ahora + (def.jefe ? FORTALEZAS.jefeVuelve * 1000 : fortaleza ? FORTALEZAS.bichosVuelven * 1000 : 180000); }
     }
     if (b.generador) {   // la suelta un generador del modo creativo: vuelve a los `cada` segundos
       const g = this.sala.estructuras.get(b.generador);
@@ -301,6 +302,21 @@ export class Fauna {
         });
       }, JEFE.aviso);
     }
+    if (def.teletransporte && ahora >= (b.proximoSalto ??= ahora + def.teletransporte.cada)) this.saltar(b, def, ahora);
+    if (!b.llamoAyuda && b.vida < def.vida / 2 && def.invoca) {   // a media vida llama ayuda
+      b.llamoAyuda = true;
+      for (let k = 0; k < def.invoca.n; k++) {
+        for (let n = 0; n < 8; n++) {
+          const ang = Math.random() * Math.PI * 2, r = (1.5 + Math.random() * 1.5) * T;
+          const x = b.x + Math.cos(ang) * r, y = b.y + Math.sin(ang) * r;
+          if (!this.sala.mundo.posicionLibre(x, y, this.sala.state.agotados, this.sala.bloqueadas)) continue;
+          const nuevo = this.bichos.get(this.crear(def.invoca.tipo, x, y));
+          nuevo.invocado = true; nuevo.ancla = b.ancla; nuevo.enojada = ahora + 20000; nuevo.objetivo = b.objetivo;
+          break;
+        }
+      }
+      this.sala.broadcast('invoca', { id: b.id });
+    }
     if (!b.llamoAyuda && b.vida < def.vida / 2 && typeof b.cueva === 'string') {
       b.llamoAyuda = true;
       const i = Number(b.cueva.slice(1));
@@ -308,6 +324,22 @@ export class Fauna {
         const pos = this.sala.mundo.pisoCapa('abismo', i, b, 2, 5);
         if (pos) this.crear('esqueleto', pos.x, pos.y, b.cueva);
       }
+    }
+  }
+
+  // El mago desaparece y sale cerca de quien lo ataca (a media distancia).
+  saltar(b, def, ahora) {
+    b.proximoSalto = ahora + def.teletransporte.cada * (0.8 + Math.random() * 0.4);
+    const obj = b.objetivo && this.sala.state.jugadores.get(b.objetivo);
+    if (!obj) return;
+    for (let n = 0; n < 10; n++) {
+      const ang = Math.random() * Math.PI * 2, r = (3 + Math.random() * 2.5) * T;
+      const x = obj.x + Math.cos(ang) * r, y = obj.y + Math.sin(ang) * r;
+      if (!this.sala.mundo.posicionLibre(x, y, this.sala.state.agotados, this.sala.bloqueadas)) continue;
+      if (b.ancla && Math.hypot(x - b.ancla.x, y - b.ancla.y) > 12 * T) continue;   // no se aleja de su torre
+      this.sala.broadcast('salto', { id: b.id, x0: b.x, y0: b.y, x, y });
+      b.x = x; b.y = y; b.s.x = Math.round(x); b.s.y = Math.round(y); b.destino = null;
+      return;
     }
   }
 
@@ -427,7 +459,7 @@ export class Fauna {
             b.proximoAtaque = ahora + def.espera;
             this.sala.herirJugador(obj.sid, def.dano, b.id);
           }
-          if (ahora >= (b.proximoEscupe ?? 0) && d > def.alcance + RADIO_JUGADOR) this.escupir(b, def, obj, ahora);
+          if (ahora >= (b.proximoEscupe ?? 0) && d > def.alcance + RADIO_JUGADOR) this.escupir(b, def.escupe, def.charco, obj, ahora, 'proximoEscupe');
           const [cerca1, lejos1] = def.distancia;
           if (d < cerca1) { dx = b.x - obj.j.x; dy = b.y - obj.j.y; vel *= 0.9; b.destino = null; }
           else if (d > lejos1) { dx = obj.j.x - b.x; dy = obj.j.y - b.y; b.destino = null; }
@@ -443,6 +475,8 @@ export class Fauna {
         if (obj) {
           const d = Math.hypot(obj.j.x - b.x, obj.j.y - b.y);
           if (!b.lanzada) b.s.dir = obj.j.x >= b.x ? 1 : -1;
+          // los jefes que lanzan cosas (fuego, magia, balas…) lo hacen cuando no estás pegado
+          if (def.lanza && !b.lanzada && d > def.alcance + RADIO_JUGADOR + 30 && d < 380 && ahora >= (b.proximoLanza ??= ahora + 1500)) this.escupir(b, def.lanza, def.lanza.charco, obj, ahora, 'proximoLanza');
           if (def.pisoton && this.pisotear(b, def, d, ahora)) continue;
           if (def.embestida) {
             const e = this.embestir(b, def, obj, d, ahora);
@@ -544,17 +578,18 @@ export class Fauna {
 
   // Escupe ácido hacia donde estás ahora: si te mueves (o haces dash) lo esquivas.
   // Al caer, quien esté ahí recibe el daño y queda un charco que quema un rato.
-  escupir(b, def, obj, ahora) {
-    const e = def.escupe;
-    b.proximoEscupe = ahora + e.cada + Math.random() * 600;
-    const x0 = b.x, y0 = b.y - 18, x1 = obj.j.x, y1 = obj.j.y;
+  // Lo mismo sirve para flechas, bolas de nieve, fuego, magia, arena y balas (e.proyectil); solo el
+  // ácido y el fuego dejan charco.
+  escupir(b, e, charco, obj, ahora, cuando) {
+    b[cuando] = ahora + e.cada + Math.random() * 600;
+    const x0 = b.x, y0 = b.y - Math.min(60, (CRIATURAS[b.tipo].alto ?? 40) * 0.45), x1 = obj.j.x, y1 = obj.j.y;
     const t = Math.round((Math.hypot(x1 - x0, y1 - y0) / e.vel) * 1000);
-    this.sala.broadcast('acido', { id: b.id, x0, y0, x1, y1, t });
+    this.sala.broadcast('acido', { id: b.id, x0, y0, x1, y1, t, p: e.proyectil ?? 'acido', r: e.radio, c: charco ? { r: charco.radio, d: charco.dura } : null });
     this.sala.clock.setTimeout(() => {
       this.sala.state.jugadores.forEach((o, sid) => {
         if (!o.barca && Math.hypot(o.x - x1, o.y - y1) <= e.radio + RADIO_JUGADOR) this.sala.herirJugador(sid, e.dano, null);
       });
-      this.charcos.push({ x: x1, y: y1, hasta: Date.now() + def.charco.dura, proximo: Date.now() + def.charco.cada, def: def.charco });
+      if (charco) this.charcos.push({ x: x1, y: y1, hasta: Date.now() + charco.dura, proximo: Date.now() + charco.cada, def: charco });
     }, t);
   }
 
@@ -616,6 +651,11 @@ export class Fauna {
     if (!b) return false;
     const def = CRIATURAS[b.tipo], ahora = Date.now();
     if (def.aldeano) return false;   // los aldeanos no pelean
+    // con escudo: si le pegas de frente, para parte del golpe
+    if (def.escudo && golpe && Math.sign(golpe.x - b.x) === b.s.dir && !golpe.fuerte) {
+      dano = Math.max(1, Math.round(dano * (1 - def.escudo)));
+      this.sala.broadcast('bloqueo', { id });
+    }
     b.vida -= dano;
     b.s.vida = Math.max(0, b.vida);
     if (golpe?.fuerte && b.vida > 0) this.empujar(b, golpe.x, golpe.y);
@@ -624,7 +664,10 @@ export class Fauna {
     else this.alertarFamilia(b, sid, ahora);
     this.sala.broadcast('herida', { id, dano, vida: Math.max(0, b.vida), max: b.max, fuerte: !!golpe?.fuerte });
     if (b.vida > 0) return false;
-    if (def.jefe && !b.generador) this.sala.alDerrotarJefe(b);   // el de un generador no cuenta para la misión
+    if (def.jefe && !b.generador) {   // el de un generador no cuenta
+      if (b.tipo === 'rey-cristal') this.sala.alDerrotarJefe(b);   // misión principal
+      else this.sala.alVencerJefe(b, sid);
+    }
     // una cría da poquito
     const suelta = b.cria ? def.suelta.slice(0, 1).map(([item]) => [item, 0, 1]) : def.suelta;
     for (const [item, min, max] of suelta) {

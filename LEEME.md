@@ -137,6 +137,26 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   - **Dónde salen.** `revisarRegiones()` revisa una vez cada región
     de 64×64 alrededor de los jugadores: `sitioDeRegion` decide con la semilla si toca sitio
     (`INFINITO.sitios`) y cuál, lejos de la isla de inicio.
+- **Fortalezas** (`SITIOS` con `jefe`, planes en `servidor/src/sitios.js`). Cada una tiene sus bichos, un
+  jefe y un tesoro (`FORTALEZAS.botin`) que no se abre mientras el jefe viva (`alAbrirOlvidado`). Al vencerlo
+  se avisa a todos (`jefeVencido`), suelta su arma y vuelve en `FORTALEZAS.jefeVuelve`; los guardias, en
+  `bichosVuelven`. Las armas (`ITEMS[..].arma`, `herramienta: 'arma'`) multiplican tu daño si las traes en la
+  mano. Qué sitio le toca a una región depende de lo que hay en su centro (`sitioDeRegion`): mar abierto →
+  barco fantasma o pueblo flotante; tierra → según el bioma (`SITIOS[..].biomas`). Si no cabe, salen ruinas.
+  - **Castillo del Rey Caído** (pradera): murallas con torres, alfombra hasta el trono, caballeros con escudo
+    (`escudo`: paran parte del golpe de frente), esqueletos arqueros y el Rey Caído.
+  - **Pirámide del Faraón** (desierto): momias que envenenan, alacranes y el Faraón (lanza arena).
+  - **Fortaleza de hielo** (tundra): muñecos de nieve que lanzan bolas, un oso polar y el Yeti (pisotón).
+  - **Templo de lava** (bioma muerto): demonios de fuego, esqueletos de fuego y el Dragón de ceniza (lanza
+    fuego que deja el suelo ardiendo).
+  - **Campamento de bandidos** (pradera): tiendas, empalizada, bandidos, arqueros y El Tuerto.
+  - **Barco fantasma** (mar abierto): la cubierta se camina (`pasarela`), piratas esqueleto y el Capitán
+    Fantasma (lanza balas). Se llega en barca.
+  - **Torre del Mago Oscuro** (cualquier bioma): círculo mágico de 5 × 5 y el mago, que desaparece y sale
+    en otro lado (`teletransporte`).
+  - Comportamientos nuevos (`criaturas.js`): `escupe.proyectil` (flecha, nieve, fuego, magia, arena, bala;
+    el cliente los dibuja en `lanzarProyectil`), `lanza` (los jefes lanzan cosas cuando no estás pegado),
+    `invoca` (a media vida llaman ayuda) y `escudo`.
 - **Mazmorras** (solo mundos infinitos). Algunas regiones (`INFINITO.mazmorras`) tienen, en vez de cueva,
   una mazmorra: cuartos y pasillos de ladrillo (`generarMazmorra`) con antorchas, esqueletos, zombis,
   esqueletos de fuego y gólems, y el tesoro en el cuarto más lejano de la entrada (`MAZMORRA.botin`).
