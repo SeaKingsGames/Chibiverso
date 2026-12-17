@@ -347,3 +347,5 @@ textarea.campo { resize: vertical; min-height: 60px; font-family: Nunito, sans-s
 .boton-chico { font: 700 15px Fredoka, sans-serif; padding: 6px 12px; min-height: 40px; border: 3px solid var(--tinta); border-radius: 10px; background: var(--boton); color: var(--tinta); cursor: pointer; }
 .fila-campo .etiqueta .campo { margin: 0; }
 .fila-campo:has(.etiqueta) { align-items: flex-end; margin-bottom: 8px; }
+/* borrar un mundo (dos toques) */
+.puntos-lista .boton-borrar { color: #b3261e; }

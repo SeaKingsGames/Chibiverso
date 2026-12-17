@@ -1,6 +1,6 @@
 import { defineServer, defineRoom, listen } from 'colyseus';
-import { SalaMundo } from './sala.js';
-import { mundoPorCodigo, mundosDe, crearMundoPrivado, verificar, nuevaIdentidad, MAX_MUNDOS } from './guardado.js';
+import { SalaMundo, borrarMundo } from './sala.js';
+import { mundoPorCodigo, mundoPorId, mundosDe, crearMundoPrivado, verificar, nuevaIdentidad, MAX_MUNDOS } from './guardado.js';
 
 const puerto = Number(process.env.PORT) || 2567;
 
@@ -58,6 +58,16 @@ const servidor = defineServer({
       const w = crearMundoPrivado(id, dueno, limpiar(b.nombre, 24) || `Mundo de ${dueno}`);
       if (!w) return res.status(409).json({ error: 'maximo' });
       res.json({ id: w.id, nombre: w.nombre, codigo: w.codigo, token });
+    });
+    // borrar un mundo tuyo para siempre (los que estén adentro salen)
+    app.post('/mundos/borrar', async (req, res) => {
+      res.set(CORS);
+      if (!permitido(ipDe(req))) return res.status(429).json({ error: 'espera' });
+      const b = await leerCuerpo(req);
+      const id = verificar(b.token), w = id && mundoPorId(b.id);
+      if (!w || w.dueno_id !== id) return res.status(403).json({ error: 'no-es-tuyo' });
+      borrarMundo(w.id);
+      res.json({ ok: true });
     });
   },
 });

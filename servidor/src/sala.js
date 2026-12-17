@@ -13,7 +13,7 @@ const CODIGO_CAMBIADO = 4101;
 import { crearMundo, casillasDe, puertaCasa, puertaCapa, xDeCasaVieja, INICIO_ZONAS, hash2 } from '../../compartido/mundo.js';
 import {
   nuevaIdentidad, verificar, datosDe, mundoPorId, mundosDe, esMiembro, agregarMiembro, crearMundoPrivado, cambiarCodigo, limpiarCodigo, MAX_MUNDOS,
-  creadoresDe, ponerCreador, quitarCreador,
+  creadoresDe, ponerCreador, quitarCreador, quitarDeLista, borrarArchivos,
 } from './guardado.js';
 import {
   TILE, VELOCIDAD, ALCANCE, ALCANCE_RECOGER, ESPERA_GOLPE, CASILLAS_INVENTARIO, CASILLAS_TOTALES, vaEnBarra,
@@ -22,6 +22,18 @@ import {
   VELOCIDAD_PROYECTIL, horaDelJuego, EXCAVAR, HORNO, COMBUSTIBLE, COLA_HORNO, CUEVAS, DASH, COMBO, CRIAS, BIOMAS, CALOR_FOGATA, TERRENO, esDeNoche, PUEBLO,
   SITIOS, NOMBRES_ALDEA, NOMBRES_PUERTO, TRUEQUES, RUNAS, INFINITO, MAZMORRA, RUINAS, CREATIVO, FORTALEZAS,
 } from '../../compartido/reglas.js';
+
+const CODIGO_BORRADO = 4102;    // el dueño borró el mundo
+
+// Mundos con la sala abierta (para cerrarla si el dueño lo borra).
+const salasAbiertas = new Map();
+// Borra un mundo para siempre: sale de la lista ya; el archivo, cuando la sala se cierre.
+export function borrarMundo(mundoId) {
+  quitarDeLista(mundoId);
+  const sala = salasAbiertas.get(mundoId);
+  if (sala) sala.cerrarPorBorrado();
+  else borrarArchivos(mundoId);
+}
 
 const limpiarNombre = (n) => String(n ?? '').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 16) || 'Viajero';
 const limpiarPunto = (n) => String(n ?? '').replace(/[^\p{L}\p{N} _.,!¡¿?-]/gu, '').trim().slice(0, 16) || 'Punto';
@@ -77,6 +89,7 @@ export class SalaMundo extends Room {
     // Cada sala es un mundo de algún jugador (infinito, con su propia isla y su propio guardado).
     this.registro = mundoPorId(opciones.mundo);
     if (!this.registro) throw new Error('no-existe');
+    salasAbiertas.set(this.registro.id, this);
     const semilla = this.registro.semilla;
     this.maxClients = 12;
     this.creadores = new Map(creadoresDe(this.registro.id));   // quién más usa el modo creativo: id -> nombre
@@ -275,7 +288,7 @@ export class SalaMundo extends Room {
   // queda quieto, nadie le hace daño y su lugar se guarda RECONEXION segundos para que vuelva solo.
   onDrop(client) {
     const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
-    if (!j || !p) return;
+    if (!j || !p || this.borrado) return;   // si borraron el mundo no se guarda el lugar
     p.ausente = true; j.ausente = true; j.mov = false;
     p.pesca = null;
     this.guardarJugador(client.sessionId);
@@ -302,12 +315,20 @@ export class SalaMundo extends Room {
   }
 
   onDispose() {
+    if (salasAbiertas.get(this.registro.id) === this) salasAbiertas.delete(this.registro.id);
+    if (this.borrado) return borrarArchivos(this.registro.id);   // lo borraron: ya no se guarda nada
     this.guardarTodos();
+  }
+
+  // El dueño borró este mundo: todos salen y, al cerrarse la sala, se borra su archivo.
+  cerrarPorBorrado() {
+    this.borrado = true;
+    for (const c of [...this.clients]) c.leave(CODIGO_BORRADO);
   }
 
   guardarJugador(sid) {
     const j = this.state.jugadores.get(sid), p = this.privado.get(sid);
-    if (!j || !p) return;
+    if (!j || !p || this.borrado) return;
     try {
       this.datos.guardar(p.id, {
         v: 2, nombre: j.nombre, clase: j.clase, x: j.x, y: j.y,

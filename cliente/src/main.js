@@ -6,7 +6,7 @@ import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/800.css';
 import './estilos.css';
 import { CLASES } from '../../compartido/reglas.js';
-import { entrar, buscarMundo, mundoElegido, elegirMundo, misMundos, crearMundo } from './red.js';
+import { entrar, buscarMundo, mundoElegido, elegirMundo, misMundos, crearMundo, borrarMundo } from './red.js';
 import { crearMenu } from './menu.js';
 import { crearHud } from './hud.js';
 import { crearMapa } from './mapa.js';
@@ -69,6 +69,17 @@ const menu = crearMenu({
   alEnviar: (tipo, datos) => (salaActual ? salaActual.send(tipo, datos) : sinSala(tipo, datos)),
   alBuscarCodigo: (codigo) => buscarMundo(codigo),
   aviso: (texto, ms) => hud.aviso(texto, ms),
+  alBorrar: async (w) => {
+    try {
+      await borrarMundo(w.id);
+    } catch {
+      menu.avisar('No se pudo borrar. Intenta de nuevo en un momento.');
+      return;
+    }
+    menu.avisar(`Borraste «${w.nombre}»`);
+    if (mundoElegido()?.id === w.id) { elegirMundo(null); pintarMundoInicio(); }   // si era donde estás, la sala te saca
+    if (salaActual) salaActual.send('misMundos'); else sinSala('misMundos');
+  },
 });
 document.getElementById('mover').addEventListener('click', () => escena()?.moverObjetivo());
 document.getElementById('quitar').addEventListener('click', () => escena()?.quitarObjetivo());
@@ -185,6 +196,13 @@ async function jugar({ solo = false } = {}) {
       inicio.hidden = false;
       botonJugar.disabled = false;
       if (viajando) { viajando = false; estado.textContent = `Viajando a ${mundoElegido()?.nombre ?? 'tu mundo'}…`; jugar(); return; }
+      if (codigo === CODIGO_BORRADO) {   // borraron este mundo
+        elegirMundo(null);
+        pintarMundoInicio();
+        menu.cerrar();
+        estado.textContent = 'Ese mundo se borró. Toca Jugar para entrar a otro o crear uno nuevo.';
+        return;
+      }
       if (codigo === CODIGO_CAMBIADO) {   // el dueño cambió el código
         elegirMundo(null);
         pintarMundoInicio();
@@ -221,6 +239,7 @@ async function jugar({ solo = false } = {}) {
 // ---------- conexión ----------
 // Código con el que el servidor saca a quien ya no tiene el código nuevo del mundo.
 const CODIGO_CAMBIADO = 4101;
+const CODIGO_BORRADO = 4102;
 const avisoConexion = document.getElementById('reconectando');
 function mostrarConexion(texto) { avisoConexion.querySelector('b').textContent = texto; avisoConexion.hidden = false; }
 function ocultarConexion() { avisoConexion.hidden = true; }

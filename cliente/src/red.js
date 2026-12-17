@@ -32,6 +32,7 @@ async function pedir(ruta, datos) {
   return json;
 }
 export const misMundos = () => pedir('/mundos/mios', { token: localStorage.getItem('chibi-token') });
+export const borrarMundo = (id) => pedir('/mundos/borrar', { token: localStorage.getItem('chibi-token'), id });
 export async function crearMundo(nombre, dueno) {
   const w = await pedir('/mundos/crear', { token: localStorage.getItem('chibi-token'), nombre, dueno });
   if (w.token) localStorage.setItem('chibi-token', w.token);   // primera vez: aquí nace tu partida

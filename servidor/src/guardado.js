@@ -128,6 +128,7 @@ function almacen(db) {
       escribirEstructura.run(e.id, e.tipo, e.tx, e.ty, e.duenoId, e.duenoNombre, e.lugar, JSON.stringify(e.datos ?? {}));
     },
     borrarEstructuraGuardada(id) { borrarEstructura.run(id); },
+    cerrar() { db.close(); },
     // casillas del piso que los jugadores han excavado
     cargarSuelo() { return todoSuelo.all(); },
     guardarSuelo(tx, ty, tipo) { escribirSuelo.run(tx, ty, tipo); },
@@ -224,6 +225,18 @@ export function mundoPorCodigo(codigo) { return porCodigo.get(limpiarCodigo(codi
 export function mundoPorId(id) { return porId.get(String(id ?? '')) ?? null; }
 export function mundosDe(jugadorId) { return deJugador.all(jugadorId, jugadorId); }
 export function esMiembro(mundoId, jugadorId) { return !!esMiembroSql.get(mundoId, jugadorId); }
+
+// Borrar un mundo: primero sale de la lista (ya nadie puede entrar) y, cuando ya nadie lo usa, se
+// borra su archivo para siempre.
+const quitarMundoSql = dbGlobal.prepare('DELETE FROM mundos WHERE id = ?');
+const quitarCreadoresSql = dbGlobal.prepare('DELETE FROM creadores WHERE mundo = ?');
+export function quitarDeLista(mundoId) { quitarMundoSql.run(mundoId); sacarMiembros.run(mundoId); quitarCreadoresSql.run(mundoId); }
+export function borrarArchivos(mundoId) {
+  if (!/^[0-9a-f-]{36}$/.test(String(mundoId))) return;
+  abiertos.get(mundoId)?.cerrar();
+  abiertos.delete(mundoId);
+  for (const fin of ['', '-wal', '-shm']) fs.rmSync(path.join(DIR, 'mundos', `${mundoId}.db${fin}`), { force: true });
+}
 export function agregarMiembro(mundoId, jugadorId) { meterMiembro.run(mundoId, jugadorId); }
 
 // Devuelve el mundo nuevo, o null si ya tienes el máximo.

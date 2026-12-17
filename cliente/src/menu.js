@@ -4,7 +4,7 @@ import { MISION } from '../../compartido/reglas.js';
 
 const $ = (s) => document.querySelector(s);
 
-export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodigo, aviso }) {
+export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodigo, aviso, alBorrar }) {
   const panel = $('#menu'), panelMundos = $('#mundos'), punto = $('#menu-punto');
   let mision = null, jugadores = 1, datosMundos = null, mundoActual = null;
   // con el panel de Mundos abierto, los avisos salen dentro de él (en la pantalla de inicio no hay HUD)
@@ -155,8 +155,27 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
         li.append(boton(inicio ? 'Elegir' : 'Entrar', '', alEntrar));
       }
       lista.appendChild(li);
+      return li;
     };
-    for (const w of datosMundos?.lista ?? []) fila(w.nombre, w.tuyo ? 'tuyo' : `de ${w.dueno}`, a?.id === w.id, () => alViajar({ id: w.id, nombre: w.nombre }));
+    for (const w of datosMundos?.lista ?? []) {
+      const li = fila(w.nombre, w.tuyo ? 'tuyo' : `de ${w.dueno}`, a?.id === w.id, () => alViajar({ id: w.id, nombre: w.nombre }));
+      if (!w.tuyo || !alBorrar) continue;
+      // borrar: se pide tocar dos veces (no se puede deshacer)
+      const b = boton('Borrar', 'boton-claro boton-borrar', () => {
+        if (confirmar.borrar !== w.id) {
+          confirmar.borrar = w.id;
+          b.textContent = '¿Seguro?';
+          avisar(`Toca otra vez para borrar «${w.nombre}» para siempre (con todo lo construido)`);
+          setTimeout(() => { if (confirmar.borrar === w.id) { confirmar.borrar = null; b.textContent = 'Borrar'; } }, 3500);
+          return;
+        }
+        confirmar.borrar = null;
+        b.disabled = true;
+        alBorrar(w);
+      });
+      b.setAttribute('aria-label', `Borrar el mundo ${w.nombre}`);
+      li.append(b);
+    }
     const propios = (datosMundos?.lista ?? []).filter((w) => w.tuyo).length, max = datosMundos?.max ?? 3;
     $('#mundos-cuantos').textContent = `Cada mundo tiene su propia isla y su propio progreso. Tienes ${propios} de ${max}.`;
     $('#crear-mundo').disabled = propios >= max;

@@ -55,6 +55,9 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   uno tiene su propia isla (semilla al azar) y su propio progreso: se guarda en `datos/mundos/<id>.db`; la
   lista de mundos, dueños, códigos y quién puede crear está en `datos/chibiverso.db` (`mundos`,
   `miembros`, `creadores`). Los datos del mapa global viejo se borran solos una vez (`user_version` 2).
+  El dueño puede **borrar** un mundo suyo (Mundos › Borrar, con dos toques): `POST /mundos/borrar` lo quita
+  de la lista (`quitarDeLista`), saca a quien esté adentro (código 4102) y, al cerrarse la sala, borra su
+  archivo (`borrarArchivos`). Así se libera lugar para crear uno nuevo.
   Entra el dueño, quien ya entró antes, o quien traiga el código
   de hoy (6 letras y números; enlace `?unirse=CÓDIGO`, que se busca en `GET /mundo/:codigo` con freno
   de 20 por minuto). Todos los que entran pueden construir. Si el dueño cambia el código, todos salen y
