@@ -20,7 +20,7 @@ import {
   COLORES_PUNTO, MAX_PUNTOS, PLANTAS, TRASQUILAR, PESCA, ZONA_SIN_CONSTRUIR, VELOCIDAD_BARCA, BARCOS, CRIATURAS, JEFE, MISION, AMULETO,
   CLASES, ITEMS, RECURSOS, RECETAS, STATS, ESTRUCTURAS, RADIO_JUGADOR,
   VELOCIDAD_PROYECTIL, horaDelJuego, EXCAVAR, HORNO, COMBUSTIBLE, COLA_HORNO, CUEVAS, DASH, COMBO, CRIAS, BIOMAS, CALOR_FOGATA, TERRENO, esDeNoche, PUEBLO,
-  SITIOS, NOMBRES_ALDEA, NOMBRES_PUERTO, TRUEQUES, RUNAS, INFINITO, MAZMORRA, RUINAS, CREATIVO, FORTALEZAS,
+  SITIOS, NOMBRES_ALDEA, NOMBRES_PUERTO, TRUEQUES, RUNAS, INFINITO, MAZMORRA, RUINAS, CREATIVO, FORTALEZAS, MISIONES,
 } from '../../compartido/reglas.js';
 
 const CODIGO_BORRADO = 4102;    // el dueño borró el mundo
@@ -262,6 +262,7 @@ export class SalaMundo extends Room {
       oxigeno: 100,
       mision: Number.isInteger(g?.mision) ? Math.max(0, Math.min(MISION.pasos.length - 1, g.mision)) : 0,
       saqueados: new Set(Array.isArray(g?.saqueados) ? g.saqueados.filter((x) => typeof x === 'string') : []),   // cofres de cueva ya vaciados
+      misiones: new Set(Array.isArray(g?.misiones) ? g.misiones.filter((x) => MISIONES.some((q) => q.id === x)) : []),   // misiones cumplidas
       vida: limitar(g?.vida, 1, STATS.max), comida: limitar(g?.comida, 0, STATS.max), agua: limitar(g?.agua, 0, STATS.max),
     };
     // modo creativo: tiene su propio inventario (el otro se guarda aparte); si te quitaron el permiso, sales
@@ -279,6 +280,7 @@ export class SalaMundo extends Room {
     client.send('sitios', this.listaSitios());
     this.enviarCreativo(client);
     this.avisarAlDueno();
+    client.send('misiones', { hechas: [...p.misiones] });
     if (this.mundo.enProfundo(j.x, j.y) && p.mision === 0) p.mision = 1;
     this.actualizarMision(client, true);
     if (!g) this.guardarJugador(client.sessionId);
@@ -333,7 +335,7 @@ export class SalaMundo extends Room {
       this.datos.guardar(p.id, {
         v: 2, nombre: j.nombre, clase: j.clase, x: j.x, y: j.y,
         vida: Math.max(1, p.vida), comida: p.comida, agua: p.agua, inv: p.inv, equipado: p.equipado, saqueados: [...p.saqueados], puntos: p.puntos, cama: p.cama, barca: !!j.barca, mision: p.mision, miedo: p.miedo,
-        creativo: !!p.creativo, invOtro: p.invOtro,
+        creativo: !!p.creativo, invOtro: p.invOtro, misiones: [...p.misiones],
       });
     } catch (e) {
       console.error('No se pudo guardar', p.id, e);
@@ -545,7 +547,7 @@ export class SalaMundo extends Room {
     if (b.frio) {
       p.comida = Math.max(0, p.comida - STATS.bajaComida * (b.hambre - 1) * seg);
       const abrigo = this.contar(p.inv, 'abrigo') > 0;
-      const fuego = ITEMS[p.inv[p.equipado]?.item]?.luz || this.fogataCerca(j.x, j.y);
+      const fuego = this.fogataCerca(j.x, j.y);
       if (!abrigo && !fuego) { p.vida -= b.frio * seg; efectos.push('frio'); }
     }
     if (this.mundo.lavaCerca(j.x, j.y)) { p.vida -= BIOMAS.muerto.lava * seg; efectos.push('lava'); }
@@ -554,7 +556,10 @@ export class SalaMundo extends Room {
 
   fogataCerca(x, y) {
     const r = CALOR_FOGATA * TILE;
-    for (const e of this.estructuras.values()) if (e.tipo === 'fogata' && Math.hypot((e.tx + 0.5) * TILE - x, (e.ty + 0.5) * TILE - y) <= r) return true;
+    for (const e of this.estructuras.values()) {   // la fogata calienta; una antorcha puesta, de cerquita
+      if (e.tipo !== 'fogata' && e.tipo !== 'antorcha') continue;
+      if (Math.hypot((e.tx + 0.5) * TILE - x, (e.ty + 0.5) * TILE - y) <= (e.tipo === 'fogata' ? r : 2 * TILE)) return true;
+    }
     return false;
   }
 
@@ -654,6 +659,7 @@ export class SalaMundo extends Room {
   // toca, se funda su sitio.
   revisarRegiones() {
     if (!this.mundo.infinito) return;
+    this.revisarVisitas();
     const R = INFINITO.region, vistas = new Set();
     this.state.jugadores.forEach((j) => {
       if (!this.mundo.enMapa(j.x, j.y)) return;
@@ -716,6 +722,7 @@ export class SalaMundo extends Room {
     this.enviarInventario(client);
     b.quieta = Date.now() + 8000;
     client.send('trocado', { item: recibe, n: r });
+    this.cumplir(client.sessionId, 'trueque');
     client.send('trueques', { id: b.id, tipo: b.tipo, ofertas: this.ofertasDe(b) });
   }
 
@@ -733,6 +740,7 @@ export class SalaMundo extends Room {
     p.veneno = null;
     j.vida = STATS.max; j.comida = Math.round(p.comida); j.agua = Math.round(p.agua);
     this.broadcast('runa', { id: e.id, quien: client.sessionId });
+    this.cumplir(client.sessionId, 'runas');
   }
 
   alBeber(client) {
@@ -757,6 +765,14 @@ export class SalaMundo extends Room {
     if (def.herramienta) {   // tocar una herramienta la pone en la mano (o la guarda)
       p.equipado = p.equipado === m.casilla ? -1 : m.casilla;
       return this.enviarInventario(client);
+    }
+    if (def.efecto) {   // pociones con efecto que dura: al tomarla queda la botella
+      if (def.efecto.tipo === 'regeneracion') p.regen = { hasta: Date.now() + def.efecto.seg * 1000, porSeg: def.efecto.porSeg * (CLASES[j.clase].cura ?? 1) };
+      p.inv[m.casilla] = c.n > 1 ? { item: c.item, n: c.n - 1 } : null;
+      const sobra = this.agregar(p.inv, 'botella', 1);
+      if (sobra) this.soltar('botella', 1, j.x, j.y + 6);
+      this.enviarInventario(client);
+      return client.send('efectoPocion', { tipo: def.efecto.tipo, seg: def.efecto.seg });
     }
     if (def.cura) {
       // la sanadora cura el doble y también a quien esté cerca
@@ -926,6 +942,11 @@ export class SalaMundo extends Room {
     const p = this.privado.get(client.sessionId);
     const receta = RECETAS.find((r) => r.id === m?.receta);
     if (!p || !receta) return;
+    if (receta.junto) {   // ej.: las pociones se hacen en la mesa de pociones
+      const j = this.state.jugadores.get(client.sessionId);
+      const cerca = j && [...this.estructuras.values()].some((e) => e.tipo === receta.junto && Math.hypot((e.tx + 0.5) * TILE - j.x, (e.ty + 0.6) * TILE - j.y) < 3 * TILE);
+      if (!cerca) return client.send('aviso', { texto: `Necesitas una ${ESTRUCTURAS[receta.junto].nombre.toLowerCase()} cerca` });
+    }
     for (const [item, n] of Object.entries(receta.pide)) {
       if (this.contar(p.inv, item) < n) return client.send('aviso', { texto: 'Te faltan materiales' });
     }
@@ -1379,6 +1400,38 @@ export class SalaMundo extends Room {
   alVencerJefe(b, sid) {
     const quien = this.state.jugadores.get(sid)?.nombre ?? 'Alguien';
     this.broadcast('jefeVencido', { tipo: b.tipo, quien, x: b.x, y: b.y });
+    // la misión cuenta para quien lo venció y para quien peleaba cerca
+    const m = MISIONES.find((q) => q.jefe === b.tipo);
+    if (m) this.state.jugadores.forEach((o, osid) => { if (osid === sid || Math.hypot(o.x - b.x, o.y - b.y) < 30 * TILE) this.cumplir(osid, m.id); });
+  }
+
+  // ---------- misiones de los mundos infinitos ----------
+  cumplir(sid, id) {
+    const p = this.privado.get(sid), j = this.state.jugadores.get(sid), m = MISIONES.find((q) => q.id === id);
+    if (!p || !j || !m || p.creativo || p.misiones.has(id)) return;
+    p.misiones.add(id);
+    for (const [item, n] of m.premio) {
+      const sobra = this.agregar(p.inv, item, n);
+      if (sobra) this.soltar(item, sobra, j.x, j.y + 8);
+    }
+    const c = this.clients.getById(sid);
+    if (c) { this.enviarInventario(c); c.send('misiones', { hechas: [...p.misiones], nueva: id }); }
+    this.guardarJugador(sid);
+    // la última: todos los jefes
+    if (MISIONES.filter((q) => q.tipo === 'jefe').every((q) => p.misiones.has(q.id))) this.cumplir(sid, 'leyenda');
+  }
+
+  // Llegar a un sitio (aldea, puerto…) cumple su misión. Se revisa junto con las regiones.
+  revisarVisitas() {
+    const visitas = MISIONES.filter((q) => q.tipo === 'visitar');
+    this.state.jugadores.forEach((j, sid) => {
+      const p = this.privado.get(sid);
+      if (!p || p.creativo) return;
+      for (const s of this.sitios) {
+        const m = visitas.find((q) => q.sitio === s.tipo);
+        if (m && !p.misiones.has(m.id) && Math.hypot(s.x - j.x, s.y - j.y) < s.radio * TILE) this.cumplir(sid, m.id);
+      }
+    });
   }
 
   alDerrotarJefe(b) {
@@ -1761,6 +1814,7 @@ export class SalaMundo extends Room {
     p.saqueados.add(cofre.id);
     this.enviarInventario(client);
     client.send('botin', { id: cofre.id, items });
+    if (mazmorra) this.cumplir(client.sessionId, 'mazmorra');
     this.guardarJugador(client.sessionId);
   }
 
@@ -1875,7 +1929,12 @@ export class SalaMundo extends Room {
       if (p.creativo) { p.vida = p.comida = p.agua = p.oxigeno = STATS.max; p.veneno = null; j.oxigeno = STATS.max; }
       p.comida = Math.max(0, p.comida - (p.creativo ? 0 : STATS.bajaComida * seg));
       p.agua = Math.max(0, p.agua - (p.creativo ? 0 : STATS.bajaAgua * seg));
-      const efectos = p.creativo ? '' : this.efectosDelLugar(j, p, seg, ahora).join(',');
+      const lista = p.creativo ? [] : this.efectosDelLugar(j, p, seg, ahora);
+      if (p.regen?.hasta > ahora) {   // poción de regeneración
+        p.vida = Math.min(STATS.max, p.vida + p.regen.porSeg * seg);
+        lista.push('regeneracion');
+      }
+      const efectos = lista.join(',');
       if (efectos !== (p.efectos ?? '')) { p.efectos = efectos; this.clients.getById(sid)?.send('efectos', { lista: efectos ? efectos.split(',') : [] }); }
       if (p.comida <= 0 || p.agua <= 0) p.vida -= STATS.danoHambre * seg;
       else if (p.comida > 60 && p.agua > 60) p.vida = Math.min(STATS.max, p.vida + STATS.regenera * seg);

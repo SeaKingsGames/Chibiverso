@@ -5,7 +5,7 @@ import '@fontsource/fredoka/700.css';
 import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/800.css';
 import './estilos.css';
-import { CLASES } from '../../compartido/reglas.js';
+import { CLASES, MISIONES } from '../../compartido/reglas.js';
 import { entrar, buscarMundo, mundoElegido, elegirMundo, misMundos, crearMundo, borrarMundo } from './red.js';
 import { crearMenu } from './menu.js';
 import { crearHud } from './hud.js';
@@ -48,6 +48,7 @@ const escena = () => juego?.scene.getScene('juego');
 let trueque = null;   // panel de trueque (se crea abajo; el HUD lo refresca al cambiar el inventario)
 let creativo = null;  // panel del modo creativo, el editor de piezas y las misiones
 const hud = crearHud({
+  junto: (tipo) => !!escena()?.estructuraCerca?.(tipo),
   alUsar: (i) => escena()?.usar(i),
   alCraftear: (receta) => escena()?.craftear(receta),
   alGuardarCofre: (i) => escena()?.moverCofre('guardarCofre', i),
@@ -175,6 +176,11 @@ async function jugar({ solo = false } = {}) {
     const sitios = [];
     sala.onMessage('sitios', (lista) => sitios.splice(0, sitios.length, ...lista));
     sala.onMessage('creativo', (d) => creativo.estado(d));
+    // misiones de los mundos infinitos
+    sala.onMessage('misiones', (d) => {
+      menu.misiones(d);
+      if (d.nueva) { sonido.efecto('victoria'); hud.aviso(`✓ Misión cumplida: ${MISIONES.find((q) => q.id === d.nueva)?.texto ?? ''}`, 3600); }
+    });
     sala.onMessage('mision', (m) => {
       menu.mision(m);
       if (m.avanzo) sonido.efecto(m.paso === 5 ? 'victoria' : 'tesoro');
@@ -344,11 +350,30 @@ function iniciarPhaser(datos) {
   if (import.meta.env.DEV) window.__chibi = { juego, escena, sala: datos.sala };
 }
 
-addEventListener('resize', () => {
+// Ajustar el juego al tamaño de la pantalla. Al volver a la app (o al entrar o salir de pantalla
+// completa) el celular tarda en avisar su tamaño nuevo, así que se vuelve a medir varias veces.
+let medida = '';
+function reajustar() {
   if (!juego) return;
-  juego.scale.resize(innerWidth * dpr, innerHeight * dpr);
+  const w = Math.round(innerWidth), h = Math.round(innerHeight);
+  if (`${w}x${h}` === medida) return;
+  medida = `${w}x${h}`;
+  juego.scale.resize(w * dpr, h * dpr);
   escena()?.ajustarZoom?.();
-});
+}
+function reajustarPronto() { for (const t of [0, 50, 120, 250, 500, 900, 1500]) setTimeout(reajustar, t); }
+addEventListener('resize', reajustarPronto);
+window.visualViewport?.addEventListener('resize', reajustarPronto);
+addEventListener('pageshow', reajustarPronto);
+addEventListener('focus', reajustarPronto);
+document.addEventListener('fullscreenchange', reajustarPronto);
+screen.orientation?.addEventListener?.('change', reajustarPronto);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) reajustarPronto(); });
+// En el navegador del celular, al salir de la app se pierde la pantalla completa: el primer toque
+// al volver la pide otra vez (el navegador solo deja pedirla al tocar).
+document.addEventListener('pointerdown', () => {
+  if (document.body.classList.contains('jugando') && controles.esTactil && !document.fullscreenElement && !estaInstalada()) ponerHorizontal();
+}, { capture: true });
 
 // ---------- instalar como app ----------
 // Chrome solo avisa que se puede instalar después de que tocas la página un rato,

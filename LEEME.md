@@ -160,6 +160,20 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   - Comportamientos nuevos (`criaturas.js`): `escupe.proyectil` (flecha, nieve, fuego, magia, arena, bala;
     el cliente los dibuja en `lanzarProyectil`), `lanza` (los jefes lanzan cosas cuando no estás pegado),
     `invoca` (a media vida llaman ayuda) y `escudo`.
+- **Misiones de este mundo** (`MISIONES` en `compartido/reglas.js`): encontrar una aldea o un puerto, hacer un
+  trueque, tocar un altar de runas, abrir el tesoro de una mazmorra, vencer a cada jefe de fortaleza y, al
+  final, a los 7. Cada quien las cumple en su mundo (`p.misiones`, se guarda con el jugador) y recibe el premio
+  al momento (`cumplir`); vencer a un jefe cuenta para todos los que peleaban cerca. En el menú se ven con su
+  premio y el conteo. En creativo no cuentan.
+- **Pociones con efecto.** La mesa de pociones (`mesa-pociones`) se craftea y se coloca; las recetas con `junto`
+  solo se hacen con esa construcción a menos de 3 casillas (el servidor lo revisa en `alCraftear`). La poción de
+  regeneración (`ITEMS[..].efecto`) cura 2.5 de vida por segundo durante 40 s (la sanadora, el doble); al
+  tomarla queda la botella. Los efectos que duran se ven como chip junto a los de calor, frío y veneno.
+- **Antorchas.** Se colocan (como en Minecraft) y se gastan; alumbran de noche y calientan de cerquita (2
+  casillas). Si llevas antorchas en la barra, ves más lejos en lo oscuro (ya no se equipan).
+- **Pantalla.** Al volver a la app, entrar o salir de pantalla completa o girar el celular, el juego vuelve a
+  medir la pantalla varias veces seguidas (`reajustarPronto` en `main.js`); en el navegador del celular, el
+  primer toque al volver pide otra vez la pantalla completa.
 - **Mazmorras** (solo mundos infinitos). Algunas regiones (`INFINITO.mazmorras`) tienen, en vez de cueva,
   una mazmorra: cuartos y pasillos de ladrillo (`generarMazmorra`) con antorchas, esqueletos, zombis,
   esqueletos de fuego y gólems, y el tesoro en el cuarto más lejano de la entrada (`MAZMORRA.botin`).

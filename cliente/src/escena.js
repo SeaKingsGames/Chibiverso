@@ -3,7 +3,7 @@ import { crearMundo, puertaCasa, casillasDe, puertaCapa } from '../../compartido
 import {
   TILE, CHUNK, VELOCIDAD, ALCANCE, ESPERA_GOLPE, CLASES, ITEMS, ESTRUCTURAS, INTERIOR,
   CRIATURAS, VELOCIDAD_PROYECTIL, esDeNoche, oscuridad, RECURSOS, TERRENO, PLANTAS, PESCA, VELOCIDAD_BARCA, BARCOS, PUEBLO, SITIOS,
-  DASH, COMBO, CRIAS, BIOMAS,
+  DASH, COMBO, CRIAS, BIOMAS, CASILLAS_INVENTARIO,
 } from '../../compartido/reglas.js';
 import { crearSangre } from './sangre.js';
 import { pintarChunk, LADO_CHUNK } from './terreno.js';
@@ -36,6 +36,7 @@ const ORIGEN_ESTRUCTURA = {   // base de cada dibujo
   'muro-castillo': 52 / 56, 'muro-hielo': 52 / 56, empalizada: 52 / 56, 'torre-castillo': 76 / 80, 'torre-hielo': 76 / 80, estandarte: 76 / 80, obelisco: 76 / 80,
   'columna-obsidiana': 76 / 80, 'cristal-flotante': 76 / 80, trono: 60 / 64, 'trono-hielo': 60 / 64, brasero: 60 / 64, jarron: 60 / 64, sarcofago: 60 / 64, 'altar-fuego': 60 / 64,
   timon: 1, canon: 1, 'cofre-pirata': 1, alfombra: 1, 'piso-arenisca': 1, 'piso-hielo': 1, 'piso-obsidiana': 1, 'circulo-magico': 1, cubierta: 1,
+  antorcha: 60 / 64, 'mesa-pociones': 60 / 64,
   piramide: 226 / 230, 'torre-mago': 236 / 240, tienda: 86 / 90, carreta: 52 / 56, mastil: 1,
 };
 const TEXTURA_ESTRUCTURA = { 'cofre-olvidado': 'cofre-viejo', cartel: 'letrero' };
@@ -47,6 +48,7 @@ const LUCES = {
   'piedra-runa': { dx: 0.5, dy: -0.5, clase: 'luz-cristal', radio: 55, color: '#c58cff' },
   'altar-runa': { dx: 0.5, dy: 0.4, clase: 'luz-cristal', radio: 75, color: '#9ff2ff' },
   brasero: { dx: 0.5, dy: 0.1, clase: 'luz-fuego', radio: 105 },
+  antorcha: { dx: 0.5, dy: 0.1, clase: 'luz-fuego', radio: 80 },
   'altar-fuego': { dx: 0.5, dy: 0.1, clase: 'luz-fuego', radio: 120 },
   'cristal-flotante': { dx: 0.5, dy: -0.7, clase: 'luz-cristal', radio: 70, color: '#c58cff' },
   'torre-mago': { dx: 1.5, dy: -4.5, clase: 'luz-cristal', radio: 90, color: '#c58cff' },
@@ -122,6 +124,7 @@ export class Juego extends Phaser.Scene {
     this.load.svg('tienda', '/arte/objetos/tienda.svg', { width: 192, height: 216 });
     this.load.svg('carreta', '/arte/objetos/carreta.svg', { width: 192, height: 134 });
     this.load.svg('mastil', '/arte/objetos/mastil.svg', { width: 288, height: 480 });
+    for (const o of ['antorcha', 'mesa-pociones']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 96 });
     this.load.svg('cofre', '/arte/objetos/cofre.svg', { width: 96, height: 96 });
     for (const o of ['muro-madera', 'muro-piedra', 'cerca']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 134 });
     for (const o of ['camino', 'maceta', 'mesa', 'banca']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 96 });
@@ -372,6 +375,10 @@ export class Juego extends Phaser.Scene {
       this.sonido?.efecto('tesoro');
       this.hud.aviso(`¡Misión cumplida! +${n} ${ITEMS[item].nombre}`, 3200);
     });
+    sala.onMessage('efectoPocion', ({ tipo, seg }) => {
+      this.sonido?.efecto('beber');
+      if (tipo === 'regeneracion') this.hud.aviso(`💖 Regeneración por ${seg} segundos`, 2400);
+    });
     sala.onMessage('trocado', ({ item, n }) => { this.sonido?.efecto('tesoro'); this.hud.aviso(`+${n} ${ITEMS[item].nombre}`); });
     // altar de runas: destello y, si fuiste tú, te llenas de energía
     sala.onMessage('runa', ({ id, quien }) => {
@@ -585,7 +592,7 @@ export class Juego extends Phaser.Scene {
     const zona = typeof this.dentro === 'string' ? this.dentro[0] : null;
     const enCasa = typeof this.dentro === 'number', enLaCueva = zona === 'c' || zona === 'p' || zona === 'a', abajo = zona === 'm' || zona === 'b';
     const casaVieja = enCasa && this.casaVieja === this.dentro;
-    const luz = !!(this.local && ITEMS[this.local.equipo]?.luz);
+    const luz = !!this.hud.inventarioActual?.slice(0, CASILLAS_INVENTARIO).some((c) => c && ITEMS[c.item]?.luz);   // llevas antorchas en la barra
     let osc = 0, r1 = 45, r2 = 170;
     const tinte = abajo ? '10, 60, 110' : zona === 'a' ? '30, 8, 48' : '14, 16, 52';
     if (tinte !== this.tinteNoche) { this.tinteNoche = tinte; this.capaNoche.style.setProperty('--tinte', tinte); }
@@ -894,7 +901,7 @@ export class Juego extends Phaser.Scene {
       if (arriba) arriba.img.setTexture(arriba.tipo);
     }
     const img = this.add.image(x, y, textura).setOrigin(0.5, ORIGEN_ESTRUCTURA[e.tipo]).setScale(ESCALA)
-      .setDepth(ed.pasable ? -1e5 - 1 : y - (e.tipo === 'cofre' || e.tipo === 'cofre-olvidado' || e.tipo === 'cofre-premio' ? 2 : 0));
+      .setDepth(ed.pasable && !ed.erguido ? -1e5 - 1 : y - (e.tipo === 'cofre' || e.tipo === 'cofre-olvidado' || e.tipo === 'cofre-premio' ? 2 : 0));
     const extras = [];
     if (ed.casa) {
       const vieja = e.tipo === 'casa-vieja';
@@ -905,6 +912,7 @@ export class Juego extends Phaser.Scene {
     if (e.tipo === 'letrero') extras.push(this.add.text(x, y - 34, e.dueno, estiloLetrero).setOrigin(0.5, 1).setResolution(2).setDepth(y + 1));
     if (e.tipo === 'fogata') this.tweens.add({ targets: img, scaleY: ESCALA * 1.06, scaleX: ESCALA * 0.97, duration: 180, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     if (e.tipo === 'cofre-pirata' && this.saqueados.has(id)) img.setAlpha(0.6);
+    if (e.tipo === 'antorcha') this.tweens.add({ targets: img, scaleX: ESCALA * 0.94, duration: 140 + Math.random() * 60, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     if (e.tipo === 'cristal-flotante') this.tweens.add({ targets: img, y: y - 4, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     // modo creativo: el letrero dice lo que escribieron; el aldeano con misión respira y tiene su «!»
     if (e.tipo === 'cartel' && e.texto) extras.push(this.add.text(x, y - 34, e.texto, { ...estiloLetrero, align: 'center', wordWrap: { width: 170 } }).setOrigin(0.5, 1).setResolution(2).setDepth(y + 1));
@@ -924,6 +932,13 @@ export class Juego extends Phaser.Scene {
   }
 
   muelleEn(tx, ty) { const id = this.muelles.get(tx + ',' + ty); return id ? this.estructuras.get(id) : null; }
+
+  // ¿Hay una construcción de ese tipo cerca de ti? (ej.: la mesa de pociones para craftear pociones)
+  estructuraCerca(tipo, r = 3) {
+    if (!this.local) return false;
+    for (const s of this.estructuras.values()) if (s.tipo === tipo && Math.hypot((s.tx + 0.5) * TILE - this.local.x, (s.ty + 0.6) * TILE - this.local.y) < r * TILE) return true;
+    return false;
+  }
 
   // Al entrar o salir del modo creativo: los generadores se ven o se esconden.
   alCambiarCreativo() {

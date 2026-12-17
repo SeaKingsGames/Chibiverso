@@ -1,6 +1,6 @@
 // El menú (botón pequeño en la esquina): mochila, craftear, mapa, mundos, la misión y los ajustes.
 // También el panel de Mundos: el mundo donde estás, tus mundos, crear uno y entrar con código.
-import { MISION } from '../../compartido/reglas.js';
+import { MISION, MISIONES, ITEMS } from '../../compartido/reglas.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -61,6 +61,26 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
       li.className = i < mision.paso || completa ? 'hecho' : i === mision.paso ? 'ahora' : '';
       ol.appendChild(li);
     });
+  }
+
+  // ---------- misiones de este mundo ----------
+  let hechas = new Set();
+  function pintarMisiones() {
+    const ol = $('#misiones-lista');
+    ol.replaceChildren();
+    for (const m of MISIONES) {
+      const li = document.createElement('li');
+      li.className = hechas.has(m.id) ? 'hecho' : '';
+      const t = document.createElement('span');
+      t.textContent = (hechas.has(m.id) ? '✓ ' : '') + m.texto;
+      const premio = document.createElement('span');
+      premio.className = 'premio';
+      premio.setAttribute('aria-label', `Premio: ${m.premio.map(([it, n]) => `${n} ${ITEMS[it].nombre}`).join(', ')}`);
+      premio.innerHTML = m.premio.map(([it, n]) => `<img src="/arte/items/${it}.svg" alt="">${n > 1 ? `<b>${n}</b>` : ''}`).join('');
+      li.append(t, premio);
+      ol.appendChild(li);
+    }
+    $('#misiones-cuenta').textContent = `${hechas.size}/${MISIONES.length}`;
   }
 
   // ---------- mundos ----------
@@ -209,6 +229,11 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
     cerrar() { cerrar(); alternarMundos(false); },
     alternarMundos,
     // la misión avanza: punto rojo en el botón del menú y un aviso
+    misiones(d) {
+      hechas = new Set(d.hechas);
+      if (d.nueva && panel.hidden) punto.hidden = false;
+      pintarMisiones();
+    },
     mision(m) {
       const antes = mision?.paso;
       mision = { paso: m.paso, fragmentos: m.fragmentos };

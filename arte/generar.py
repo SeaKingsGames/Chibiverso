@@ -1642,9 +1642,32 @@ def fortalezas():
           ci(46, 14, 9, "#c58cff", 3.5) + ci(46, 14, 14, "#c58cff", 0, 'opacity=".25"') + ci(43, 11, 2.5, "#fff", 0)))
 
 
+def pociones_y_antorchas():
+    """Antorcha para colocar, mesa de pociones y poción de regeneración."""
+    leer = lambda rel: open(os.path.join(OUT, rel)).read()
+    def llama(x, y, s=1.0):
+        return (pa(f"M{x},{y} q{-7 * s},{-10 * s} {0},{-22 * s} q{3 * s},{9 * s} {8 * s},{10 * s} q{3 * s},{7 * s} {-8 * s},{12 * s} Z", "#ffb020", 2.5) +
+                pa(f"M{x},{y - 3 * s} q{-3 * s},{-6 * s} {0},{-12 * s} q{3 * s},{6 * s} {0},{12 * s} Z", "#ff5a2a", 0))
+    antorcha = (el(32, 60, 7, 2, "#000", 0, 'opacity=".2"') + pa("M29,60 L27,30 L37,30 L35,60 Z", "#8a5a34", 3) + pa("M26,30 L38,30 L37,24 L27,24 Z", "#3a3a4a", 3) +
+                ci(32, 16, 13, "#ffd34d", 0, 'opacity=".25"') + llama(32, 26, 1.0))
+    write("objetos/antorcha.svg", wrap(VCOFRE, antorcha))
+    # mesa de pociones: mesa de madera con un caldero burbujeante y frascos
+    mesa = (el(32, 60, 26, 4, "#000", 0, 'opacity=".2"') + f'<rect x="8" y="40" width="6" height="18" rx="2" fill="#7a4a25" stroke="{OL}" stroke-width="3"/><rect x="50" y="40" width="6" height="18" rx="2" fill="#7a4a25" stroke="{OL}" stroke-width="3"/>' +
+            f'<rect x="4" y="32" width="56" height="10" rx="3" fill="#a8693a" stroke="{OL}" stroke-width="3.5"/>' +
+            pa("M20,32 Q18,16 32,16 Q46,16 44,32 Z", "#3a3a4a", 3.5) + el(32, 17, 12, 3.5, "#7be36b", 2.5) +
+            "".join(ci(x, y, r, "#b6f59a", 1.5) for x, y, r in ((28, 12, 2.5), (35, 9, 2), (31, 5, 1.6))) +
+            pa("M8,32 L8,24 L6,20 L14,20 L12,24 L12,32 Z", "#ff8fd1", 2.5) + pa("M50,32 L50,22 Q48,20 54,20 Q58,22 56,26 L56,32 Z", "#7fb8ff", 2.5))
+    write("objetos/mesa-pociones.svg", wrap(VCOFRE, mesa))
+    t = leer("objetos/mesa-pociones.svg")
+    write("items/mesa-pociones.svg", f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><svg x="2" y="2" width="60" height="60" viewBox="{VCOFRE}">{t.split(">", 1)[1].rsplit("</svg>", 1)[0]}</svg></svg>')
+    # poción de regeneración: rosa, con un corazón y destellos
+    regen = leer("items/pocion.svg").replace("#ef4b5a", "#ff6fb5").replace("</g></svg>", "".join(ci(x, y, r, "#fff3b0", 1.2) for x, y, r in ((48, 26, 3), (14, 50, 2.4), (52, 52, 2))) + "</g></svg>")
+    write("items/pocion-regeneracion.svg", regen)
+
+
 if __name__ == "__main__":
     pieces = [guerrero(), sanadora(), mago(), arquero(), cientifica(), arbol()]
-    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); construccion_y_profundidades(); sapo_y_pluma(); pueblo_y_amenazas(); biomas(); sitios(); creativo(); fortalezas(); icono_app(pieces[0])
+    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); construccion_y_profundidades(); sapo_y_pluma(); pueblo_y_amenazas(); biomas(); sitios(); creativo(); fortalezas(); pociones_y_antorchas(); icono_app(pieces[0])
     # hoja de prueba con todo junto (no se publica)
     inner = ""
     for i, p in enumerate(pieces):

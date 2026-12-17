@@ -21,7 +21,7 @@ export const CASILLAS_TOTALES = CASILLAS_INVENTARIO + CASILLAS_MOCHILA;   // 0�
 // Los materiales van a la mochila.
 export const vaEnBarra = (item) => {
   const d = ITEMS[item];
-  return !!(d && (d.herramienta || d.comida || d.cura || d.coloca || d.llenar || d.vacia || d.planta || d.barca || d.abono));
+  return !!(d && (d.herramienta || d.comida || d.cura || d.efecto || d.coloca || d.llenar || d.vacia || d.planta || d.barca || d.abono));
 };
 // Puntos de referencia del mapa.
 export const COLORES_PUNTO = ['#4aa3ff', '#ff5a5a', '#ffc23a', '#7be36b', '#c58cff', '#ff8fd1', '#ff9a3c', '#ffffff'];
@@ -71,7 +71,7 @@ export const ITEMS = {
   'botella-salada': { nombre: 'Agua de mar', pila: 10, salada: true },
   cloro:  { nombre: 'Cloro', pila: 20 },
   'carne-asada': { nombre: 'Carne asada', pila: 32, comida: 36 },
-  antorcha: { nombre: 'Antorcha', pila: 10, herramienta: 'luz', luz: true },
+  antorcha: { nombre: 'Antorcha', pila: 32, coloca: 'antorcha', luz: true },   // se coloca; si llevas en la barra, ves más lejos en lo oscuro
   pala:   { nombre: 'Pala de piedra', pila: 1, herramienta: 'suelo', dano: 2, extra: 1, usos: 50 },
   'pico-hierro': { nombre: 'Pico de hierro', pila: 1, herramienta: 'roca', dano: 3, extra: 1, usos: 120 },
   'hacha-hierro': { nombre: 'Hacha de hierro', pila: 1, herramienta: 'arbol', dano: 3, extra: 1, usos: 120 },
@@ -116,6 +116,9 @@ export const ITEMS = {
   seta:   { nombre: 'Seta', pila: 32, comida: 9, agua: 4 },
   gel:    { nombre: 'Gel', pila: 64 },
   pocion: { nombre: 'Poción de vida', pila: 10, cura: 30 },
+  // pociones de la mesa de pociones: efecto que dura (efecto.seg); al tomarla queda la botella
+  'pocion-regeneracion': { nombre: 'Poción de regeneración', pila: 5, efecto: { tipo: 'regeneracion', seg: 40, porSeg: 2.5 } },
+  'mesa-pociones': { nombre: 'Mesa de pociones', pila: 1, coloca: 'mesa-pociones' },
   // solo se consiguen con los aldeanos
   estofado: { nombre: 'Estofado', pila: 10, comida: 45, agua: 10 },
   miel:   { nombre: 'Miel', pila: 16, comida: 18, agua: 4 },
@@ -188,6 +191,8 @@ export const ESTRUCTURAS = {
   columna: { nombre: 'Columna rota', ancho: 1, alto: 1, pueblo: true },
   'piedra-runa': { nombre: 'Piedra rúnica', ancho: 1, alto: 1, pueblo: true },
   'altar-runa': { nombre: 'Altar de runas', ancho: 1, alto: 1, pueblo: true, runa: true },   // tócalo: te llena de energía
+  antorcha: { nombre: 'Antorcha', ancho: 1, alto: 1, pasable: true, erguido: true, interior: true, pieza: true, seguido: true },
+  'mesa-pociones': { nombre: 'Mesa de pociones', ancho: 1, alto: 1, interior: true, pieza: true },
   // fortalezas (castillo, pirámide, fortaleza de hielo, templo de lava, campamento, barco fantasma, torre)
   'muro-castillo': { nombre: 'Muralla', ancho: 1, alto: 1, pueblo: true },
   'torre-castillo': { nombre: 'Torre', ancho: 1, alto: 1, pueblo: true },
@@ -311,6 +316,9 @@ export const RECETAS = [
   { id: 'abrigo', da: 'abrigo', n: 1, pide: { lana: 3, pluma: 3 }, cat: 'herramientas' },
   { id: 'fogata', da: 'fogata', n: 1, pide: { madera: 3, piedra: 2 }, cat: 'construccion' },
   { id: 'pocion', da: 'pocion', n: 1, pide: { gel: 2, baya: 2 }, cat: 'comida' },
+  { id: 'mesa-pociones', da: 'mesa-pociones', n: 1, pide: { madera: 4, vidrio: 2, piedra: 2 }, cat: 'construccion' },
+  // junto: solo se hace con esa construcción cerca
+  { id: 'pocion-regeneracion', da: 'pocion-regeneracion', n: 1, pide: { 'botella-agua': 1, miel: 1, baya: 3 }, cat: 'pociones', junto: 'mesa-pociones' },
   { id: 'pala',  da: 'pala',  n: 1, pide: { madera: 3, piedra: 2 }, cat: 'herramientas' },
   { id: 'horno', da: 'horno', n: 1, pide: { piedra: 12, tierra: 6 }, cat: 'construccion' },
   { id: 'botella', da: 'botella', n: 1, pide: { vidrio: 1 }, cat: 'comida' },
@@ -512,7 +520,7 @@ export const HORNO = {
   'pez-mar': { da: 'pez-asado', n: 1, pide: { 'pez-mar': 1 }, segundos: 3, cat: 'comida' },
 };
 // Secciones de los menús de Craftear y del horno.
-export const CATEGORIAS = [['herramientas', 'Herramientas'], ['comida', 'Comida y salud'], ['construccion', 'Construcción'], ['materiales', 'Materiales']];
+export const CATEGORIAS = [['herramientas', 'Herramientas'], ['comida', 'Comida y salud'], ['pociones', 'Pociones'], ['construccion', 'Construcción'], ['materiales', 'Materiales']];
 
 // Plantas: etapas de crecimiento (la última es la planta madura) y segundos por etapa.
 // suelo: dónde se puede plantar. El trigo se cosecha; el árbol se tala como cualquier árbol.
@@ -560,6 +568,24 @@ export const MISION = {
     '¡Misión cumplida! Craftea el Amuleto del Rey',
   ],
 };
+// Misiones de los mundos infinitos: cada quien las cumple en su mundo y recibe su premio al momento.
+// tipo: visitar (llegar a un sitio), trocar, runa, mazmorra (abrir su tesoro), jefe o todas (los 7 jefes).
+export const MISIONES = [
+  { id: 'aldea', texto: 'Encuentra una aldea', tipo: 'visitar', sitio: 'aldea', premio: [['pan', 3], ['miel', 1]] },
+  { id: 'trueque', texto: 'Haz un trueque con un aldeano', tipo: 'trocar', premio: [['miel', 2]] },
+  { id: 'runas', texto: 'Toca el altar de un círculo de runas', tipo: 'runa', premio: [['pocion', 1]] },
+  { id: 'puerto', texto: 'Llega a un pueblo del mar', tipo: 'visitar', sitio: 'muelle', premio: [['pez-asado', 3]] },
+  { id: 'mazmorra', texto: 'Abre el tesoro de una mazmorra', tipo: 'mazmorra', premio: [['lingote-oro', 1], ['pocion', 1]] },
+  { id: 'tuerto', texto: 'Vence a El Tuerto (campamento de bandidos, en la pradera)', tipo: 'jefe', jefe: 'jefe-bandido', premio: [['pocion-regeneracion', 1], ['oro', 3]] },
+  { id: 'rey', texto: 'Vence al Rey Caído (castillo, en la pradera)', tipo: 'jefe', jefe: 'rey-caido', premio: [['pocion-regeneracion', 2], ['lingote-oro', 2]] },
+  { id: 'faraon', texto: 'Vence al Faraón (pirámide, en el desierto)', tipo: 'jefe', jefe: 'faraon', premio: [['pocion-regeneracion', 2], ['oro', 5]] },
+  { id: 'yeti', texto: 'Vence al Yeti (fortaleza de hielo, en la tundra)', tipo: 'jefe', jefe: 'yeti', premio: [['pocion-regeneracion', 2], ['estofado', 2]] },
+  { id: 'capitan', texto: 'Vence al Capitán Fantasma (barco fantasma, en mar abierto)', tipo: 'jefe', jefe: 'capitan-pirata', premio: [['pocion-regeneracion', 2], ['oro', 6]] },
+  { id: 'dragon', texto: 'Vence al Dragón de ceniza (templo de lava, en el bioma muerto)', tipo: 'jefe', jefe: 'dragon-ceniza', premio: [['pocion-regeneracion', 3], ['cristal', 3]] },
+  { id: 'mago', texto: 'Vence al Mago Oscuro (torre del mago)', tipo: 'jefe', jefe: 'mago-oscuro', premio: [['pocion-regeneracion', 3], ['corazon-cristal', 1]] },
+  { id: 'leyenda', texto: 'Vence a los 7 jefes', tipo: 'todas', premio: [['amuleto', 1], ['lingote-oro', 5]] },
+];
+
 // Con el amuleto pegas más fuerte y recibes menos daño.
 export const AMULETO = { dano: 1.5, defensa: 0.8 };
 

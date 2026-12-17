@@ -12,7 +12,9 @@ const DESCRIPCION = {
   botella: 'Llénala en un lago (agua dulce) o en el mar (salada).',
   cloro: 'Vuelve potable el agua de mar.',
   potable: 'Agua de mar + cloro = agua para tomar.',
-  antorcha: 'Equípala para ver más de noche y en las cuevas.',
+  antorcha: 'Colócala para alumbrar (y calentar un poquito). Si llevas en la barra, ves más lejos en lo oscuro.',
+  'mesa-pociones': 'Aquí se hacen las pociones con efecto.',
+  'pocion-regeneracion': 'Te cura poco a poco durante 40 segundos: tómala antes de pelear con un jefe.',
   'antorcha-gel': 'Antorcha hecha con gel, por si no tienes carbón.',
   'pico-hierro': 'Pica más fuerte y dura mucho más.',
   'hacha-hierro': 'Tala más fuerte y dura mucho más.',
@@ -69,7 +71,7 @@ function pestanas(lista, cats, actual, conAlgo, alElegir) {
   }
 }
 
-export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alCerrarCofre, alHornear, alSacarHorno, alCerrarHorno, alRefrescarHorno, alMoverInv, alJugadores, alInventario }) {
+export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alCerrarCofre, alHornear, alSacarHorno, alCerrarHorno, alRefrescarHorno, alMoverInv, alJugadores, alInventario, junto }) {
   const hud = $('#hud');
   const inv = $('#inventario');
   const reloj = $('#reloj');
@@ -100,11 +102,12 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
     for (const r of RECETAS) {
       if (r.cat !== pestanaCrafteo) continue;
       const def = ITEMS[r.da];
-      const alcanza = Object.entries(r.pide).every(([item, n]) => contar(item) >= n);
+      const lejos = r.junto && !junto?.(r.junto);   // ej.: las pociones necesitan la mesa cerca
+      const alcanza = Object.entries(r.pide).every(([item, n]) => contar(item) >= n) && !lejos;
       const div = document.createElement('div');
       div.className = 'receta';
       div.innerHTML = `<img src="/arte/items/${r.da}.svg" alt="">
-        <div><b>${def.nombre}</b><small>${DESCRIPCION[r.id] ?? ''}</small>
+        <div><b>${def.nombre}</b><small>${DESCRIPCION[r.id] ?? ''}${r.junto ? ` <span class="${lejos ? 'falta' : 'listo'}">${lejos ? `Necesitas una ${ITEMS[r.junto].nombre.toLowerCase()} cerca` : `Junto a la ${ITEMS[r.junto].nombre.toLowerCase()}`}</span>` : ''}</small>
         <div class="pide">${Object.entries(r.pide).map(([item, n]) => {
           const hay = contar(item);
           return `<span class="${hay < n ? 'falta' : ''}" aria-label="${ITEMS[item].nombre}: tienes ${hay} de ${n}"><img src="/arte/items/${item}.svg" alt="">${Math.min(hay, n)}/${n}</span>`;
@@ -288,8 +291,8 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
         const k = `<span class="k">${(i + 1) % 10}</span>`;
         if (!c) { b.innerHTML = k; b.disabled = true; b.classList.remove('comible', 'colocable', 'equipable', 'equipado'); b.setAttribute('aria-label', `Casilla ${i + 1} vacía`); return; }
         const def = ITEMS[c.item];
-        b.disabled = !(def.comida || def.coloca || def.herramienta || def.cura || def.llenar || def.vacia || def.salada);
-        b.classList.toggle('comible', !!(def.comida || def.cura || def.vacia));
+        b.disabled = !(def.comida || def.coloca || def.herramienta || def.cura || def.efecto || def.llenar || def.vacia || def.salada);
+        b.classList.toggle('comible', !!(def.comida || def.cura || def.efecto || def.vacia));
         b.classList.toggle('colocable', !!def.coloca);
         b.classList.toggle('equipable', !!def.herramienta && i !== enMano);
         b.classList.toggle('equipado', i === enMano);
@@ -300,7 +303,7 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
           b.setAttribute('aria-label', `${def.nombre}: le quedan ${c.usos} usos. ${i === enMano ? 'En la mano, toca para guardar' : 'Toca para equipar'}`);
         } else {
           b.innerHTML = `${k}<img src="/arte/items/${c.item}.svg" alt=""><span class="n">${c.n}</span>`;
-          const accion = def.comida ? 'comer' : def.cura ? 'curarte' : def.vacia ? 'tomar' : def.llenar ? 'llenarla' : def.coloca ? 'colocar' : def.herramienta ? (i === enMano ? 'guardarla' : 'equipar') : '';
+          const accion = def.comida ? 'comer' : def.cura ? 'curarte' : def.vacia || def.efecto ? 'tomar' : def.llenar ? 'llenarla' : def.coloca ? 'colocar' : def.herramienta ? (i === enMano ? 'guardarla' : 'equipar') : '';
           b.setAttribute('aria-label', `${def.nombre}: ${c.n}${accion ? `. Toca para ${accion}` : ''}`);
         }
       });
@@ -312,7 +315,7 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
     },
     // calor, frío, lava, veneno: lo que te está pasando por el lugar
     efectos(lista) {
-      const NOMBRES = { calor: '🔥 Calor', frio: '❄️ Frío', lava: '🌋 Te quemas', veneno: '☠️ Veneno' };
+      const NOMBRES = { calor: '🔥 Calor', frio: '❄️ Frío', lava: '🌋 Te quemas', veneno: '☠️ Veneno', regeneracion: '💖 Regeneración' };
       const caja = $('#efectos-hud');
       caja.replaceChildren(...lista.map((e) => { const s = document.createElement('span'); s.className = e; s.textContent = NOMBRES[e] ?? e; return s; }));
     },

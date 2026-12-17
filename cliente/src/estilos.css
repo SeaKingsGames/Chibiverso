@@ -349,3 +349,12 @@ textarea.campo { resize: vertical; min-height: 60px; font-family: Nunito, sans-s
 .fila-campo:has(.etiqueta) { align-items: flex-end; margin-bottom: 8px; }
 /* borrar un mundo (dos toques) */
 .puntos-lista .boton-borrar { color: #b3261e; }
+
+/* misiones de este mundo */
+.misiones-lista li { display: flex; align-items: center; gap: 6px; justify-content: space-between; margin-bottom: 2px; }
+.misiones-lista .premio { display: inline-flex; align-items: center; gap: 1px; flex: none; }
+.misiones-lista .premio img { width: 18px; height: 18px; }
+.misiones-lista .premio b { font-size: 11px; margin-right: 3px; }
+.menu-seccion h3 small { font-weight: 600; color: #8a7d8e; }
+.receta small .listo { color: #3f8a4a; font-weight: 700; }
+.receta small .falta { color: #c2410c; font-weight: 700; }
