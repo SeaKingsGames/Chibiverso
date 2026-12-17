@@ -146,10 +146,11 @@ function fbm(semilla, x, y, octavas = 4) {
 
 export function idRecurso(tx, ty) { return tx + ',' + ty; }
 
-// Biomas: el mapa se reparte en celdas (con orillas onduladas). La celda del centro es
+// Biomas: el mapa se reparte en celdas grandes (con orillas onduladas). La celda del centro es
 // pradera; alrededor se reparten desierto, tundra, bioma muerto y más pradera.
 export const NOMBRES_BIOMA = ['pradera', 'desierto', 'tundra', 'muerto'];
-const CELDA_BIOMA = 60;
+const CELDA_BIOMA = 150;   // casillas por celda; lejos de la isla, cada bioma ocupa zonas de 4 × 4 celdas
+const CENTRO_PRADERA = 95;   // radio (casillas) de pradera alrededor del inicio; los demás biomas empiezan en la orilla
 
 // opciones.biomas: los mundos de los jugadores, que además son infinitos (la isla de inicio en medio
 // y más tierras alrededor, que se generan por partes conforme se exploran). El global es la isla de siempre.
@@ -179,19 +180,20 @@ export function crearMundo(semilla, opciones = {}) {
     const especiales = [1, 2, 3].sort((a, b) => hash2(semilla + 45, a, 0) - hash2(semilla + 45, b, 0));
     lista.forEach((cel, k) => { cel.b = k === 0 ? 0 : k % 4 === 0 ? 0 : especiales[(k - 1) % 4 === 3 ? 0 : (k - 1) % 4]; celdas.set(llaveCelda(cel.i, cel.j), cel); });
   }
-  // Más allá de la isla, cada celda toma el bioma de su zona grande (3 × 3 celdas), y alguna sale distinta.
+  // Más allá de la isla, cada celda toma el bioma de su zona grande (4 × 4 celdas), y alguna sale distinta.
   function celda(i, j) {
     const llave = llaveCelda(i, j);
     let cel = celdas.get(llave);
     if (cel || !infinito) return cel;
     const x = (i + 0.2 + 0.6 * hash2(semilla + 43, i, j)) * CELDA_BIOMA, y = (j + 0.2 + 0.6 * hash2(semilla + 44, i, j)) * CELDA_BIOMA;
-    const h = hash2(semilla + 46, i, j) < 0.2 ? hash2(semilla + 47, i, j) : hash2(semilla + 48, Math.floor(i / 3), Math.floor(j / 3));
+    const h = hash2(semilla + 46, i, j) < 0.1 ? hash2(semilla + 47, i, j) : hash2(semilla + 48, Math.floor(i / 4), Math.floor(j / 4));
     cel = { i, j, x, y, b: h < 0.4 ? 0 : h < 0.6 ? 1 : h < 0.8 ? 2 : 3 };
     celdas.set(llave, cel);
     return cel;
   }
   function biomaCalc(x, y) {
-    const wx = x + (fbm(semilla + 41, x / 32, y / 32, 2) - 0.5) * 40, wy = y + (fbm(semilla + 42, x / 32, y / 32, 2) - 0.5) * 40;
+    const wx = x + (fbm(semilla + 41, x / 70, y / 70, 3) - 0.5) * 110, wy = y + (fbm(semilla + 42, x / 70, y / 70, 3) - 0.5) * 110;
+    if (Math.hypot(wx - c, wy - c) < CENTRO_PRADERA) return 0;   // el centro de la isla de inicio es pradera
     const ci = Math.floor(wx / CELDA_BIOMA), cj = Math.floor(wy / CELDA_BIOMA);
     let mejor = 0, md = Infinity;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {

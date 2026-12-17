@@ -107,7 +107,8 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   menos bayas y tardan más en volver, la carne cruda llena poco (mejor asarla) y de noche salen más bichos.
   Los pajaritos sueltan plumas (todavía sin uso).
 - **Biomas.** `crearMundo(semilla, { biomas: true })`
-  reparte la isla en celdas de `CELDA_BIOMA` casillas con orillas onduladas: la del centro es pradera y
+  reparte el mundo en celdas de `CELDA_BIOMA` = 150 casillas con orillas onduladas. Alrededor del inicio
+  (`CENTRO_PRADERA` = 95 casillas) siempre es pradera; en la orilla de la isla asoman otros biomas y
   alrededor se alternan desierto, tundra, bioma muerto y pradera (`NOMBRES_BIOMA`, `mundo.bioma(tx, ty)`).
   Terrenos nuevos `NIEVE`, `CENIZA` y `LAVA` (la lava no se pisa). Cada bioma tiene recursos (cactus que
   pica con la mano, pinos nevados, árboles muertos, rocas volcánicas…), bichos (`elegirTipo`: alacranes
@@ -149,7 +150,7 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   burbujas, plancton y algas que se mecen.
 - **Mundos infinitos** (los privados). La isla de inicio queda igual en medio y alrededor hay tierras
   sin fin: `elevacion()` mezcla la isla con un ruido de continentes (tierra firme y mar abierto) y las
-  celdas de bioma lejanas toman el de su zona grande (3 × 3 celdas). En la práctica el mapa mide
+  celdas de bioma lejanas toman el de su zona grande (4 × 4 celdas, unas 600 casillas). En la práctica el mapa mide
   `INFINITO.regiones × INFINITO.region` = 16 384 casillas por lado (`mundo.limites`); afuera es mar hondo.
   El terreno se genera por chunks de 16 × 16 cuando se ocupan (`chunk()`, con tope de memoria) y lo
   excavado se guarda aparte (`cambios`). El mar es el agua que sale de la altura; los lagos, la del ruido
