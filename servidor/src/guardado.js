@@ -1,9 +1,8 @@
 // Guardado en SQLite (viene incluido en Node 22.13+).
 // Cada navegador recibe un identificador firmado con una llave que solo
 // existe en el servidor, así que nadie puede inventarse el de otra persona.
-// El mundo global vive en datos/chibiverso.db; cada mundo privado, en
-// datos/mundos/<id>.db, con su propio progreso. La lista de mundos privados
-// (dueño, código para entrar, semilla) está en la base del mundo global.
+// Cada mundo vive en datos/mundos/<id>.db, con su propio progreso. La lista de
+// mundos (dueño, código para entrar, semilla) está en datos/chibiverso.db.
 import { DatabaseSync } from 'node:sqlite';
 import { createHmac, randomUUID, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
@@ -148,13 +147,19 @@ function almacen(db) {
   };
 }
 
-const dbGlobal = abrirBase(path.join(DIR, 'chibiverso.db'));
-const abiertos = new Map([[null, almacen(dbGlobal)]]);
+// La lista de mundos. Aquí también vivía el mapa global; ya no existe y sus datos se borran (una vez).
+const dbGlobal = new DatabaseSync(path.join(DIR, 'chibiverso.db'));
+dbGlobal.exec('PRAGMA journal_mode = WAL;');
+if (dbGlobal.prepare('PRAGMA user_version').get().user_version < 2) {
+  for (const t of ['jugadores', 'estructuras', 'suelo', 'plantas', 'sitios', 'regiones']) dbGlobal.exec(`DROP TABLE IF EXISTS ${t}`);
+  dbGlobal.exec('PRAGMA user_version = 2');
+}
+const abiertos = new Map();
 
-// null = el mundo global; si no, el id de un mundo privado.
-export function datosDe(mundoId = null) {
+// Los datos de un mundo (por su id).
+export function datosDe(mundoId) {
   if (!abiertos.has(mundoId)) {
-    if (!/^[0-9a-f-]{36}$/.test(mundoId)) throw new Error('mundo-invalido');
+    if (!/^[0-9a-f-]{36}$/.test(String(mundoId))) throw new Error('mundo-invalido');
     const db = abrirBase(path.join(DIR, 'mundos', `${mundoId}.db`));
     // Versión 1: el mundo se volvió infinito y los interiores de las casas se movieron más allá del
     // borde, así que los muebles de adentro se recorren lo mismo (una sola vez).
@@ -167,7 +172,7 @@ export function datosDe(mundoId = null) {
   return abiertos.get(mundoId);
 }
 
-// ---------- mundos privados ----------
+// ---------- lista de mundos ----------
 dbGlobal.exec(`
   CREATE TABLE IF NOT EXISTS mundos (
     id TEXT PRIMARY KEY,
@@ -181,6 +186,12 @@ dbGlobal.exec(`
   CREATE TABLE IF NOT EXISTS miembros (
     mundo TEXT NOT NULL,
     jugador TEXT NOT NULL,
+    PRIMARY KEY (mundo, jugador)
+  );
+  CREATE TABLE IF NOT EXISTS creadores (
+    mundo TEXT NOT NULL,
+    jugador TEXT NOT NULL,
+    nombre TEXT NOT NULL,
     PRIMARY KEY (mundo, jugador)
   );
 `);
@@ -222,6 +233,14 @@ export function crearMundoPrivado(duenoId, duenoNombre, nombre) {
   insertarMundo.run(m.id, m.nombre, m.dueno_id, m.dueno_nombre, m.codigo, m.semilla, m.creado);
   return m;
 }
+
+// Quién más puede usar el modo creativo en un mundo (además del dueño): [[jugador, nombre], ...]
+const creadoresSql = dbGlobal.prepare('SELECT jugador, nombre FROM creadores WHERE mundo = ?');
+const ponerCreadorSql = dbGlobal.prepare('INSERT OR REPLACE INTO creadores (mundo, jugador, nombre) VALUES (?, ?, ?)');
+const quitarCreadorSql = dbGlobal.prepare('DELETE FROM creadores WHERE mundo = ? AND jugador = ?');
+export function creadoresDe(mundoId) { return creadoresSql.all(mundoId).map((f) => [f.jugador, f.nombre]); }
+export function ponerCreador(mundoId, jugadorId, nombre) { ponerCreadorSql.run(mundoId, jugadorId, nombre); }
+export function quitarCreador(mundoId, jugadorId) { quitarCreadorSql.run(mundoId, jugadorId); }
 
 // Código nuevo: el viejo deja de servir y los que entraron con él ya no son miembros.
 export function cambiarCodigo(mundoId) {

@@ -37,6 +37,7 @@
     <div class="barra-jefe" id="barra-jefe" hidden><b>👑 Rey de Cristal</b><div class="barra"><i></i></div></div>
     <div class="arriba-derecha">
       <div class="reloj" id="reloj" aria-label="Hora del juego"></div>
+      <button class="mini boton-creativo-hud" id="boton-creativo-hud" type="button" hidden aria-label="Catálogo del modo creativo">✦</button>
       <button class="mini boton-menu" id="boton-menu" type="button" aria-label="Menú (tecla Tab)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7 H19 M5 12 H19 M5 17 H19" stroke="#2b1d2e" stroke-width="3" stroke-linecap="round"/></svg>
         <i class="punto" id="menu-punto" hidden></i>
@@ -67,6 +68,7 @@
         <div class="menu-botones">
           <button id="boton-mochila" class="menu-boton" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 9 Q11 4 16 4 Q21 4 21 9" fill="none" stroke="#2b1d2e" stroke-width="3"/><rect x="6" y="8" width="20" height="20" rx="6" fill="#c98a4b" stroke="#2b1d2e" stroke-width="2.5"/><rect x="10" y="17" width="12" height="8" rx="2.5" fill="#e2b37a" stroke="#2b1d2e" stroke-width="2.2"/><path d="M6 15 L26 15" stroke="#2b1d2e" stroke-width="2.2"/></svg><span>Mochila</span><small>I</small></button>
           <button id="boton-craftear" class="menu-boton" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25 L19 13" stroke="#2b1d2e" stroke-width="7" stroke-linecap="round"/><path d="M7 25 L19 13" stroke="#a8693a" stroke-width="3" stroke-linecap="round"/><path d="M15 6 L22 4 L28 10 L26 17 Z" fill="#b9c3cf" stroke="#2b1d2e" stroke-width="2.5" stroke-linejoin="round"/></svg><span>Craftear</span><small>C</small></button>
+          <button id="boton-creativo" class="menu-boton" type="button" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 L19.5 12 L29 12.5 L21.5 18.5 L24 28 L16 22.8 L8 28 L10.5 18.5 L3 12.5 L12.5 12 Z" fill="#c58cff" stroke="#2b1d2e" stroke-width="2.5" stroke-linejoin="round"/></svg><span>Creativo</span></button>
           <button id="boton-mundos" class="menu-boton" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="#4aa3ff" stroke="#2b1d2e" stroke-width="2.5"/><path d="M8 11 C12 9 13 14 17 13 C20 12 19 8 22 8 M9 21 C12 18 15 22 18 20 C21 18 23 22 26 19" fill="none" stroke="#7ccb69" stroke-width="4" stroke-linecap="round"/><circle cx="16" cy="16" r="12" fill="none" stroke="#2b1d2e" stroke-width="2.5"/></svg><span>Mundos</span><small>N</small></button>
         </div>
         <div class="menu-lado">
@@ -180,6 +182,46 @@
     </div>
   </div>
 
+  <div id="creativo" class="crafteo" hidden role="dialog" aria-modal="false" aria-labelledby="titulo-creativo">
+    <div class="crafteo-caja creativo-caja">
+      <div class="crafteo-cabeza">
+        <h2 id="titulo-creativo">✦ Modo creativo</h2>
+        <button id="cerrar-creativo" class="cerrar" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <label class="interruptor"><input type="checkbox" id="ajuste-creativo"><span>Modo creativo</span></label>
+      <p class="cofre-ayuda" id="creativo-ayuda"></p>
+      <div id="creativo-catalogo"></div>
+      <section class="menu-seccion" id="creativo-permisos" hidden>
+        <h3>Quién puede crear</h3>
+        <p class="cofre-ayuda">Solo tú y a quien dejes. Los demás juegan normal lo que armen.</p>
+        <ul class="puntos-lista" id="creativo-lista"></ul>
+      </section>
+    </div>
+  </div>
+
+  <div id="editor" class="crafteo" hidden role="dialog" aria-modal="false" aria-labelledby="titulo-editor">
+    <div class="crafteo-caja">
+      <div class="crafteo-cabeza">
+        <h2 id="titulo-editor">Editar</h2>
+        <button id="cerrar-editor" class="cerrar" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <div id="editor-campos"></div>
+      <button id="guardar-editor" class="boton-crear" type="button">Guardar</button>
+    </div>
+  </div>
+
+  <div id="mision-guia" class="crafteo" hidden role="dialog" aria-modal="false" aria-labelledby="titulo-guia">
+    <div class="crafteo-caja">
+      <div class="crafteo-cabeza">
+        <h2 id="titulo-guia">Aldeano</h2>
+        <button id="cerrar-guia" class="cerrar" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <p class="guia-texto" id="guia-texto"></p>
+      <div class="oferta" id="guia-trato" aria-live="polite"></div>
+      <p class="cofre-ayuda" id="guia-nota" hidden>Estás en creativo: la puedes probar las veces que quieras.</p>
+    </div>
+  </div>
+
   <div id="horno" class="crafteo" hidden role="dialog" aria-modal="false" aria-labelledby="titulo-horno">
     <div class="crafteo-caja">
       <div class="crafteo-cabeza">
@@ -211,7 +253,7 @@
     <div class="caja">
       <h1>Chibiverso</h1>
       <p class="sub">Elige tu personaje y entra a la isla</p>
-      <p class="mundo-inicio" id="mundo-inicio">🌍 Mundo: <b>Mundo global</b> <button id="elegir-mundo" type="button">Cambiar o crear</button></p>
+      <p class="mundo-inicio" id="mundo-inicio">🌍 Mundo: <b>Tu mundo (se crea al jugar)</b> <button id="elegir-mundo" type="button">Cambiar o crear</button></p>
       <div class="clases" id="clases"></div>
       <div class="fila-jugar">
         <label class="nombre">

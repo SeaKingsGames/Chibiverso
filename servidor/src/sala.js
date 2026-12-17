@@ -1,10 +1,10 @@
 // Una sala = un mundo. El servidor decide todo lo importante:
 // qué se puede golpear, qué cae, quién lo recoge y cómo van los stats.
 import { Room } from 'colyseus';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { EstadoMundo, Jugador, Drop, Estructura, Planta } from './estado.js';
 import { Fauna } from './criaturas.js';
-import { planear, alrededorDelInicio, sitioDeRegion, enRegion, mueblesDeCasa, mueblesDeAldea } from './sitios.js';
+import { planear, sitioDeRegion, enRegion, mueblesDeCasa, mueblesDeAldea } from './sitios.js';
 
 // Segundos que se guarda el lugar de quien perdió la conexión.
 const RECONEXION = 40;
@@ -13,18 +13,26 @@ const CODIGO_CAMBIADO = 4101;
 import { crearMundo, casillasDe, puertaCasa, puertaCapa, xDeCasaVieja, INICIO_ZONAS, hash2 } from '../../compartido/mundo.js';
 import {
   nuevaIdentidad, verificar, datosDe, mundoPorId, mundosDe, esMiembro, agregarMiembro, crearMundoPrivado, cambiarCodigo, limpiarCodigo, MAX_MUNDOS,
+  creadoresDe, ponerCreador, quitarCreador,
 } from './guardado.js';
 import {
   TILE, VELOCIDAD, ALCANCE, ALCANCE_RECOGER, ESPERA_GOLPE, CASILLAS_INVENTARIO, CASILLAS_TOTALES, vaEnBarra,
   COLORES_PUNTO, MAX_PUNTOS, PLANTAS, TRASQUILAR, PESCA, ZONA_SIN_CONSTRUIR, VELOCIDAD_BARCA, BARCOS, CRIATURAS, JEFE, MISION, AMULETO,
-  CLASES, ITEMS, RECURSOS, RECETAS, STATS, SEMILLA_POR_DEFECTO, ESTRUCTURAS, RADIO_JUGADOR,
+  CLASES, ITEMS, RECURSOS, RECETAS, STATS, ESTRUCTURAS, RADIO_JUGADOR,
   VELOCIDAD_PROYECTIL, horaDelJuego, EXCAVAR, HORNO, COMBUSTIBLE, COLA_HORNO, CUEVAS, DASH, COMBO, CRIAS, BIOMAS, CALOR_FOGATA, TERRENO, esDeNoche, PUEBLO,
-  SITIOS, NOMBRES_ALDEA, NOMBRES_PUERTO, TRUEQUES, RUNAS, INFINITO, MAZMORRA, RUINAS,
+  SITIOS, NOMBRES_ALDEA, NOMBRES_PUERTO, TRUEQUES, RUNAS, INFINITO, MAZMORRA, RUINAS, CREATIVO,
 } from '../../compartido/reglas.js';
 
 const limpiarNombre = (n) => String(n ?? '').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 16) || 'Viajero';
 const limpiarPunto = (n) => String(n ?? '').replace(/[^\p{L}\p{N} _.,!¡¿?-]/gu, '').trim().slice(0, 16) || 'Punto';
 const limitar = (v, min, max) => (Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : max);
+const limpiarTexto = (t, max) => String(t ?? '').replace(/[\u0000-\u0009\u000b-\u001f<>]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+const entero = (v, min, max, def) => (Number.isInteger(v) ? Math.min(max, Math.max(min, v)) : def);
+// Para que el dueño quite permisos sin que el cliente vea los identificadores de nadie.
+const claveDe = (id) => createHash('sha256').update(id).digest('base64url').slice(0, 12);
+
+// Lo que se ve escrito sobre un letrero o un aldeano con misión (su nombre).
+const textoVisible = (e) => (e.tipo === 'cartel' ? e.datos?.texto ?? '' : e.tipo === 'guia' ? e.datos?.nombre ?? '' : '');
 
 // Revisa un inventario guardado antes de usarlo.
 function inventarioValido(inv) {
@@ -66,20 +74,17 @@ export class SalaMundo extends Room {
   maxMessagesPerSecond = 60;
 
   onCreate(opciones = {}) {
-    // 'mundo' es el global; 'privado' es un mundo de algún jugador, con su propia isla y su propio guardado
-    this.registro = null;
-    let semilla = SEMILLA_POR_DEFECTO;
-    if (this.roomName === 'privado') {
-      this.registro = mundoPorId(opciones.mundo);
-      if (!this.registro) throw new Error('no-existe');
-      semilla = this.registro.semilla;
-      this.maxClients = 12;
-    }
-    this.datos = datosDe(this.registro?.id ?? null);
-    this.mundo = crearMundo(semilla, { biomas: !!this.registro });
+    // Cada sala es un mundo de algún jugador (infinito, con su propia isla y su propio guardado).
+    this.registro = mundoPorId(opciones.mundo);
+    if (!this.registro) throw new Error('no-existe');
+    const semilla = this.registro.semilla;
+    this.maxClients = 12;
+    this.creadores = new Map(creadoresDe(this.registro.id));   // quién más usa el modo creativo: id -> nombre
+    this.datos = datosDe(this.registro.id);
+    this.mundo = crearMundo(semilla, { biomas: true });
     this.setState(new EstadoMundo());
     this.state.semilla = semilla;
-    this.state.biomas = !!this.registro;
+    this.state.biomas = true;
     this.state.hora = horaDelJuego();
     this.fauna = new Fauna(this);
 
@@ -108,11 +113,10 @@ export class SalaMundo extends Room {
     this.plantas = new Map();       // "tx,ty" -> { tipo, tx, ty, plantada, vida, s }
     this.proximoCrecer = 0;
     for (const f of this.datos.cargarPlantas()) if (PLANTAS[f.tipo]) this.agregarPlanta(f);
-    // sitios especiales: en el global se fundan al empezar; en los infinitos, al explorar
+    // sitios especiales: se fundan al explorar, por regiones
     this.sitios = this.datos.cargarSitios();
     this.regiones = new Set(this.datos.cargarRegiones());
     this.proximaRegion = 0;
-    if (!this.registro) this.fundarSitiosGlobales(semilla);
 
     this.setPatchRate(50);
     this.setSimulationInterval((dt) => this.tick(dt), 100);
@@ -128,6 +132,14 @@ export class SalaMundo extends Room {
     this.onMessage('trocar', (client, m) => this.alTrocar(client, m));
     this.onMessage('tocarRuna', (client, m) => this.alTocarRuna(client, m));
     this.onMessage('sacarHorno', (client) => this.alSacarHorno(client));
+    // modo creativo y eventos
+    this.onMessage('modoCreativo', (client, m) => this.alModoCreativo(client, m));
+    this.onMessage('permisoCreativo', (client, m) => this.alPermisoCreativo(client, m));
+    this.onMessage('tomarCreativo', (client, m) => this.alTomarCreativo(client, m));
+    this.onMessage('configurar', (client, m) => this.alConfigurar(client, m));
+    this.onMessage('pedirConfiguracion', (client, m) => this.alPedirConfiguracion(client, m));
+    this.onMessage('hablarGuia', (client, m) => this.alHablarGuia(client, m));
+    this.onMessage('entregarGuia', (client, m) => this.alEntregarGuia(client, m));
     this.onMessage('cerrarHorno', (client) => { const p = this.privado.get(client.sessionId); if (p) p.horno = null; });
     this.onMessage('abrirOlvidado', (client, m) => this.alAbrirOlvidado(client, m));
     this.onMessage('moverInv', (client, m) => this.alMoverInv(client, m));
@@ -194,7 +206,7 @@ export class SalaMundo extends Room {
     }
     let token = opciones.token;
     if (!id) ({ id, token } = nuevaIdentidad());
-    if (this.registro) {   // al mundo privado entra el dueño, quien ya entró antes o quien trae el código de hoy
+    {   // entra el dueño, quien ya entró antes o quien trae el código de hoy
       const w = mundoPorId(this.registro.id);
       const dueno = w && id === w.dueno_id;
       if (!w || (!dueno && !esMiembro(w.id, id) && limpiarCodigo(opciones.codigo) !== w.codigo)) throw new Error('sin-permiso');
@@ -203,7 +215,7 @@ export class SalaMundo extends Room {
     const g = this.datos.cargar(id);
     // Mundo privado de antes de ser infinito: si estabas en una casa, sigues ahí (su interior se movió
     // más allá del borde); si estabas en una cueva o en el fondo del mar, vuelves al inicio.
-    if (g && this.registro && (g.v ?? 0) < 2 && Number.isFinite(g.x) && g.x >= (INICIO_ZONAS.global - 1) * TILE) {
+    if (g && (g.v ?? 0) < 2 && Number.isFinite(g.x) && g.x >= (INICIO_ZONAS.global - 1) * TILE) {
       const x = xDeCasaVieja(g.x);
       if (x === null) g.x = g.y = NaN; else g.x = x;
     }
@@ -239,6 +251,11 @@ export class SalaMundo extends Room {
       saqueados: new Set(Array.isArray(g?.saqueados) ? g.saqueados.filter((x) => typeof x === 'string') : []),   // cofres de cueva ya vaciados
       vida: limitar(g?.vida, 1, STATS.max), comida: limitar(g?.comida, 0, STATS.max), agua: limitar(g?.agua, 0, STATS.max),
     };
+    // modo creativo: tiene su propio inventario (el otro se guarda aparte); si te quitaron el permiso, sales
+    p.invOtro = inventarioValido(g?.invOtro);
+    p.creativo = !!g?.creativo;
+    if (p.creativo && !this.puedeCrear(id)) this.cambiarModo(p, false);
+    j.creativo = p.creativo;
     j.vida = Math.ceil(p.vida); j.comida = Math.ceil(p.comida); j.agua = Math.ceil(p.agua);
     this.state.jugadores.set(client.sessionId, j);
     this.privado.set(client.sessionId, p);
@@ -247,6 +264,8 @@ export class SalaMundo extends Room {
     client.send('saqueados', [...p.saqueados]);
     client.send('puntos', p.puntos);
     client.send('sitios', this.listaSitios());
+    this.enviarCreativo(client);
+    this.avisarAlDueno();
     if (this.mundo.enProfundo(j.x, j.y) && p.mision === 0) p.mision = 1;
     this.actualizarMision(client, true);
     if (!g) this.guardarJugador(client.sessionId);
@@ -279,6 +298,7 @@ export class SalaMundo extends Room {
     this.guardarJugador(client.sessionId);
     this.state.jugadores.delete(client.sessionId);
     this.privado.delete(client.sessionId);
+    this.avisarAlDueno();
   }
 
   onDispose() {
@@ -292,6 +312,7 @@ export class SalaMundo extends Room {
       this.datos.guardar(p.id, {
         v: 2, nombre: j.nombre, clase: j.clase, x: j.x, y: j.y,
         vida: Math.max(1, p.vida), comida: p.comida, agua: p.agua, inv: p.inv, equipado: p.equipado, saqueados: [...p.saqueados], puntos: p.puntos, cama: p.cama, barca: !!j.barca, mision: p.mision, miedo: p.miedo,
+        creativo: !!p.creativo, invOtro: p.invOtro,
       });
     } catch (e) {
       console.error('No se pudo guardar', p.id, e);
@@ -365,6 +386,14 @@ export class SalaMundo extends Room {
     if (!rec || this.state.agotados.has(rec.id)) return;
     if (Math.hypot(rec.x - j.x, rec.y - j.y) > ALCANCE + rec.radio) return;
     p.ultimoGolpe = ahora;
+    if (p.creativo) {   // en creativo se quita de un golpe y no suelta nada
+      const d0 = RECURSOS[rec.tipo];
+      this.broadcast('golpe', { id: rec.id, quien: client.sessionId, vida: 0, max: d0.vida, herramienta: null });
+      this.golpes.delete(rec.id);
+      this.state.agotados.set(rec.id, 1);
+      this.reaparecen.set(rec.id, ahora + d0.reaparece * 1000);
+      return;
+    }
 
     // sirve la herramienta que traes en la mano, si es para este recurso
     const casilla = p.equipado;
@@ -467,7 +496,7 @@ export class SalaMundo extends Room {
 
   herirJugador(sid, dano, quien) {
     const j = this.state.jugadores.get(sid), p = this.privado.get(sid);
-    if (!j || !p || p.vida <= 0 || p.ausente) return false;
+    if (!j || !p || p.vida <= 0 || p.ausente || p.creativo) return false;   // en creativo nada te hace daño
     if (Date.now() < p.invulnerable) { this.broadcast('esquivo', { a: sid }); return false; }   // lo esquivaste con el dash
     const real = Math.max(1, Math.round(dano * (CLASES[j.clase].defensa ?? 1) * (this.contar(p.inv, 'amuleto') ? AMULETO.defensa : 1)));
     p.vida -= real;
@@ -596,23 +625,7 @@ export class SalaMundo extends Room {
 
   listaSitios() { return this.sitios.map(({ id, tipo, nombre, x, y, radio }) => ({ id, tipo, nombre, x, y, radio })); }
 
-  // Isla global: uno de cada uno (el Pueblo olvidado ya estaba), lejos de lo de los jugadores.
-  fundarSitiosGlobales(semilla) {
-    // el Pueblo olvidado de antes se registra como sitio
-    const pozo = [...this.estructuras.values()].find((e) => e.tipo === 'pozo' && e.id.startsWith('pueblo-'));
-    if (pozo && !this.sitios.some((s) => s.tipo === 'olvidado')) {
-      const sitio = { id: 'pueblo', tipo: 'olvidado', nombre: PUEBLO.nombre, x: (pozo.tx + 1) * TILE, y: (pozo.ty + 0.5) * TILE, radio: PUEBLO.radio, habitantes: [] };
-      this.sitios.push(sitio);
-      this.datos.guardarSitio(sitio);
-    }
-    const reglas = this.reglasDeSitio(semilla);
-    for (const [tipo, rmin, rmax] of [['olvidado', 32, 72], ['aldea', 26, 84], ['muelle', 30, 126], ['runas', 20, 96]]) {
-      if (this.sitios.some((s) => s.tipo === tipo)) continue;
-      const plan = planear(tipo, this.mundo, alrededorDelInicio(this.mundo, semilla, tipo, rmin, rmax), reglas);
-      if (plan) this.fundarSitio(plan, semilla);
-      else console.log(`No hubo lugar para: ${tipo}`);
-    }
-  }
+
 
   // Mundos infinitos: al acercarse alguien, cada región de alrededor se revisa una sola vez y, si le
   // toca, se funda su sitio.
@@ -908,6 +921,7 @@ export class SalaMundo extends Room {
   agregarEstructura(e) {
     const s = new Estructura();
     s.tipo = e.tipo; s.tx = e.tx; s.ty = e.ty; s.dueno = e.duenoNombre; s.lugar = e.lugar;
+    s.texto = textoVisible(e);
     this.state.estructuras.set(e.id, s);
     this.estructuras.set(e.id, e);
     const set = ESTRUCTURAS[e.tipo].pasable ? this.pisables : this.bloqueadas;
@@ -921,12 +935,16 @@ export class SalaMundo extends Room {
     const e = this.estructuras.get(m?.id);
     if (!j || !p || !e || ESTRUCTURAS[e.tipo].casa) return;
     const aviso = (texto) => client.send('aviso', { texto });
-    if (e.duenoId !== p.id) return aviso(`Esto es de ${e.duenoNombre}`);
+    if (e.duenoId !== p.id && !p.creativo) return aviso(`Esto es de ${e.duenoNombre}`);   // en creativo se quita lo que sea (menos casas)
     if (Math.hypot(j.x - (e.tx + 0.5) * TILE, j.y - (e.ty + 0.7) * TILE) > ALCANCE + 40) return;
     if (e.tipo === 'cofre' && e.datos.items.some(Boolean)) return aviso('Vacía el cofre antes de quitarlo');
     if (e.tipo === 'horno' && (e.datos.cola.length || Object.keys(e.datos.listos).length)) return aviso('Saca todo del horno antes de quitarlo');
-    const sobra = this.agregar(p.inv, e.tipo, 1);
-    if (sobra) this.soltar(e.tipo, 1, j.x, j.y + 6);
+    if (!p.creativo) {   // vuelve a tu inventario (en creativo no hace falta)
+      const sobra = this.agregar(p.inv, e.tipo, 1);
+      if (sobra) this.soltar(e.tipo, 1, j.x, j.y + 6);
+    }
+    if (e.tipo === 'generador') this.fauna.quitarDeGenerador(e.id);
+    if (ESTRUCTURAS[e.tipo].pasarela) this.mundo.pasarela(e.tx, e.ty, false);
     const set = ESTRUCTURAS[e.tipo].pasable ? this.pisables : this.bloqueadas;
     for (const [cx, cy] of casillasDe(e.tipo, e.tx, e.ty)) set.delete(cx + ',' + cy);
     this.estructuras.delete(e.id);
@@ -943,7 +961,7 @@ export class SalaMundo extends Room {
     const e = this.estructuras.get(m?.id);
     if (!j || !p || !e || !Number.isInteger(m.tx) || !Number.isInteger(m.ty)) return;
     const aviso = (texto) => client.send('aviso', { texto });
-    if (e.duenoId !== p.id) return aviso(`Esto es de ${e.duenoNombre}`);
+    if (e.duenoId !== p.id && !(p.creativo && !ESTRUCTURAS[e.tipo].casa)) return aviso(`Esto es de ${e.duenoNombre}`);
     if (e.tx === m.tx && e.ty === m.ty) return;
     const ed = ESTRUCTURAS[e.tipo];
     const cx = (m.tx + ed.ancho / 2) * TILE, cy = (m.ty + ed.alto / 2) * TILE;
@@ -966,6 +984,7 @@ export class SalaMundo extends Room {
       for (const [x, y] of viejas) set.add(x + ',' + y);
       return aviso(problema);
     }
+    if (ed.pasarela) { this.mundo.pasarela(e.tx, e.ty, false); this.mundo.pasarela(m.tx, m.ty, true); }
     e.tx = m.tx; e.ty = m.ty;
     for (const [x, y] of nuevas) set.add(x + ',' + y);
     const s = this.state.estructuras.get(e.id);
@@ -1138,6 +1157,170 @@ export class SalaMundo extends Room {
     this.enviarMundos(client);
   }
 
+  // ---------- modo creativo ----------
+  puedeCrear(id) { return id === this.registro.dueno_id || this.creadores.has(id); }
+
+  // Cambia de modo: cada uno tiene su inventario (lo que tomas en creativo no pasa a supervivencia).
+  cambiarModo(p, si) {
+    if (!!p.creativo === si) return;
+    [p.inv, p.invOtro] = [p.invOtro, p.inv];
+    p.creativo = si;
+    p.equipado = -1; p.cofre = null; p.horno = null; p.pesca = null;
+    if (si) { p.vida = p.comida = p.agua = STATS.max; p.veneno = null; }
+  }
+
+  enviarCreativo(client) {
+    const p = this.privado.get(client.sessionId);
+    if (!p) return;
+    const dueno = p.id === this.registro.dueno_id;
+    const d = { puede: this.puedeCrear(p.id), activo: !!p.creativo, dueno };
+    if (dueno) {   // el dueño ve a quién dejó crear y a quién más puede dejar
+      const aqui = new Map();
+      this.state.jugadores.forEach((o, sid) => { const q = this.privado.get(sid); if (q && q.id !== p.id) aqui.set(q.id, { sid, nombre: o.nombre }); });
+      d.creadores = [...this.creadores].map(([id, nombre]) => ({ clave: claveDe(id), nombre: aqui.get(id)?.nombre ?? nombre, aqui: aqui.has(id) }));
+      d.jugadores = [...aqui].filter(([id]) => !this.creadores.has(id)).map(([, o]) => o);
+    }
+    client.send('creativo', d);
+  }
+
+  avisarAlDueno() {
+    for (const c of this.clients) if (this.privado.get(c.sessionId)?.id === this.registro.dueno_id) this.enviarCreativo(c);
+  }
+
+  alModoCreativo(client, m) {
+    const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
+    if (!j || !p) return;
+    if (!this.puedeCrear(p.id)) return client.send('aviso', { texto: 'El dueño de este mundo no te ha dado permiso de crear' });
+    const si = !!m?.si;
+    if (si === !!p.creativo) return;
+    if (j.barca && !si) j.barca = !!this.mundo.posicionAgua(j.x, j.y);
+    this.cambiarModo(p, si);
+    j.creativo = si;
+    j.vida = Math.ceil(p.vida); j.comida = Math.ceil(p.comida); j.agua = Math.ceil(p.agua);
+    this.enviarInventario(client);
+    this.enviarCreativo(client);
+    this.guardarJugador(client.sessionId);
+  }
+
+  // El dueño deja crear a alguien que está aquí (sid) o le quita el permiso (clave).
+  alPermisoCreativo(client, m) {
+    const p = this.privado.get(client.sessionId);
+    if (!p || p.id !== this.registro.dueno_id) return;
+    let otro = null, nombre = '';
+    if (m?.si && typeof m.sid === 'string') {
+      const q = this.privado.get(m.sid), o = this.state.jugadores.get(m.sid);
+      if (!q || !o || q.id === p.id) return;
+      this.creadores.set(q.id, o.nombre);
+      ponerCreador(this.registro.id, q.id, o.nombre);
+      otro = m.sid; nombre = o.nombre;
+      this.clients.getById(m.sid)?.send('aviso', { texto: `${this.state.jugadores.get(client.sessionId)?.nombre ?? 'El dueño'} te dejó usar el modo creativo (en el menú)` });
+    } else if (!m?.si && typeof m?.clave === 'string') {
+      const id = [...this.creadores.keys()].find((k) => claveDe(k) === m.clave);
+      if (!id) return;
+      nombre = this.creadores.get(id);
+      this.creadores.delete(id);
+      quitarCreador(this.registro.id, id);
+      for (const [sid, q] of this.privado) {
+        if (q.id !== id) continue;
+        otro = sid;
+        const o = this.state.jugadores.get(sid), c = this.clients.getById(sid);
+        if (q.creativo) { this.cambiarModo(q, false); if (o) o.creativo = false; if (c) this.enviarInventario(c); }
+        c?.send('aviso', { texto: 'Ya no puedes usar el modo creativo aquí' });
+      }
+    } else return;
+    const c = otro && this.clients.getById(otro);
+    if (c) this.enviarCreativo(c);
+    this.enviarCreativo(client);
+    client.send('aviso', { texto: m.si ? `${nombre} ya puede crear` : `${nombre} ya no puede crear` });
+  }
+
+  // Del catálogo: una pila completa de lo que pidas.
+  alTomarCreativo(client, m) {
+    const p = this.privado.get(client.sessionId), def = ITEMS[m?.item];
+    if (!p?.creativo || !def) return;
+    const sobra = this.agregar(p.inv, m.item, def.usos ? 1 : def.pila);
+    if (sobra === (def.usos ? 1 : def.pila)) return client.send('aviso', { texto: 'Ya no te cabe nada: tira o guarda algo' });
+    this.enviarInventario(client);
+  }
+
+  alPedirConfiguracion(client, m) {
+    const p = this.privado.get(client.sessionId), e = this.estructuras.get(m?.id);
+    if (!p?.creativo || !e || !['generador', 'cartel', 'guia'].includes(e.tipo)) return;
+    client.send('configuracion', { id: e.id, tipo: e.tipo, datos: e.datos });
+  }
+
+  // Lo que se arma en creativo: qué suelta un generador, qué dice un letrero, qué pide un aldeano.
+  alConfigurar(client, m) {
+    const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId), e = this.estructuras.get(m?.id);
+    if (!j || !p?.creativo || !e || !m.datos || typeof m.datos !== 'object') return;
+    if (Math.hypot(j.x - (e.tx + 0.5) * TILE, j.y - (e.ty + 0.7) * TILE) > ALCANCE + 80) return;
+    const d = m.datos, cosa = (v, n0) => (Array.isArray(v) && ITEMS[v[0]] ? [v[0], entero(v[1], 1, ITEMS[v[0]].pila, 1)] : n0);
+    if (e.tipo === 'generador') {
+      const criatura = CREATIVO.criaturas().includes(d.criatura) ? d.criatura : e.datos.criatura;
+      if (criatura !== e.datos.criatura) this.fauna.quitarDeGenerador(e.id);
+      e.datos = { criatura, cuantos: entero(d.cuantos, ...CREATIVO.cuantos, 2), cada: entero(d.cada, ...CREATIVO.cada, 30) };
+    } else if (e.tipo === 'cartel') {
+      e.datos = { texto: limpiarTexto(d.texto, CREATIVO.texto) };
+    } else if (e.tipo === 'guia') {
+      e.datos = {
+        nombre: limpiarTexto(d.nombre, 20).replace(/\n/g, ' ') || 'Aldeano', texto: limpiarTexto(d.texto, CREATIVO.texto),
+        pide: cosa(d.pide, e.datos.pide), premio: cosa(d.premio, e.datos.premio),
+      };
+    } else return;
+    const s = this.state.estructuras.get(e.id);
+    if (s) s.texto = textoVisible(e);
+    this.datos.guardarEstructura(e);
+    client.send('aviso', { texto: 'Guardado' });
+  }
+
+  // Aldeano con misión: te cuenta qué necesita y qué te da a cambio (una vez por jugador).
+  guiaCerca(client, id) {
+    const j = this.state.jugadores.get(client.sessionId), e = this.estructuras.get(id);
+    if (!j || !e || e.tipo !== 'guia' || Math.hypot(j.x - (e.tx + 0.5) * TILE, j.y - (e.ty + 0.8) * TILE) > ALCANCE + 40) return null;
+    return e;
+  }
+  alHablarGuia(client, m) {
+    const p = this.privado.get(client.sessionId), e = this.guiaCerca(client, m?.id);
+    if (!p || !e) return;
+    client.send('guia', { id: e.id, ...e.datos, hecha: p.saqueados.has(e.id), creativo: !!p.creativo });
+  }
+  alEntregarGuia(client, m) {
+    const p = this.privado.get(client.sessionId), e = this.guiaCerca(client, m?.id);
+    if (!p || !e) return;
+    if (p.saqueados.has(e.id)) return client.send('aviso', { texto: 'Ya cumpliste esta misión' });
+    const [pide, n] = e.datos.pide, [premio, r] = e.datos.premio;
+    if (this.contar(p.inv, pide) < n) return client.send('aviso', { texto: `Te faltan ${ITEMS[pide].nombre.toLowerCase()}` });
+    this.quitar(p.inv, pide, n);
+    const sobra = this.agregar(p.inv, premio, r);
+    if (sobra) { const j = this.state.jugadores.get(client.sessionId); this.soltar(premio, sobra, j.x, j.y + 8); }
+    if (!p.creativo) p.saqueados.add(e.id);   // quien la arma la puede probar las veces que quiera
+    this.enviarInventario(client);
+    client.send('guiaHecha', { id: e.id, item: premio, n: r });
+    this.guardarJugador(client.sessionId);
+  }
+
+  // Cofre de premio: cada quien se lleva una copia de lo que tiene (una vez).
+  tomarPremio(client, j, p, e) {
+    if (Math.hypot(j.x - (e.tx + 0.5) * TILE, j.y - (e.ty + 0.8) * TILE) > ALCANCE + 20) return;
+    if (p.saqueados.has(e.id)) return client.send('aviso', { texto: 'Ya tomaste este premio' });
+    const cosas = (e.datos.items ?? []).filter(Boolean);
+    if (!cosas.length) return client.send('aviso', { texto: 'Este cofre está vacío' });
+    for (const c of cosas) {
+      if (ITEMS[c.item].usos) {   // herramientas: con sus usos
+        const libre = p.inv.findIndex((x) => !x);
+        if (libre >= 0) p.inv[libre] = { item: c.item, n: 1, usos: c.usos ?? ITEMS[c.item].usos };
+        else this.soltar(c.item, 1, j.x, j.y + 8);
+      } else {
+        const sobra = this.agregar(p.inv, c.item, c.n);
+        if (sobra) this.soltar(c.item, sobra, j.x, j.y + 8);
+      }
+    }
+    p.saqueados.add(e.id);
+    this.enviarInventario(client);
+    client.send('botin', { id: e.id, items: cosas.map((c) => [c.item, c.n]) });
+    this.guardarJugador(client.sessionId);
+  }
+
   // ---------- misión y jefe ----------
   // Avanza los pasos que dependen de lo que traes y avisa al jugador si cambió algo.
   actualizarMision(client, siempre = false) {
@@ -1290,6 +1473,7 @@ export class SalaMundo extends Room {
     if (!tipo) return;
     const ed = ESTRUCTURAS[tipo];
     const aviso = (texto) => client.send('aviso', { texto });
+    if (ITEMS[c.item].creativo && !p.creativo) return aviso('Eso solo se usa en el modo creativo');
     if (j.barca) return aviso('Baja de la barca para construir');
     const cx = (m.tx + ed.ancho / 2) * TILE, cy = (m.ty + ed.alto / 2) * TILE;
     if (Math.hypot(cx - j.x, cy - j.y) > 4 * TILE) return aviso('Acércate más a donde quieres construir');
@@ -1304,19 +1488,23 @@ export class SalaMundo extends Room {
     const dentro = this.mundo.enInterior(cx, cy);
     if (dentro) {
       const casa = [...this.estructuras.values()].find((e) => ESTRUCTURAS[e.tipo].casa && e.lugar === dentro.lugar);
-      if (!casa || casa.duenoId !== p.id) return aviso('Solo puedes poner cosas dentro de tu casa');
+      if (!casa || (casa.duenoId !== p.id && !p.creativo)) return aviso('Solo puedes poner cosas dentro de tu casa');
     }
-    if (ed.maximoPorJugador) {
+    if (ed.maximoPorJugador && !p.creativo) {
       const tiene = [...this.estructuras.values()].filter((e) => e.tipo === tipo && e.duenoId === p.id).length;
       if (tiene >= ed.maximoPorJugador) return aviso('Por ahora solo puedes tener una casa');
     }
-    c.n -= 1;
-    if (c.n <= 0) p.inv[m.casilla] = null;
-    this.enviarInventario(client);
+    if (!p.creativo) {   // en creativo no se gasta
+      c.n -= 1;
+      if (c.n <= 0) p.inv[m.casilla] = null;
+      this.enviarInventario(client);
+    }
     const e = {
       id: randomUUID().slice(0, 12), tipo, tx: m.tx, ty: m.ty, duenoId: p.id, duenoNombre: j.nombre,
       lugar: tipo === 'casa' ? this.siguienteLugar++ : -1,
-      datos: tipo === 'cofre' ? { items: Array(ed.casillas).fill(null) } : tipo === 'horno' ? { cola: [], listos: {}, fuego: 0 } : {},
+      datos: tipo === 'cofre' || tipo === 'cofre-premio' ? { items: Array(ed.casillas).fill(null) } : tipo === 'horno' ? { cola: [], listos: {}, fuego: 0 }
+        : tipo === 'generador' ? { criatura: 'zombi', cuantos: 2, cada: 30 }
+        : tipo === 'guia' ? { nombre: 'Aldeano', texto: '¿Me ayudas? Tráeme esto y te doy un premio.', pide: ['madera', 10], premio: ['pan', 3] } : {},
     };
     this.agregarEstructura(e);
     this.datos.guardarEstructura(e);
@@ -1519,6 +1707,7 @@ export class SalaMundo extends Room {
     const cv = this.mundo.enCueva(j.x, j.y), zb = !cv && this.mundo.enBarco(j.x, j.y), zp = !cv && !zb && this.mundo.enProfundo(j.x, j.y);
     const lista = cv ? this.mundo.cueva(cv.i).cofres : zb ? this.mundo.barco(zb.i).cofres : zp ? this.mundo.capa('profundo', zp.i).cofres : [];
     const e = this.estructuras.get(m.id);
+    if (e?.tipo === 'cofre-premio') return this.tomarPremio(client, j, p, e);
     const delPueblo = e?.tipo === 'cofre-olvidado' ? { id: e.id, x: (e.tx + 0.5) * TILE, y: (e.ty + 0.8) * TILE } : null;
     const cofre = delPueblo ?? lista.find((c) => c.id === m.id);
     if (!cofre || Math.hypot(j.x - cofre.x, j.y - cofre.y) > ALCANCE + 20) return;
@@ -1543,12 +1732,13 @@ export class SalaMundo extends Room {
   alAbrirCofre(client, m) {
     const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
     const e = this.estructuras.get(m?.id);
-    if (!j || !p || !e || e.tipo !== 'cofre') return;
+    if (!j || !p || !e || (e.tipo !== 'cofre' && !(e.tipo === 'cofre-premio' && p.creativo))) return;
     const c = this.centroCofre(e);
     if (Math.hypot(j.x - c.x, j.y - c.y) > ALCANCE + 20) return;
-    if (e.duenoId !== p.id) return client.send('aviso', { texto: `Este cofre es de ${e.duenoNombre}` });
+    if (e.duenoId !== p.id && e.tipo === 'cofre') return client.send('aviso', { texto: `Este cofre es de ${e.duenoNombre}` });
     p.cofre = e.id;
     client.send('cofre', { id: e.id, items: e.datos.items });
+    if (e.tipo === 'cofre-premio') client.send('aviso', { texto: 'Lo que pongas aquí se lo lleva cada jugador (una copia, una vez)' });
   }
 
   // Pasa una pila completa entre el inventario y el cofre abierto.
@@ -1646,10 +1836,11 @@ export class SalaMundo extends Room {
         for (const [item, n] of cambios) client?.send('recogido', { item, n });
       }
 
-      // stats
-      p.comida = Math.max(0, p.comida - STATS.bajaComida * seg);
-      p.agua = Math.max(0, p.agua - STATS.bajaAgua * seg);
-      const efectos = this.efectosDelLugar(j, p, seg, ahora).join(',');
+      // stats (en creativo siempre llenos)
+      if (p.creativo) { p.vida = p.comida = p.agua = p.oxigeno = STATS.max; p.veneno = null; j.oxigeno = STATS.max; }
+      p.comida = Math.max(0, p.comida - (p.creativo ? 0 : STATS.bajaComida * seg));
+      p.agua = Math.max(0, p.agua - (p.creativo ? 0 : STATS.bajaAgua * seg));
+      const efectos = p.creativo ? '' : this.efectosDelLugar(j, p, seg, ahora).join(',');
       if (efectos !== (p.efectos ?? '')) { p.efectos = efectos; this.clients.getById(sid)?.send('efectos', { lista: efectos ? efectos.split(',') : [] }); }
       if (p.comida <= 0 || p.agua <= 0) p.vida -= STATS.danoHambre * seg;
       else if (p.comida > 60 && p.agua > 60) p.vida = Math.min(STATS.max, p.vida + STATS.regenera * seg);

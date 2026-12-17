@@ -43,7 +43,7 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
   cajaSangre.checked = localStorage.getItem('chibi-sangre') !== '0';
   cajaSangre.addEventListener('change', () => localStorage.setItem('chibi-sangre', cajaSangre.checked ? '1' : '0'));
   function pintarLugar() {
-    const donde = mundoActual ? mundoActual.nombre : 'Mundo global';
+    const donde = mundoActual ? mundoActual.nombre : 'Tu mundo';
     $('#menu-mundo').textContent = `🌍 ${donde} · ${jugadores === 1 ? '1 jugador' : `${jugadores} jugadores`} aquí`;
   }
 
@@ -97,7 +97,7 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
     nombre.className = 'cofre-ayuda';
     caja.append(h, nombre);
     if (!a) {
-      nombre.innerHTML = '<b>Mundo global</b>: aquí juegan todos.';
+      nombre.innerHTML = 'Todavía no tienes mundo: al tocar <b>Jugar</b> se crea el tuyo.';
     } else {
       const b = document.createElement('b');
       b.textContent = a.nombre;
@@ -156,7 +156,6 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
       }
       lista.appendChild(li);
     };
-    fila('Mundo global', 'todos', !a, () => alViajar(null));
     for (const w of datosMundos?.lista ?? []) fila(w.nombre, w.tuyo ? 'tuyo' : `de ${w.dueno}`, a?.id === w.id, () => alViajar({ id: w.id, nombre: w.nombre }));
     const propios = (datosMundos?.lista ?? []).filter((w) => w.tuyo).length, max = datosMundos?.max ?? 3;
     $('#mundos-cuantos').textContent = `Cada mundo tiene su propia isla y su propio progreso. Tienes ${propios} de ${max}.`;

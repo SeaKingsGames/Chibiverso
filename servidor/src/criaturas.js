@@ -118,6 +118,10 @@ export class Fauna {
       const s = this.sala.sitios.find((x) => x.id === b.sitio);
       if (s) { s.espera ??= {}; s.espera[b.slot] = ahora + 180000; }
     }
+    if (b.generador) {   // la suelta un generador del modo creativo: vuelve a los `cada` segundos
+      const g = this.sala.estructuras.get(b.generador);
+      if (g) (g.espera ??= []).push(ahora + (g.datos?.cada ?? 30) * 1000);
+    }
     for (const o of this.bichos.values()) {
       if (o === b || Math.hypot(o.x - b.x, o.y - b.y) > 10 * T) continue;
       const odef = CRIATURAS[o.tipo];
@@ -144,6 +148,32 @@ export class Fauna {
   quitar(id) {
     this.bichos.delete(id);
     this.sala.state.criaturas.delete(id);
+  }
+
+  quitarDeGenerador(gid) {
+    for (const b of [...this.bichos.values()]) if (b.generador === gid) this.quitar(b.id);
+  }
+
+  // Generadores del modo creativo: mantienen hasta `cuantos` criaturas de su tipo cerca de ellos
+  // mientras alguien anda a menos de 30 casillas (una nueva por revisión).
+  generadores(afuera, ahora) {
+    for (const g of this.sala.estructuras.values()) {
+      if (g.tipo !== 'generador' || !CRIATURAS[g.datos?.criatura]) continue;
+      const x = (g.tx + 0.5) * T, y = (g.ty + 0.5) * T;
+      if (!afuera.some(({ j }) => Math.hypot(j.x - x, j.y - y) < 30 * T)) continue;
+      g.espera = (g.espera ?? []).filter((t) => t > ahora);
+      let vivos = 0;
+      for (const b of this.bichos.values()) if (b.generador === g.id) vivos++;
+      if (vivos + g.espera.length >= g.datos.cuantos || this.bichos.size >= POBLACION.maximo) continue;
+      for (let k = 0; k < 8; k++) {
+        const ang = Math.random() * Math.PI * 2, r = (0.6 + Math.random()) * T;
+        const px = x + Math.cos(ang) * r, py = y + Math.sin(ang) * r;
+        if (!this.sala.mundo.posicionLibre(px, py, this.sala.state.agotados, this.sala.bloqueadas)) continue;
+        const b = this.bichos.get(this.crear(g.datos.criatura, px, py));
+        b.generador = g.id; b.ancla = { x, y, r: 5 * T };
+        break;
+      }
+    }
   }
 
   // Solo cuentan los jugadores que andan afuera (adentro de una casa nadie te ataca).
@@ -314,6 +344,7 @@ export class Fauna {
       if (!alguien || (CRIATURAS[b.tipo].noche && b.cueva === null && !this.noche && Math.random() < 0.3)) this.quitar(b.id);
     }
     this.habitantes(afuera, Date.now());
+    this.generadores(afuera, Date.now());
     const tope = this.noche ? POBLACION.noche : POBLACION.dia;
     const radio = POBLACION.radio * T;
     for (const { j } of afuera) {
@@ -322,7 +353,7 @@ export class Fauna {
       const zp = !cv && !zm && this.sala.mundo.enProfundo(j.x, j.y), za = !cv && !zm && !zp && this.sala.mundo.enAbismo(j.x, j.y);
       let n = 0, tiburones = 0;
       for (const b of this.bichos.values()) {
-        if (Math.hypot(j.x - b.x, j.y - b.y) >= radio || b.cria || b.sitio) continue;
+        if (Math.hypot(j.x - b.x, j.y - b.y) >= radio || b.cria || b.sitio || b.generador) continue;
         n++;
         if (b.tipo === 'tiburon') tiburones++;
       }
@@ -338,6 +369,7 @@ export class Fauna {
     if (ahora >= this.proximaRevision) { this.proximaRevision = ahora + 1500; this.revisarPoblacion(); }
     this.quemar(ahora);
     const afuera = this.jugadoresAfuera();
+    const presas = afuera.filter(({ sid }) => !this.sala.privado.get(sid)?.creativo);   // en creativo nadie te persigue
     const { mundo, state, bloqueadas } = this.sala;
     for (const b of this.bichos.values()) {
       const def = CRIATURAS[b.tipo];
@@ -364,7 +396,7 @@ export class Fauna {
       const madre = b.cria && b.madre ? this.bichos.get(b.madre) : null;
       // a quién puede alcanzar: los tiburones solo a quien va en barca; los de tierra, a quien no
       let presaJ = null, dPresaJ = Infinity;
-      for (const o of afuera) {
+      for (const o of presas) {
         if (!!o.j.barca !== !!def.acuatico) continue;
         const d = Math.hypot(o.j.x - b.x, o.j.y - b.y);
         if (d < dPresaJ) { dPresaJ = d; presaJ = o; }
@@ -404,7 +436,7 @@ export class Fauna {
       } else if (agresiva) {
         // sigue a quien la hizo enojar o al más cercano que vea; en la zona segura nadie te ataca
         const vision = def.vision ?? 150;
-        let obj = b.objetivo ? afuera.find((o) => o.sid === b.objetivo) : null;
+        let obj = b.objetivo ? presas.find((o) => o.sid === b.objetivo) : null;
         if (obj && (!!obj.j.barca !== !!def.acuatico || Math.hypot(obj.j.x - b.x, obj.j.y - b.y) > vision * 2 || this.enZonaSegura(obj.j.x, obj.j.y))) obj = null;
         if (!obj && presaJ && dPresaJ < vision && !this.enZonaSegura(presaJ.j.x, presaJ.j.y)) obj = presaJ;
         b.objetivo = obj?.sid ?? null;
@@ -592,7 +624,7 @@ export class Fauna {
     else this.alertarFamilia(b, sid, ahora);
     this.sala.broadcast('herida', { id, dano, vida: Math.max(0, b.vida), max: b.max, fuerte: !!golpe?.fuerte });
     if (b.vida > 0) return false;
-    if (def.jefe) this.sala.alDerrotarJefe(b);
+    if (def.jefe && !b.generador) this.sala.alDerrotarJefe(b);   // el de un generador no cuenta para la misión
     // una cría da poquito
     const suelta = b.cria ? def.suelta.slice(0, 1).map(([item]) => [item, 0, 1]) : def.suelta;
     for (const [item, min, max] of suelta) {

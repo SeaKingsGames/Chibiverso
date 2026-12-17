@@ -6,7 +6,7 @@ const URL_SERVIDOR = import.meta.env.VITE_SERVIDOR
   || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname}:2567`;
 const URL_HTTP = URL_SERVIDOR.replace(/^ws/, 'http');
 
-// El mundo al que vas: null = el global; si no, { id, nombre, codigo? }.
+// El mundo al que vas: { id, nombre, codigo? } (null si todavía no tienes; al jugar se crea el tuyo).
 export function mundoElegido() {
   try { return JSON.parse(localStorage.getItem('chibi-mundo')) || null; } catch { return null; }
 }
@@ -43,8 +43,7 @@ export async function entrar(nombre, clase) {
   // El token identifica tu partida guardada en el servidor (no es contraseña).
   const token = localStorage.getItem('chibi-token') || undefined;
   const m = mundoElegido();
-  const sala = m
-    ? await client.joinOrCreate('privado', { mundo: m.id, codigo: m.codigo, nombre, clase, token })
-    : await client.joinOrCreate('mundo', { nombre, clase, token });
+  if (!m) throw new Error('no-existe');
+  const sala = await client.joinOrCreate('privado', { mundo: m.id, codigo: m.codigo, nombre, clase, token });
   return { sala, callbacks: Callbacks.get(sala) };
 }

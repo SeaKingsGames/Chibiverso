@@ -28,8 +28,7 @@ const ipDe = (req) => String(req.headers['x-forwarded-for'] ?? req.socket?.remot
 
 const servidor = defineServer({
   rooms: {
-    mundo: defineRoom(SalaMundo),                       // el mundo global
-    privado: defineRoom(SalaMundo).filterBy(['mundo']), // una sala por cada mundo privado
+    privado: defineRoom(SalaMundo).filterBy(['mundo']), // una sala por cada mundo (ya no hay mapa global)
   },
   express: (app) => {
     app.get('/mundo/:codigo', (req, res) => {

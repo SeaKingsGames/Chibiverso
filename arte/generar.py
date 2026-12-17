@@ -1303,6 +1303,12 @@ def sitios():
     pescador = persona("#3f8fd8", "", pa("M36,30 Q38,10 60,10 Q82,10 84,30 L92,36 Q60,30 28,36 Z", "#ffd34d", 3.5) + '<path d="M40,26 Q60,20 80,26" stroke="#e0a92e" stroke-width="2.5" fill="none"/>',
                        pa("M78,66 L94,60 L98,66 L94,72 Z", "#7fb6e8", 2.5) + ci(93, 65, 1.2, OL, 0))
     write("criaturas/pescador.svg", wrap(VO, pescador))
+    # aldeano con misión (modo creativo): chaleco morado, boina con pluma y un pergamino
+    guia = persona("#8a5cd6", "#f3e6cf", pa("M36,28 Q40,12 62,12 Q84,14 86,28 Q60,22 36,28 Z", "#c0392b", 3.5) +
+                   pa("M78,16 Q92,2 98,8 Q90,12 82,20 Z", "#ffd34d", 2.5),
+                   f'<rect x="78" y="62" width="10" height="22" rx="3" fill="#fbf1d8" stroke="{OL}" stroke-width="3"/>' +
+                   '<path d="M81,68 L86,68 M81,73 L86,73 M81,78 L85,78" stroke="#b9a37a" stroke-width="1.6"/>')
+    write("objetos/guia.svg", wrap(VO, guia))
     # ---------- vaca y gallina ----------
     vaca = (el(60, 92, 32, 5, "#000", 0, 'opacity=".18"') +
             "".join(f'<rect x="{x}" y="74" width="8" height="17" rx="3" fill="#fbf7f0" stroke="{OL}" stroke-width="3"/>' for x in (32, 44, 68, 80)) +
@@ -1345,9 +1351,38 @@ def sitios():
     write("items/pastel.svg", wrap(VI, pastel))
 
 
+def creativo():
+    """Piezas del modo creativo: generador de criaturas, cofre de premio e íconos de lo que se coloca."""
+    # generador: pedestal de piedra con un remolino morado y una calaverita
+    generador = ('<ellipse cx="32" cy="60" rx="24" ry="4" fill="#000" opacity=".18"/>' +
+                 pa("M10,58 L14,42 L50,42 L54,58 Z", "#6f7682") + pa("M14,42 L18,36 L46,36 L50,42 Z", "#8f99a6", 3.5) +
+                 '<path d="M18,50 L26,50 M38,54 L46,54" stroke="#565d68" stroke-width="2.5"/>' +
+                 el(32, 22, 17, 15, "#5b2a86", 4) + el(32, 22, 12, 10, "#8a4fd0", 0) +
+                 '<path d="M32,12 Q44,16 40,26 Q36,32 28,28 Q22,22 28,18 Q34,16 34,22" stroke="#d9b3ff" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+                 ci(32, 23, 5, "#f4efe6", 2.5) + ci(30, 22.5, 1.2, OL, 0) + ci(34, 22.5, 1.2, OL, 0) +
+                 "".join(ci(x, y, 1.6, "#ffe27a", 0) for x, y in ((14, 14), (50, 10), (52, 30), (12, 32))))
+    write("objetos/generador.svg", wrap(VCOFRE, generador))
+    # cofre de premio: el cofre viejo en dorado, con listón morado
+    oro = lambda t: (t.replace("#8d7a68", "#e0a92e").replace("#6e5d4e", "#b9811c").replace("#a08c78", "#f2c14e")
+                     .replace("#7d8794", "#8a5cd6").replace("#6fbf5f", "#fff3b0").replace("#c9a24a", "#fff8ec"))
+    estrella = pa("M32,10 L35,17 L42,17 L36.5,21.5 L38.5,28.5 L32,24.5 L25.5,28.5 L27.5,21.5 L22,17 L29,17 Z", "#fff3b0", 2.5)
+    write("objetos/cofre-premio.svg", wrap(VCOFRE, oro(dibujo_cofre_viejo(False)) + estrella))
+    write("objetos/cofre-premio-abierto.svg", wrap(VCOFRE, oro(dibujo_cofre_viejo(True)) +
+                                                    "".join(ci(x, y, 2, "#ffe27a", 0) for x, y in ((20, 24), (44, 22), (32, 18)))))
+    # íconos: el mismo dibujo del objeto, encogido para caber en la casilla
+    def icono(objeto, item):
+        t = open(os.path.join(OUT, f"objetos/{objeto}.svg")).read()
+        vb = t.split('viewBox="', 1)[1].split('"', 1)[0]
+        dentro = t.split(">", 1)[1].rsplit("</svg>", 1)[0]
+        write(f"items/{item}.svg", f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><svg x="3" y="3" width="58" height="58" viewBox="{vb}" preserveAspectRatio="xMidYMax meet">{dentro}</svg></svg>')
+    for o in ["generador", "cofre-premio", "pozo", "farol", "farol-calido", "barril", "heno", "red-pesca", "lapida", "cerca-rota", "columna", "muro-ruina", "piedra-runa", "altar-runa", "muelle", "guia"]:
+        icono(o, o)
+    icono("letrero", "cartel")
+
+
 if __name__ == "__main__":
     pieces = [guerrero(), sanadora(), mago(), arquero(), cientifica(), arbol()]
-    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); construccion_y_profundidades(); sapo_y_pluma(); pueblo_y_amenazas(); biomas(); sitios(); icono_app(pieces[0])
+    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); construccion_y_profundidades(); sapo_y_pluma(); pueblo_y_amenazas(); biomas(); sitios(); creativo(); icono_app(pieces[0])
     # hoja de prueba con todo junto (no se publica)
     inner = ""
     for i, p in enumerate(pieces):

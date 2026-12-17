@@ -49,10 +49,13 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   tiene el servidor (nadie puede inventarse el de otro). Inventario, stats y posición se guardan en
   SQLite al salir, cada 30 segundos y al reiniciar. No hay que crear cuenta; después se podrá ligar a
   una cuenta SeaKings. Una misma partida no puede estar abierta en dos pestañas a la vez.
-- **Mundos privados.** Además del global (sala `mundo`), cada jugador puede crear hasta 3 mundos (sala
-  `privado`, una por mundo con `filterBy(['mundo'])`). Cada uno tiene su propia isla (semilla al azar) y su
-  propio progreso: se guarda en `datos/mundos/<id>.db`; la lista de mundos, dueños y códigos está en la
-  base del global (`mundos`, `miembros`). Entra el dueño, quien ya entró antes, o quien traiga el código
+- **Mundos.** Ya no hay mapa global: se juega en los mundos de los jugadores. La primera vez que tocas
+  Jugar se crea tu mundo solo (`asegurarMundo` en `main.js`); después entras al último o eliges otro.
+  Cada jugador puede crear hasta 3 mundos (sala `privado`, una por mundo con `filterBy(['mundo'])`). Cada
+  uno tiene su propia isla (semilla al azar) y su propio progreso: se guarda en `datos/mundos/<id>.db`; la
+  lista de mundos, dueños, códigos y quién puede crear está en `datos/chibiverso.db` (`mundos`,
+  `miembros`, `creadores`). Los datos del mapa global viejo se borran solos una vez (`user_version` 2).
+  Entra el dueño, quien ya entró antes, o quien traiga el código
   de hoy (6 letras y números; enlace `?unirse=CÓDIGO`, que se busca en `GET /mundo/:codigo` con freno
   de 20 por minuto). Todos los que entran pueden construir. Si el dueño cambia el código, todos salen y
   solo vuelve quien tenga el nuevo. En la pantalla de inicio se elige o se crea el mundo antes de jugar
@@ -103,7 +106,7 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
 - **Dificultad.** Comer y beber rinde menos y baja más rápido (`STATS`, comida de `ITEMS`), los arbustos dan
   menos bayas y tardan más en volver, la carne cruda llena poco (mejor asarla) y de noche salen más bichos.
   Los pajaritos sueltan plumas (todavía sin uso).
-- **Biomas** (solo en los mundos privados; el global sigue igual). `crearMundo(semilla, { biomas: true })`
+- **Biomas.** `crearMundo(semilla, { biomas: true })`
   reparte la isla en celdas de `CELDA_BIOMA` casillas con orillas onduladas: la del centro es pradera y
   alrededor se alternan desierto, tundra, bioma muerto y pradera (`NOMBRES_BIOMA`, `mundo.bioma(tx, ty)`).
   Terrenos nuevos `NIEVE`, `CENIZA` y `LAVA` (la lava no se pisa). Cada bioma tiene recursos (cactus que
@@ -130,8 +133,7 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   - **Ruinas**: muros caídos, columnas y un cofre en medio (`RUINAS.botin`). De noche, esqueletos y zombis.
   - **Círculo de runas**: piedras que brillan de noche y un altar (`'tocarRuna'`): llena la vida, quita el
     veneno y da comida y agua; cada quien puede volver a usarlo cada `RUNAS.espera` segundos.
-  - **Dónde salen.** En el mundo global, uno de cada uno al empezar (`fundarSitiosGlobales`; el pueblo
-    olvidado de antes se respeta). En los mundos infinitos, `revisarRegiones()` revisa una vez cada región
+  - **Dónde salen.** `revisarRegiones()` revisa una vez cada región
     de 64×64 alrededor de los jugadores: `sitioDeRegion` decide con la semilla si toca sitio
     (`INFINITO.sitios`) y cuál, lejos de la isla de inicio.
 - **Mazmorras** (solo mundos infinitos). Algunas regiones (`INFINITO.mazmorras`) tienen, en vez de cueva,
@@ -160,11 +162,25 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   El mapa muestra 256 casillas alrededor de ti. Los mundos privados de antes se pasan solos: los muebles
   de adentro de las casas se recorren una vez (`PRAGMA user_version`) y quien estaba en una casa sigue
   ahí (`xDeCasaVieja`, jugador `v: 2`).
-- **Plan** (lo pidió Omar): sistema de misiones (varias por mundo) y recetas desbloqueadas por cuenta;
-  el global como centro con biomas cerrados que se abren con eventos anunciados y dan planos para la
-  cuenta solo a quien termina la misión durante el evento (después la misión queda en los mundos de
-  los jugadores, sin la receta); faltan los biomas selva, encantado y montañas; más adelante, zona de
-  minijuegos (estilo EggWars o Juegos del Hambre) como salas aparte y una tienda con dinero real.
+- **Modo creativo** (`cliente/src/creativo.js`). Lo usa el dueño del mundo y a quien él deje (panel
+  Creativo › Quién puede crear; mensaje `permisoCreativo`, tabla `creadores`). En creativo
+  (`modoCreativo`, `Jugador.creativo`): catálogo con todo (`tomarCreativo` da una pila), poner cosas no
+  las gasta, los recursos se quitan de un golpe y sin soltar nada, nada te hace daño ni te persigue, la
+  comida y el agua no bajan, y se puede mover o quitar lo que sea (menos casas) y poner cosas en
+  cualquier casa. Tiene su propio inventario (`invOtro`): lo del catálogo no pasa al modo normal. Si
+  te quitan el permiso, sales de creativo. Piezas para armar eventos (`ESTRUCTURAS[..].evento`, solo en
+  el catálogo: `ITEMS[..].creativo`), que se configuran con `configurar`:
+  - **Generador de criaturas**: mantiene hasta `cuantos` de una criatura (o un jefe) cerca mientras
+    alguien anda a 30 casillas; si matan una, vuelve a los `cada` segundos (`Fauna.generadores`). Solo
+    se ve en creativo. El Rey de Cristal de un generador no cuenta para la misión principal.
+  - **Cofre de premio**: se llena como cofre en creativo; cada jugador se lleva una copia una vez.
+  - **Letrero** (`cartel`): muestra lo que escribas (`Estructura.texto`).
+  - **Aldeano con misión** (`guia`): nombre, texto, qué pide y qué da; cada jugador la cumple una vez
+    (`hablarGuia`, `entregarGuia`); muestra «!» o «✓».
+  - **Decoración**: las piezas de los sitios (pozo, faroles, barriles, runas, muelles sobre el agua…).
+- **Plan** (lo pidió Omar): misiones en los mundos infinitos (jefes, armas y dimensiones nuevas); faltan
+  los biomas selva, encantado y montañas; más adelante, zona de minijuegos (estilo EggWars o Juegos del
+  Hambre) como salas aparte y una tienda con dinero real.
 - **Grabaciones** (`cliente/public/sonidos/`): golpe, hueso, caída, cuervo, boom, tensión y grillos,
   recortadas de los efectos genéricos del repo privado Marionetas (`sonidos/efectos`). Si no cargan,
   suena la versión sintetizada.

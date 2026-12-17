@@ -504,6 +504,7 @@ export function crearMundo(semilla, opciones = {}) {
         continue;
       }
       const t = tile(cx, cy);
+      if (ESTRUCTURAS[tipo].sobreAgua && tipo === 'muelle') { if (!esAgua(t) || !dentro(cx, cy)) return false; continue; }   // el muelle va en el agua
       if (bloquea(t) || !dentro(cx, cy)) return false;
       if (recurso(cx, cy)) return false;
       if (Math.abs(cx - spawn.tx) <= ZONA_SIN_CONSTRUIR && Math.abs(cy - spawn.ty) <= ZONA_SIN_CONSTRUIR) return false;

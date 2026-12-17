@@ -124,6 +124,24 @@ export const ITEMS = {
   pico:   { nombre: 'Pico de piedra',  pila: 1, herramienta: 'roca',  dano: 2, extra: 1, usos: 40 },
   casa:   { nombre: 'Casa de madera', pila: 1, coloca: 'casa' },
   cofre:  { nombre: 'Cofre', pila: 5, coloca: 'cofre' },
+  // solo en el modo creativo (no se craftean): para armar eventos y decorar
+  generador: { nombre: 'Generador de criaturas', pila: 16, coloca: 'generador', creativo: true },
+  'cofre-premio': { nombre: 'Cofre de premio', pila: 16, coloca: 'cofre-premio', creativo: true },
+  cartel: { nombre: 'Letrero', pila: 32, coloca: 'cartel', creativo: true },
+  guia:   { nombre: 'Aldeano con misión', pila: 8, coloca: 'guia', creativo: true },
+  pozo:   { nombre: 'Pozo', pila: 8, coloca: 'pozo', creativo: true },
+  farol:  { nombre: 'Farol viejo', pila: 32, coloca: 'farol', creativo: true },
+  'farol-calido': { nombre: 'Farol', pila: 32, coloca: 'farol-calido', creativo: true },
+  barril: { nombre: 'Barril', pila: 32, coloca: 'barril', creativo: true },
+  heno:   { nombre: 'Paca de heno', pila: 32, coloca: 'heno', creativo: true },
+  'red-pesca': { nombre: 'Red de pesca', pila: 32, coloca: 'red-pesca', creativo: true },
+  lapida: { nombre: 'Lápida', pila: 32, coloca: 'lapida', creativo: true },
+  'cerca-rota': { nombre: 'Cerca rota', pila: 64, coloca: 'cerca-rota', creativo: true },
+  columna: { nombre: 'Columna rota', pila: 32, coloca: 'columna', creativo: true },
+  'muro-ruina': { nombre: 'Muro en ruinas', pila: 64, coloca: 'muro-ruina', creativo: true },
+  'piedra-runa': { nombre: 'Piedra rúnica', pila: 32, coloca: 'piedra-runa', creativo: true },
+  'altar-runa': { nombre: 'Altar de runas', pila: 8, coloca: 'altar-runa', creativo: true },
+  muelle: { nombre: 'Muelle', pila: 64, coloca: 'muelle', creativo: true },
 };
 
 // Lo que se construye sobre la grilla. ancho/alto en casillas.
@@ -162,6 +180,21 @@ export const ESTRUCTURAS = {
   columna: { nombre: 'Columna rota', ancho: 1, alto: 1, pueblo: true },
   'piedra-runa': { nombre: 'Piedra rúnica', ancho: 1, alto: 1, pueblo: true },
   'altar-runa': { nombre: 'Altar de runas', ancho: 1, alto: 1, pueblo: true, runa: true },   // tócalo: te llena de energía
+  // del modo creativo, para armar eventos (evento: qué se configura)
+  generador: { nombre: 'Generador de criaturas', ancho: 1, alto: 1, pieza: true, pasable: true, oculto: true, evento: 'generador' },   // solo se ve en creativo
+  'cofre-premio': { nombre: 'Cofre de premio', ancho: 1, alto: 1, pieza: true, interior: true, casillas: 10, evento: 'premio' },   // cada quien se lleva una copia
+  cartel: { nombre: 'Letrero', ancho: 1, alto: 1, pieza: true, interior: true, evento: 'cartel' },
+  guia:   { nombre: 'Aldeano con misión', ancho: 1, alto: 1, pieza: true, interior: true, evento: 'guia' },
+};
+// Para el modo creativo cuentan como piezas sueltas (se mueven y se quitan una por una).
+for (const t of ['muelle', 'muro-ruina', 'cerca-rota']) ESTRUCTURAS[t].seguido = true;
+
+// Modo creativo: lo usa el dueño del mundo y a quien él deje. Generadores: cuántas criaturas como máximo
+// y cada cuántos segundos vuelve una; texto: largo máximo de letreros y misiones.
+export const CREATIVO = {
+  cuantos: [1, 8], cada: [5, 900], texto: 140, nombre: 40,
+  // criaturas que puede soltar un generador (las del agua no: aparecen en tierra)
+  criaturas: () => Object.keys(CRIATURAS).filter((c) => !CRIATURAS[c].acuatico && !['pececito', 'medusa', 'oveja-pelada'].includes(c)),
 };
 // El Pueblo olvidado del mundo global: casas abandonadas con un cofre adentro, un pozo, un panteón
 // y faroles. De noche salen zombis y esqueletos a menos de `radio` casillas del pozo.

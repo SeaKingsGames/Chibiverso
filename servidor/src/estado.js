@@ -15,6 +15,7 @@ export const Jugador = schema({
   barca: t.boolean(),   // va en barca
   oxigeno: t.uint8(),
   ausente: t.boolean(),   // se le cortó la conexión: su lugar se guarda un rato
+  creativo: t.boolean(),  // en modo creativo (no le hacen daño ni le da hambre)
 }, 'Jugador');
 
 export const Planta = schema({
@@ -47,6 +48,7 @@ export const Estructura = schema({
   ty: t.int32(),
   dueno: t.string(),   // nombre del dueño, para mostrarlo
   lugar: t.int16(),    // casa: qué interior le toca
+  texto: t.string(),   // letrero o aldeano con misión: lo que escribió quien lo puso
 }, 'Estructura');
 
 export const EstadoMundo = schema({

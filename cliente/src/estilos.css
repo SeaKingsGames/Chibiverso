@@ -330,3 +330,20 @@ body.bajo-agua #rayos { opacity: 1; }
 .oferta .flecha { font-size: 20px; font-weight: 700; }
 .oferta button[disabled] { opacity: .45; }
 @media (max-height: 520px) { .oferta .lado { font-size: 13px; } .oferta .lado img { width: 24px; height: 24px; } }
+
+/* modo creativo */
+.creativo-caja { width: min(560px, 100%); }
+.rejilla.catalogo { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; }
+.rejilla.catalogo .casilla img { width: 78%; height: 78%; }
+.boton-creativo-hud { font-size: 20px; color: #7d3cc8; background: #f3e8ff; }
+body.creativo .stats .stat { filter: saturate(.6) brightness(1.08); }
+body.creativo .stats::after { content: '✦ Creativo'; align-self: center; font: 700 13px Fredoka, sans-serif; color: #fff8ec; background: #8a5cd6; border: 3px solid var(--tinta); border-radius: 10px; padding: 2px 8px; }
+.etiqueta { display: flex; flex-direction: column; gap: 3px; font-weight: 800; font-size: 14px; flex: 1; }
+.etiqueta.corto { flex: 0 0 90px; }
+textarea.campo { resize: vertical; min-height: 60px; font-family: Nunito, sans-serif; }
+.guia-texto { font: 600 16px Nunito, sans-serif; background: #fff; border: 3px solid var(--tinta); border-radius: 14px; padding: 10px 12px; margin: 4px 0 10px; white-space: pre-line; }
+#guia-trato p { grid-column: 1 / -1; margin: 0; }
+@media (max-height: 520px) { .rejilla.catalogo { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
+.boton-chico { font: 700 15px Fredoka, sans-serif; padding: 6px 12px; min-height: 40px; border: 3px solid var(--tinta); border-radius: 10px; background: var(--boton); color: var(--tinta); cursor: pointer; }
+.fila-campo .etiqueta .campo { margin: 0; }
+.fila-campo:has(.etiqueta) { align-items: flex-end; margin-bottom: 8px; }

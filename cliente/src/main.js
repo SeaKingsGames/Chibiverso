@@ -11,6 +11,7 @@ import { crearMenu } from './menu.js';
 import { crearHud } from './hud.js';
 import { crearMapa } from './mapa.js';
 import { crearTrueque } from './trueque.js';
+import { crearCreativo } from './creativo.js';
 import { crearSonido } from './sonido.js';
 import { crearControles } from './controles.js';
 import { Juego } from './escena.js';
@@ -45,6 +46,7 @@ let juego = null;
 // Phaser crea la escena cuando termina de arrancar, así que se busca cada vez.
 const escena = () => juego?.scene.getScene('juego');
 let trueque = null;   // panel de trueque (se crea abajo; el HUD lo refresca al cambiar el inventario)
+let creativo = null;  // panel del modo creativo, el editor de piezas y las misiones
 const hud = crearHud({
   alUsar: (i) => escena()?.usar(i),
   alCraftear: (receta) => escena()?.craftear(receta),
@@ -57,7 +59,7 @@ const hud = crearHud({
   alRefrescarHorno: () => escena()?.refrescarHorno(),
   alMoverInv: (casilla) => escena()?.sala.send('moverInv', { casilla }),
   alJugadores: (n) => menu.jugadores(n),
-  alInventario: () => { menu.inventarioCambio(); trueque?.refrescar(); },
+  alInventario: () => { menu.inventarioCambio(); trueque?.refrescar(); creativo?.refrescar(); },
 });
 const sonido = crearSonido();
 const menu = crearMenu({
@@ -71,6 +73,14 @@ const menu = crearMenu({
 document.getElementById('mover').addEventListener('click', () => escena()?.moverObjetivo());
 document.getElementById('quitar').addEventListener('click', () => escena()?.quitarObjetivo());
 // trueques con aldeanos: el panel vive todo el juego (las escenas cambian al viajar)
+const contarItem = (item) => (hud.inventarioActual ?? []).reduce((n, c) => n + (c?.item === item ? c.n : 0), 0);
+creativo = crearCreativo({
+  enviar: (t, m) => salaActual?.send(t, m),
+  cuantos: contarItem,
+  aviso: (texto, ms) => hud.aviso(texto, ms),
+  alCambiar: () => escena()?.alCambiarCreativo?.(),
+});
+document.getElementById('boton-creativo').addEventListener('click', () => { menu.cerrar(); creativo.abrir(); });
 trueque = crearTrueque({
   alTrocar: (id, k) => salaActual?.send('trocar', { id, k }),
   cuantos: (item) => (hud.inventarioActual ?? []).reduce((n, c) => n + (c?.item === item ? c.n : 0), 0),
@@ -97,7 +107,7 @@ addEventListener('keydown', (e) => {
   if (k === 'm' && !e.repeat) alternarMapa();
   if (k === 'r' && !e.repeat) escena()?.moverObjetivo();
   if (k === 'q' && !e.repeat) escena()?.quitarObjetivo();
-  if (e.key === 'Escape') { hud.alternarCrafteo(false); hud.alternarMochila(false); mapa.cerrar(); menu.cerrar(); escena()?.cancelarColocar(); escena()?.cerrarCofre(); escena()?.cerrarHorno(); }
+  if (e.key === 'Escape') { creativo?.cerrar(); hud.alternarCrafteo(false); hud.alternarMochila(false); mapa.cerrar(); menu.cerrar(); escena()?.cancelarColocar(); escena()?.cerrarCofre(); escena()?.cerrarHorno(); }
 });
 const controles = crearControles({
   alAccion: () => escena()?.accion(),
@@ -131,6 +141,7 @@ async function jugar({ solo = false } = {}) {
   estado.textContent = 'Conectando…';
   try {
     await document.fonts?.load('600 13px Fredoka').catch(() => {});
+    if (!solo) await asegurarMundo(nombre);
     const { sala, callbacks } = await entrar(nombre, clase);
     salaActual = sala;
     // si se corta la conexión, la librería reintenta sola (el servidor guarda tu lugar 40 s)
@@ -152,6 +163,7 @@ async function jugar({ solo = false } = {}) {
     // los sitios (aldeas, puertos, ruinas...): llegan al entrar y cada vez que se funda uno
     const sitios = [];
     sala.onMessage('sitios', (lista) => sitios.splice(0, sitios.length, ...lista));
+    sala.onMessage('creativo', (d) => creativo.estado(d));
     sala.onMessage('mision', (m) => {
       menu.mision(m);
       if (m.avanzo) sonido.efecto(m.paso === 5 ? 'victoria' : 'tesoro');
@@ -160,6 +172,7 @@ async function jugar({ solo = false } = {}) {
     sala.onLeave((codigo) => {
       salaActual = null;
       trueque.cerrar();
+      creativo.reiniciar();
       juego?.destroy(true);
       juego = null;
       document.body.classList.remove('jugando');
@@ -171,7 +184,7 @@ async function jugar({ solo = false } = {}) {
       document.getElementById('tactil').hidden = true;
       inicio.hidden = false;
       botonJugar.disabled = false;
-      if (viajando) { viajando = false; estado.textContent = `Viajando a ${mundoElegido()?.nombre ?? 'el mundo global'}…`; jugar(); return; }
+      if (viajando) { viajando = false; estado.textContent = `Viajando a ${mundoElegido()?.nombre ?? 'tu mundo'}…`; jugar(); return; }
       if (codigo === CODIGO_CAMBIADO) {   // el dueño cambió el código
         elegirMundo(null);
         pintarMundoInicio();
@@ -185,7 +198,7 @@ async function jugar({ solo = false } = {}) {
     document.body.classList.add('jugando');
     hud.mostrar();
     if (controles.esTactil) document.getElementById('tactil').hidden = false;
-    iniciarPhaser({ sala, callbacks, saqueados, mapa, sonido, sitios, trueque });
+    iniciarPhaser({ sala, callbacks, saqueados, mapa, sonido, sitios, trueque, creativo });
     estado.textContent = '';
     return 'ok';
   } catch (e) {
@@ -236,7 +249,22 @@ async function volverAEntrar() {
 
 // ---------- mundos privados ----------
 let salaActual = null, viajando = false;
-// Ir a otro mundo: se sale de este y se entra al otro (null = el global).
+// Sin mundo elegido (la primera vez, o si el que tenías ya no existe): entras al tuyo y, si
+// todavía no tienes, se crea uno.
+async function asegurarMundo(nombre) {
+  if (mundoElegido()) return;
+  if (localStorage.getItem('chibi-token')) {
+    const { lista } = await misMundos();
+    const w = lista.find((x) => x.tuyo) ?? lista[0];
+    if (w) { elegirMundo({ id: w.id, nombre: w.nombre, codigo: w.codigo }); pintarMundoInicio(); return; }
+  }
+  estado.textContent = 'Creando tu mundo…';
+  const w = await crearMundo(`Mundo de ${nombre || 'Viajero'}`, nombre);
+  elegirMundo({ id: w.id, nombre: w.nombre, codigo: w.codigo });
+  pintarMundoInicio();
+}
+
+// Ir a otro mundo: se sale de este y se entra al otro.
 function viajar(m) {
   const actual = mundoElegido();
   menu.cerrar();
@@ -245,11 +273,11 @@ function viajar(m) {
   pintarMundoInicio();
   if (!salaActual) { estado.textContent = m ? `Toca Jugar para entrar a ${m.nombre}` : ''; return; }
   viajando = true;
-  hud.aviso(`Viajando a ${m?.nombre ?? 'el mundo global'}…`);
+  hud.aviso(`Viajando a ${m?.nombre ?? 'tu mundo'}…`);
   salaActual.leave();
 }
 function pintarMundoInicio() {
-  $('#mundo-inicio b').textContent = mundoElegido()?.nombre ?? 'Mundo global';
+  $('#mundo-inicio b').textContent = mundoElegido()?.nombre ?? 'Tu mundo (se crea al jugar)';
 }
 $('#elegir-mundo').addEventListener('click', () => menu.alternarMundos(true));
 // En la pantalla de inicio no hay sala: los mundos se piden directo al servidor.

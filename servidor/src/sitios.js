@@ -2,8 +2,8 @@
 // huerto), pueblo del mar (muelles y casas sobre el agua, con pescadores), ruinas (con un cofre) y
 // círculo de runas (su altar te llena de energía). Cada plan devuelve las piezas (construcciones del
 // dueño `pueblo`, que nadie puede quitar), los caminos y huertos de tierra y quiénes viven ahí.
-// El servidor los funda: en la isla global, uno de cada uno al empezar; en los mundos infinitos, al
-// azar por regiones cuando alguien se acerca (sitios.js no sabe de salas: recibe funciones).
+// El servidor los funda al azar por regiones cuando alguien se acerca (sitios.js no sabe de salas:
+// recibe funciones).
 import { TERRENO, INTERIOR, TILE, INFINITO, SITIOS } from '../../compartido/reglas.js';
 import { hash2, casillasDe, puertaCasa } from '../../compartido/mundo.js';
 
@@ -305,25 +305,6 @@ export function planear(tipo, mundo, alrededor, { libre, libreAgua, zonaLibre, s
     if (estorbos < 25 && plan.casas >= (tipo === 'aldea' ? 4 : 5)) break;
   }
   return mejor;
-}
-
-// Centros a probar en la isla global: alrededor del inicio, entre rmin y rmax casillas.
-export function alrededorDelInicio(mundo, semilla, tipo, rmin, rmax, n = 160) {
-  const { spawn } = mundo, lista = [];
-  if (tipo === 'muelle') {   // la orilla: se recorre en anillos desde el inicio hacia afuera
-    for (let r = rmin; r <= rmax; r += 2)
-      for (let k = 0; k < 64; k++) {
-        const a = (k / 64) * Math.PI * 2 + hash2(semilla + 503, r, 0);
-        const tx = Math.round(spawn.tx + Math.cos(a) * r), ty = Math.round(spawn.ty + Math.sin(a) * r);
-        if (orillas(mundo, tx, ty).length) lista.push([tx, ty]);
-      }
-    return lista;
-  }
-  for (let k = 0; k < n; k++) {
-    const a = hash2(semilla + 501 + tipo.length, k, 0) * Math.PI * 2, r = rmin + hash2(semilla + 502 + tipo.length, k, 0) * (rmax - rmin);
-    lista.push([Math.round(spawn.tx + Math.cos(a) * r), Math.round(spawn.ty + Math.sin(a) * r)]);
-  }
-  return lista;
 }
 
 // En un mundo infinito: ¿qué sitio le toca a la región (rx, ry)? (null si ninguno). Lejos de la isla.
