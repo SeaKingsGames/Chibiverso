@@ -15,7 +15,7 @@
 </head>
 <body>
   <div id="juego"></div>
-  <div id="noche" aria-hidden="true"></div>
+  <canvas id="noche" aria-hidden="true"></canvas>
   <div id="rayos" aria-hidden="true"></div>
   <div id="ojos" aria-hidden="true"></div>
   <div id="vineta" aria-hidden="true"></div>
@@ -42,6 +42,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7 H19 M5 12 H19 M5 17 H19" stroke="#2b1d2e" stroke-width="3" stroke-linecap="round"/></svg>
         <i class="punto" id="menu-punto" hidden></i>
       </button>
+    </div>
+    <div class="atajos" id="atajos">
+      <button class="mini atajo" id="atajo-mochila" type="button" aria-label="Mochila (tecla I)"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 9 Q11 4 16 4 Q21 4 21 9" fill="none" stroke="#2b1d2e" stroke-width="3"/><rect x="6" y="8" width="20" height="20" rx="6" fill="#c98a4b" stroke="#2b1d2e" stroke-width="2.5"/><rect x="10" y="17" width="12" height="8" rx="2.5" fill="#e2b37a" stroke="#2b1d2e" stroke-width="2.2"/><path d="M6 15 L26 15" stroke="#2b1d2e" stroke-width="2.2"/></svg></button>
+      <button class="mini atajo" id="atajo-craftear" type="button" aria-label="Craftear (tecla C)"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25 L19 13" stroke="#2b1d2e" stroke-width="7" stroke-linecap="round"/><path d="M7 25 L19 13" stroke="#a8693a" stroke-width="3" stroke-linecap="round"/><path d="M15 6 L22 4 L28 10 L26 17 Z" fill="#b9c3cf" stroke="#2b1d2e" stroke-width="2.5" stroke-linejoin="round"/></svg></button>
     </div>
     <div class="barra-objetos" id="inventario" aria-label="Inventario"></div>
   </div>

@@ -475,6 +475,7 @@ export class SalaMundo extends Room {
     let dano = this.contar(p.inv, 'amuleto') ? Math.round(at.dano * AMULETO.dano) : at.dano;
     const arma = p.equipado >= 0 && ITEMS[p.inv[p.equipado]?.item]?.arma;   // arma de un jefe en la mano
     if (arma) dano = Math.round(dano * arma);
+    if (p.pociones?.fuerza?.hasta > Date.now()) dano = Math.round(dano * p.pociones.fuerza.mult);   // poción de fuerza
     if (fuerte) dano = Math.round(dano * COMBO.dano);
     const golpe = { x: j.x, y: j.y, fuerte };
     if (at.tipo === 'cerca') {
@@ -523,7 +524,8 @@ export class SalaMundo extends Room {
     const j = this.state.jugadores.get(sid), p = this.privado.get(sid);
     if (!j || !p || p.vida <= 0 || p.ausente || p.creativo) return false;   // en creativo nada te hace daño
     if (Date.now() < p.invulnerable) { this.broadcast('esquivo', { a: sid }); return false; }   // lo esquivaste con el dash
-    const real = Math.max(1, Math.round(dano * (CLASES[j.clase].defensa ?? 1) * (this.contar(p.inv, 'amuleto') ? AMULETO.defensa : 1)));
+    const piedra = p.pociones?.piedra?.hasta > Date.now() ? p.pociones.piedra.mult : 1;   // poción de piel de piedra
+    const real = Math.max(1, Math.round(dano * (CLASES[j.clase].defensa ?? 1) * (this.contar(p.inv, 'amuleto') ? AMULETO.defensa : 1) * piedra));
     p.vida -= real;
     j.vida = Math.max(0, Math.ceil(p.vida));
     this.broadcast('mordida', { a: sid, id: quien, dano: real });
@@ -542,10 +544,13 @@ export class SalaMundo extends Room {
     const efectos = [];
     if (p.veneno?.hasta > ahora) { p.vida -= p.veneno.dano * seg; efectos.push('veneno'); }
     if (!this.mundo.biomas || j.barca || !this.mundo.enMapa(j.x, j.y)) return efectos;   // en casas, cuevas y el mar no cuenta
-    const b = BIOMAS[this.mundo.bioma(Math.floor(j.x / TILE), Math.floor(j.y / TILE))];
+    const tx = Math.floor(j.x / TILE), ty = Math.floor(j.y / TILE);
+    const b = BIOMAS[this.mundo.bioma(tx, ty)];
     if (b.calor && !esDeNoche(this.state.hora)) { p.agua = Math.max(0, p.agua - STATS.bajaAgua * (b.calor - 1) * seg); efectos.push('calor'); }
-    if (b.frio) {
-      p.comida = Math.max(0, p.comida - STATS.bajaComida * (b.hambre - 1) * seg);
+    if (b.humedo) { p.agua = Math.min(STATS.max, p.agua + STATS.bajaAgua * (1 - b.humedo) * seg); efectos.push('humedo'); }   // selva: da menos sed
+    if (b.cura && !esDeNoche(this.state.hora)) { p.vida = Math.min(STATS.max, p.vida + b.cura * seg); efectos.push('encanto'); }   // bosque encantado, de día
+    if (b.frio && (!b.frioEnNieve || this.mundo.tile(tx, ty) === TERRENO.NIEVE)) {   // tundra; en las montañas, solo en las cumbres nevadas
+      p.comida = Math.max(0, p.comida - STATS.bajaComida * ((b.hambre ?? 1) - 1) * seg);
       const abrigo = this.contar(p.inv, 'abrigo') > 0;
       const fuego = this.fogataCerca(j.x, j.y);
       if (!abrigo && !fuego) { p.vida -= b.frio * seg; efectos.push('frio'); }
@@ -767,7 +772,9 @@ export class SalaMundo extends Room {
       return this.enviarInventario(client);
     }
     if (def.efecto) {   // pociones con efecto que dura: al tomarla queda la botella
-      if (def.efecto.tipo === 'regeneracion') p.regen = { hasta: Date.now() + def.efecto.seg * 1000, porSeg: def.efecto.porSeg * (CLASES[j.clase].cura ?? 1) };
+      const e = def.efecto;   // regeneración, fuerza, piel de piedra, visión nocturna (esa la pinta el cliente)
+      p.pociones ??= {};
+      p.pociones[e.tipo] = { hasta: Date.now() + e.seg * 1000, porSeg: (e.porSeg ?? 0) * (CLASES[j.clase].cura ?? 1), mult: e.mult ?? 1 };
       p.inv[m.casilla] = c.n > 1 ? { item: c.item, n: c.n - 1 } : null;
       const sobra = this.agregar(p.inv, 'botella', 1);
       if (sobra) this.soltar('botella', 1, j.x, j.y + 6);
@@ -833,7 +840,7 @@ export class SalaMundo extends Room {
       const aviso = (texto) => client.send('aviso', { texto });
       if (this.mundo.enInterior(j.x, j.y) || this.mundo.enCueva(j.x, j.y)) return aviso('Aquí no se puede plantar');
       if (Math.abs(tx - this.mundo.spawn.tx) <= ZONA_SIN_CONSTRUIR && Math.abs(ty - this.mundo.spawn.ty) <= ZONA_SIN_CONSTRUIR) return aviso('Tan cerca del inicio no se puede plantar');
-      if (!pdef.suelo.includes(this.mundo.tile(tx, ty))) return aviso(def.planta === 'trigo' ? 'Las semillas van en tierra: excava el pasto primero' : 'Los brotes van en tierra o pasto');
+      if (!pdef.suelo.includes(this.mundo.tile(tx, ty))) return aviso(def.planta === 'trigo' ? 'Las semillas van en tierra o pasto' : 'Los brotes van en tierra o pasto');
       if (this.plantas.has(llave) || this.ocupado.has(llave) || this.mundo.esFija(tx, ty) || this.mundo.recurso(tx, ty)) return aviso('Ahí ya hay algo');
       c.n -= 1;
       if (c.n <= 0) p.inv[m.casilla] = null;
@@ -1423,10 +1430,14 @@ export class SalaMundo extends Room {
 
   // Llegar a un sitio (aldea, puerto…) cumple su misión. Se revisa junto con las regiones.
   revisarVisitas() {
-    const visitas = MISIONES.filter((q) => q.tipo === 'visitar');
+    const visitas = MISIONES.filter((q) => q.tipo === 'visitar'), biomas = MISIONES.filter((q) => q.tipo === 'bioma');
     this.state.jugadores.forEach((j, sid) => {
       const p = this.privado.get(sid);
       if (!p || p.creativo) return;
+      if (this.mundo.biomas && !j.barca && this.mundo.enMapa(j.x, j.y)) {   // entrar a la selva, al bosque encantado o a las montañas
+        const b = this.mundo.bioma(Math.floor(j.x / TILE), Math.floor(j.y / TILE)), m = biomas.find((q) => q.bioma === b);
+        if (m && !p.misiones.has(m.id)) this.cumplir(sid, m.id);
+      }
       for (const s of this.sitios) {
         const m = visitas.find((q) => q.sitio === s.tipo);
         if (m && !p.misiones.has(m.id) && Math.hypot(s.x - j.x, s.y - j.y) < s.radio * TILE) this.cumplir(sid, m.id);
@@ -1930,9 +1941,10 @@ export class SalaMundo extends Room {
       p.comida = Math.max(0, p.comida - (p.creativo ? 0 : STATS.bajaComida * seg));
       p.agua = Math.max(0, p.agua - (p.creativo ? 0 : STATS.bajaAgua * seg));
       const lista = p.creativo ? [] : this.efectosDelLugar(j, p, seg, ahora);
-      if (p.regen?.hasta > ahora) {   // poción de regeneración
-        p.vida = Math.min(STATS.max, p.vida + p.regen.porSeg * seg);
-        lista.push('regeneracion');
+      for (const [tipo, e] of Object.entries(p.pociones ?? {})) {   // pociones que duran
+        if (e.hasta <= ahora) { delete p.pociones[tipo]; continue; }
+        if (tipo === 'regeneracion') p.vida = Math.min(STATS.max, p.vida + e.porSeg * seg);
+        lista.push(tipo);
       }
       const efectos = lista.join(',');
       if (efectos !== (p.efectos ?? '')) { p.efectos = efectos; this.clients.getById(sid)?.send('efectos', { lista: efectos ? efectos.split(',') : [] }); }

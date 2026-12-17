@@ -241,6 +241,13 @@ export class Fauna {
     const bioma = mundo.biomas ? mundo.bioma(tx, ty) : 'pradera';
     if (bioma === 'desierto' && terreno !== TERRENO.PASTO) return r < (this.noche ? 0.45 : 0.25) ? 'alacran' : r < (this.noche ? 0.6 : 0.33) ? 'alacran-mutado' : r < 0.85 ? 'lagartija' : 'pajaro';
     if (bioma === 'tundra') return r < (this.noche ? 0.4 : 0.2) ? 'lobo-blanco' : r < (this.noche ? 0.55 : 0.32) ? 'oso-polar' : r < 0.85 ? 'pinguino' : 'conejo';
+    if (bioma === 'selva') return r < (this.noche ? 0.3 : 0.1) ? 'jaguar' : r < (this.noche ? 0.5 : 0.3) ? 'serpiente' : r < 0.66 ? 'mono' : r < 0.86 ? 'tucan' : 'sapo';
+    if (bioma === 'encantado') return this.noche ? (r < 0.36 ? 'espectro' : r < 0.58 ? 'duende' : r < 0.78 ? 'hada' : r < 0.92 ? 'ciervo' : 'hongo')
+      : (r < 0.1 ? 'duende' : r < 0.4 ? 'hada' : r < 0.74 ? 'ciervo' : r < 0.9 ? 'conejo' : 'hongo');
+    if (bioma === 'montanas') {
+      if (terreno === TERRENO.NIEVE) return r < (this.noche ? 0.4 : 0.2) ? 'lobo-blanco' : r < 0.6 ? 'cabra' : 'conejo';
+      return r < 0.07 ? 'troll' : r < 0.3 ? (this.noche ? 'lobo' : 'aguila') : r < 0.68 ? 'cabra' : r < 0.82 ? 'lobo' : 'conejo';
+    }
     if (bioma === 'muerto') return r < 0.38 ? 'zombi' : r < 0.62 ? 'esqueleto-fuego' : r < 0.88 ? 'gelatina-lava' : 'murcielago';
     if (this.noche && Math.random() < 0.3) return 'murcielago';
     if (this.noche && (terreno === TERRENO.BOSQUE || terreno === TERRENO.PASTO) && Math.random() < 0.18) return 'sapo';

@@ -17,15 +17,19 @@ import { dibujarFondo, dibujarCamarote } from './fondo.js';
 
 const ORIGEN_OBJ = 92 / 110;      // base de rocas, arbustos y tocones
 // color de los ojos que brillan en la oscuridad
-const COLOR_OJOS = { alacran: '#ffb020', 'alacran-mutado': '#ff3b3b', 'oso-polar': '#7fd0ff', 'lobo-blanco': '#7fd0ff', zombi: '#c6ff4d', 'esqueleto-fuego': '#ffb020', 'gelatina-lava': '#ffd34d', sapo: '#d4ff5a', lobo: '#ffe066', esqueleto: '#ff3b3b', golem: '#9ff2ff', 'rey-cristal': '#d9a8ff', murcielago: '#ff5a5a', hongo: '#ffb35c', gelatina: '#a6ff8a', cangrejo: '#ff9a5a', perro: '#ff8a3b' };
+const COLOR_OJOS = { alacran: '#ffb020', 'alacran-mutado': '#ff3b3b', 'oso-polar': '#7fd0ff', 'lobo-blanco': '#7fd0ff', zombi: '#c6ff4d', 'esqueleto-fuego': '#ffb020', 'gelatina-lava': '#ffd34d', sapo: '#d4ff5a', lobo: '#ffe066', esqueleto: '#ff3b3b', golem: '#9ff2ff', 'rey-cristal': '#d9a8ff', murcielago: '#ff5a5a', hongo: '#ffb35c', gelatina: '#a6ff8a', cangrejo: '#ff9a5a', perro: '#ff8a3b',
+  jaguar: '#ffd34d', serpiente: '#c6ff4d', duende: '#7bff9a', espectro: '#9ff2ff', aguila: '#ffb020', troll: '#ff7a2e' };
 
 const ALTO_RECURSO = {
   arbol: 118, roca: 46, arbusto: 48, 'veta-carbon': 46, 'veta-hierro': 46, 'veta-oro': 46, 'veta-cristal': 50,
   cactus: 56, 'arbusto-seco': 40, 'pino-nevado': 118, 'roca-nevada': 46, 'arbol-muerto': 112, 'roca-volcanica': 46,
+  'arbol-selva': 124, bambu: 60, 'arbusto-cacao': 50, 'arbol-encantado': 120, 'hongo-gigante': 62, 'flor-luna': 40, pino: 118,
 };
-const ARBOLES = new Set(['arbol', 'pino-nevado', 'arbol-muerto']);   // dibujo alto y dejan tocón
+const ARBOLES = new Set(['arbol', 'pino-nevado', 'arbol-muerto', 'arbol-selva', 'arbol-encantado', 'pino']);   // dibujo alto y dejan tocón
 // avisos al entrar a cada bioma
-const AVISO_BIOMA = { desierto: 'De día da mucha sed', tundra: 'Hace frío: lleva abrigo o haz una fogata', muerto: 'Cuidado: la lava quema', pradera: '' };
+const AVISO_BIOMA = { desierto: 'De día da mucha sed', tundra: 'Hace frío: lleva abrigo o haz una fogata', muerto: 'Cuidado: la lava quema', pradera: '',
+  selva: 'Tanta humedad que da menos sed. Ojo con las serpientes', encantado: 'De día el bosque te cura; de noche salen espectros',
+  montanas: 'En las cumbres nevadas hace frío. Busca hierro y oro en la roca' };
 const ORIGEN_ESTRUCTURA = {   // base de cada dibujo
   casa: 136 / 140, cofre: 60 / 64, horno: 60 / 64, cama: 124 / 128,
   'muro-madera': 52 / 56, 'muro-piedra': 52 / 56, cerca: 52 / 56, camino: 1, maceta: 60 / 64, mesa: 60 / 64, banca: 60 / 64, fogata: 60 / 64,
@@ -36,7 +40,7 @@ const ORIGEN_ESTRUCTURA = {   // base de cada dibujo
   'muro-castillo': 52 / 56, 'muro-hielo': 52 / 56, empalizada: 52 / 56, 'torre-castillo': 76 / 80, 'torre-hielo': 76 / 80, estandarte: 76 / 80, obelisco: 76 / 80,
   'columna-obsidiana': 76 / 80, 'cristal-flotante': 76 / 80, trono: 60 / 64, 'trono-hielo': 60 / 64, brasero: 60 / 64, jarron: 60 / 64, sarcofago: 60 / 64, 'altar-fuego': 60 / 64,
   timon: 1, canon: 1, 'cofre-pirata': 1, alfombra: 1, 'piso-arenisca': 1, 'piso-hielo': 1, 'piso-obsidiana': 1, 'circulo-magico': 1, cubierta: 1,
-  antorcha: 60 / 64, 'mesa-pociones': 60 / 64,
+  antorcha: 60 / 64, 'mesa-pociones': 60 / 64, linterna: 60 / 64, 'cerca-bambu': 52 / 56,
   piramide: 226 / 230, 'torre-mago': 236 / 240, tienda: 86 / 90, carreta: 52 / 56, mastil: 1,
 };
 const TEXTURA_ESTRUCTURA = { 'cofre-olvidado': 'cofre-viejo', cartel: 'letrero' };
@@ -48,7 +52,8 @@ const LUCES = {
   'piedra-runa': { dx: 0.5, dy: -0.5, clase: 'luz-cristal', radio: 55, color: '#c58cff' },
   'altar-runa': { dx: 0.5, dy: 0.4, clase: 'luz-cristal', radio: 75, color: '#9ff2ff' },
   brasero: { dx: 0.5, dy: 0.1, clase: 'luz-fuego', radio: 105 },
-  antorcha: { dx: 0.5, dy: 0.1, clase: 'luz-fuego', radio: 80 },
+  antorcha: { dx: 0.5, dy: 0.1, clase: 'luz-fuego', radio: 95 },
+  linterna: { dx: 0.5, dy: 0.2, clase: 'luz-farol', radio: 140 },
   'altar-fuego': { dx: 0.5, dy: 0.1, clase: 'luz-fuego', radio: 120 },
   'cristal-flotante': { dx: 0.5, dy: -0.7, clase: 'luz-cristal', radio: 70, color: '#c58cff' },
   'torre-mago': { dx: 1.5, dy: -4.5, clase: 'luz-cristal', radio: 90, color: '#c58cff' },
@@ -59,7 +64,7 @@ const ETIQUETA = {
   navegar: 'Navegar', bajar: 'Bajar', bucear: 'Bucear', subir: 'Subir', 'bajar-capa': 'Bajar', 'subir-capa': 'Subir', invocar: 'Invocar',
   intercambiar: 'Trueque', runa: 'Tocar', editar: 'Editar', hablar: 'Hablar', premio: 'Abrir',
 };
-const POLVO = { [TERRENO.ARENA]: 0xf1d899, [TERRENO.ROCA]: 0xb4aca4, [TERRENO.TIERRA]: 0xc9925e, [TERRENO.PASTO]: 0x7ccb69, [TERRENO.BOSQUE]: 0x68b95b };
+const POLVO = { [TERRENO.ARENA]: 0xf1d899, [TERRENO.ROCA]: 0xb4aca4, [TERRENO.TIERRA]: 0xc9925e, [TERRENO.PASTO]: 0x7ccb69, [TERRENO.BOSQUE]: 0x68b95b, [TERRENO.SELVA]: 0x459a45, [TERRENO.MUSGO]: 0xa796e6 };
 const estiloLetrero = { fontFamily: 'Fredoka, Nunito, sans-serif', fontSize: '11px', fontStyle: '600', color: '#fff8ec', stroke: '#2b1d2e', strokeThickness: 4 };
 
 export class Juego extends Phaser.Scene {
@@ -90,8 +95,8 @@ export class Juego extends Phaser.Scene {
     }
     for (const e of ['flecha', 'magia', 'frasco']) this.load.svg(`efecto-${e}`, `/arte/efectos/${e}.svg`, { width: 48, height: 48 });
     this.load.svg('arbol', '/arte/objetos/arbol.svg', { width: 288, height: 366 });
-    for (const o of ['pino-nevado', 'arbol-muerto']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 288, height: 366 });
-    for (const o of ['cactus', 'arbusto-seco', 'roca-nevada', 'roca-volcanica']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 180, height: 165 });
+    for (const o of ['pino-nevado', 'arbol-muerto', 'arbol-selva', 'arbol-encantado', 'pino']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 288, height: 366 });
+    for (const o of ['cactus', 'arbusto-seco', 'roca-nevada', 'roca-volcanica', 'bambu', 'arbusto-cacao', 'hongo-gigante', 'flor-luna']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 180, height: 165 });
     this.load.svg('fogata', '/arte/objetos/fogata.svg', { width: 96, height: 96 });
     for (const o of ['roca', 'arbusto', 'tocon', 'veta-carbon', 'veta-hierro']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 180, height: 165 });
     for (const o of ['horno', 'cofre-viejo', 'cofre-viejo-abierto']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 96 });
@@ -124,9 +129,9 @@ export class Juego extends Phaser.Scene {
     this.load.svg('tienda', '/arte/objetos/tienda.svg', { width: 192, height: 216 });
     this.load.svg('carreta', '/arte/objetos/carreta.svg', { width: 192, height: 134 });
     this.load.svg('mastil', '/arte/objetos/mastil.svg', { width: 288, height: 480 });
-    for (const o of ['antorcha', 'mesa-pociones']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 96 });
+    for (const o of ['antorcha', 'mesa-pociones', 'linterna']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 96 });
     this.load.svg('cofre', '/arte/objetos/cofre.svg', { width: 96, height: 96 });
-    for (const o of ['muro-madera', 'muro-piedra', 'cerca']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 134 });
+    for (const o of ['muro-madera', 'muro-piedra', 'cerca', 'cerca-bambu']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 134 });
     for (const o of ['camino', 'maceta', 'mesa', 'banca']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 96 });
     for (const o of ['veta-oro', 'veta-cristal']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 180, height: 165 });
     this.load.svg('altar', '/arte/objetos/altar.svg', { width: 192, height: 192 });
@@ -377,7 +382,8 @@ export class Juego extends Phaser.Scene {
     });
     sala.onMessage('efectoPocion', ({ tipo, seg }) => {
       this.sonido?.efecto('beber');
-      if (tipo === 'regeneracion') this.hud.aviso(`💖 Regeneración por ${seg} segundos`, 2400);
+      const NOMBRE = { regeneracion: '💖 Regeneración', vision: '🌙 Visión nocturna', fuerza: '💪 Fuerza', piedra: '🪨 Piel de piedra' };
+      if (NOMBRE[tipo]) this.hud.aviso(`${NOMBRE[tipo]} por ${seg} segundos`, 2400);
     });
     sala.onMessage('trocado', ({ item, n }) => { this.sonido?.efecto('tesoro'); this.hud.aviso(`+${n} ${ITEMS[item].nombre}`); });
     // altar de runas: destello y, si fuiste tú, te llenas de energía
@@ -507,7 +513,7 @@ export class Juego extends Phaser.Scene {
         this.tweens.add({ targets: ch, x: x + Math.cos(a) * d, y: y - 40 + Math.sin(a) * d, alpha: 0, angle: 180, duration: 900 + Math.random() * 400, onComplete: () => ch.destroy() });
       }
     });
-    sala.onMessage('efectos', ({ lista }) => this.hud.efectos(lista));
+    sala.onMessage('efectos', ({ lista }) => { this.efectosLista = lista; this.hud.efectos(lista); });
     sala.onMessage('esquivo', ({ a }) => {
       const pj = this.jugadores.get(a);
       if (!pj) return;
@@ -592,31 +598,73 @@ export class Juego extends Phaser.Scene {
     const zona = typeof this.dentro === 'string' ? this.dentro[0] : null;
     const enCasa = typeof this.dentro === 'number', enLaCueva = zona === 'c' || zona === 'p' || zona === 'a', abajo = zona === 'm' || zona === 'b';
     const casaVieja = enCasa && this.casaVieja === this.dentro;
-    const luz = !!this.hud.inventarioActual?.slice(0, CASILLAS_INVENTARIO).some((c) => c && ITEMS[c.item]?.luz);   // llevas antorchas en la barra
+    // llevas antorchas (1) o una linterna (2) en la barra
+    const nivel = Math.max(0, ...(this.hud.inventarioActual ?? []).slice(0, CASILLAS_INVENTARIO).map((c) => (c && ITEMS[c.item]?.luz) || 0));
+    const luz = nivel > 0, mas = nivel > 1 ? 1.35 : 1;
     let osc = 0, r1 = 45, r2 = 170;
     const tinte = abajo ? '10, 60, 110' : zona === 'a' ? '30, 8, 48' : '14, 16, 52';
-    if (tinte !== this.tinteNoche) { this.tinteNoche = tinte; this.capaNoche.style.setProperty('--tinte', tinte); }
     if (enLaCueva && this.cuevaVista?.mazmorra) { osc = 0.82; r1 = luz ? 100 : 50; r2 = luz ? 320 : 170; }   // la mazmorra tiene antorchas: algo se ve
     else if (enLaCueva) { osc = zona === 'c' ? 0.9 : 0.94; r1 = luz ? 80 : 26; r2 = luz ? 290 : 115; }
     else if (casaVieja) { osc = 0.62; r1 = luz ? 90 : 40; r2 = luz ? 300 : 190; }
     else if (abajo) { osc = zona === 'm' ? 0.6 : 0.45; r1 = luz ? 110 : 70; r2 = luz ? 340 : 260; }
     else if (!enCasa && this.local) { osc = oscuridad(hora) * 0.8; if (luz) { r1 = 90; r2 = 300; } }
+    r1 *= mas; r2 *= mas;
+    if (this.efectosLista?.includes('vision') && !enCasa) { osc *= 0.4; r1 = Math.max(r1, 160); r2 = Math.max(r2, 460); }   // poción de visión nocturna
     this.luz = { osc, r1, r2, zona, enCasa };
     let estilo = 'o0';
     if (osc > 0.01) {
-      const cam = this.cameras.main, z = cam.zoom / this.dpr;
-      const x = Math.round((this.local.x - cam.worldView.x) * z), y = Math.round((this.local.y - 24 - cam.worldView.y) * z);
-      estilo = `${x}|${y}|${Math.round(z * r1)}|${Math.round(z * r2)}|${osc.toFixed(2)}`;
-      if (estilo !== this.estiloNoche) {
-        const st = this.capaNoche.style;
-        st.setProperty('--x', `${x}px`); st.setProperty('--y', `${y}px`);
-        st.setProperty('--r1', `${Math.round(z * r1)}px`); st.setProperty('--r2', `${Math.round(z * r2)}px`);
-        st.opacity = osc.toFixed(2);
+      const cam = this.cameras.main, z = cam.zoom / this.dpr, v = cam.worldView;
+      // huecos de luz: tú y lo que alumbra cerca (antorchas, fogatas, faroles; en las cuevas, sus brillos)
+      const luces = [[(this.local.x - v.x) * z, (this.local.y - 24 - v.y) * z, z * r1, z * r2, 1]];
+      const enPantalla = (x, y, r) => x > v.x - r && x < v.right + r && y > v.y - r && y < v.bottom + r;
+      if (!enCasa && osc > 0.2) {
+        for (const s of this.estructuras.values()) {
+          const L = LUCES[s.tipo];
+          if (!L) continue;
+          const x = (s.tx + L.dx) * TILE, y = (s.ty + L.dy) * TILE, R = L.radio * 1.9;
+          if (enPantalla(x, y, R)) luces.push([(x - v.x) * z, (y - v.y) * z, z * L.radio * 0.45, z * R, 1]);
+        }
+        for (const { rec: r } of this.recursos.values()) {   // lo que brilla solo (bosque encantado)
+          const B = RECURSOS[r.tipo]?.brilla;
+          if (B && !this.agotados.has(r.id) && enPantalla(r.x, r.y, B * 1.8)) luces.push([(r.x - v.x) * z, (r.y - 20 - v.y) * z, z * B * 0.3, z * B * 1.8, 0.7]);
+        }
+        const brillos = this.cuevaVista?.brillos;
+        if (brillos && (zona === 'c' || zona === 'p' || zona === 'a')) {
+          for (const b of brillos) {
+            const R = (b.tipo === 'antorcha' ? 170 : b.tipo === 'cristal' ? 90 : 0) * (b.tam ?? 1);
+            if (R && enPantalla(b.x, b.y, R)) luces.push([(b.x - v.x) * z, (b.y - 8 - v.y) * z, z * R * 0.25, z * R, b.tipo === 'antorcha' ? 1 : 0.6]);
+          }
+        }
       }
+      estilo = luces.map((l) => l.map((n) => Math.round(n * 10)).join(',')).join('|') + osc.toFixed(2) + tinte;
+      if (estilo !== this.estiloNoche) this.dibujarNoche(luces, osc, tinte);
     } else if (estilo !== this.estiloNoche) {
       this.capaNoche.style.opacity = '0';
     }
     this.estiloNoche = estilo;
+  }
+
+  // La capa de la noche: un canvas chico (1/4 de la pantalla, se estira suave) lleno de oscuridad
+  // con un hueco por cada luz. Donde se juntan dos luces se ve todavía más.
+  dibujarNoche(luces, osc, tinte) {
+    const c = this.capaNoche, Q = 4;
+    const w = Math.ceil(window.innerWidth / Q), h = Math.ceil(window.innerHeight / Q);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const ctx = c.getContext('2d');
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = `rgba(${tinte}, .94)`;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'destination-out';
+    for (const [x, y, r1, r2, f] of luces) {
+      const R = Math.max(1, r2 / Q), g = ctx.createRadialGradient(x / Q, y / Q, 0, x / Q, y / Q, R);
+      g.addColorStop(0, `rgba(0,0,0,${f})`);
+      g.addColorStop(Math.min(0.95, r1 / r2), `rgba(0,0,0,${f})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x / Q - R, y / Q - R, R * 2, R * 2);
+    }
+    c.style.opacity = osc.toFixed(2);
   }
 
   // Ojos que brillan en la oscuridad: los bichos peligrosos que están fuera de tu luz.
@@ -657,6 +705,18 @@ export class Juego extends Phaser.Scene {
         if (Math.abs(x - this.local.x) > 700 || Math.abs(y - this.local.y) > 500) continue;
         vistos.add('f' + id);
         this.ponerLuz('f' + id, (x - cam.worldView.x) * z, (y - cam.worldView.y) * z, z, luz.osc, L.clase, L.radio, L.color);
+      }
+    }
+    // árboles, hongos y flores del bosque encantado: un brillo lila
+    if (this.local && luz && luz.osc > 0.3 && !luz.enCasa && !luz.zona) {
+      const cam = this.cameras.main, z = cam.zoom / this.dpr, v = cam.worldView;
+      let n = 0;
+      for (const { rec: r } of this.recursos.values()) {
+        const B = RECURSOS[r.tipo]?.brilla;
+        if (!B || n >= 30 || this.agotados.has(r.id) || r.x < v.x - B || r.x > v.right + B || r.y < v.y - B || r.y > v.bottom + B + 60) continue;
+        n++;
+        vistos.add('r' + r.id);
+        this.ponerLuz('r' + r.id, (r.x - v.x) * z, (r.y - ALTO_RECURSO[r.tipo] * 0.55 - v.y) * z, z, luz.osc, 'luz-cristal', B, r.tipo === 'flor-luna' ? '#dfe9ff' : '#d4bfff');
       }
     }
     // los cristales y hongos de las cuevas brillan en la oscuridad

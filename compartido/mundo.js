@@ -147,8 +147,8 @@ function fbm(semilla, x, y, octavas = 4) {
 export function idRecurso(tx, ty) { return tx + ',' + ty; }
 
 // Biomas: el mapa se reparte en celdas grandes (con orillas onduladas). La celda del centro es
-// pradera; alrededor se reparten desierto, tundra, bioma muerto y más pradera.
-export const NOMBRES_BIOMA = ['pradera', 'desierto', 'tundra', 'muerto'];
+// pradera; alrededor se reparten desierto, tundra, bioma muerto, selva, bosque encantado, montañas y más pradera.
+export const NOMBRES_BIOMA = ['pradera', 'desierto', 'tundra', 'muerto', 'selva', 'encantado', 'montanas'];
 const CELDA_BIOMA = 150;   // casillas por celda; lejos de la isla, cada bioma ocupa zonas de 4 × 4 celdas
 const CENTRO_PRADERA = 95;   // radio (casillas) de pradera alrededor del inicio; los demás biomas empiezan en la orilla
 
@@ -176,9 +176,10 @@ export function crearMundo(semilla, opciones = {}) {
       lista.push({ i, j, x, y, d: Math.hypot(x - c, y - c) });
     }
     lista.sort((a, b) => a.d - b.d);
-    // orden al azar de los tres biomas especiales; se van alternando con pradera hacia afuera
-    const especiales = [1, 2, 3].sort((a, b) => hash2(semilla + 45, a, 0) - hash2(semilla + 45, b, 0));
-    lista.forEach((cel, k) => { cel.b = k === 0 ? 0 : k % 4 === 0 ? 0 : especiales[(k - 1) % 4 === 3 ? 0 : (k - 1) % 4]; celdas.set(llaveCelda(cel.i, cel.j), cel); });
+    // orden al azar de los seis biomas especiales; cada cuarta celda hacia afuera es pradera
+    const especiales = [1, 2, 3, 4, 5, 6].sort((a, b) => hash2(semilla + 45, a, 0) - hash2(semilla + 45, b, 0));
+    let n2 = 0;
+    lista.forEach((cel, k) => { cel.b = k === 0 || k % 4 === 0 ? 0 : especiales[n2++ % especiales.length]; celdas.set(llaveCelda(cel.i, cel.j), cel); });
   }
   // Más allá de la isla, cada celda toma el bioma de su zona grande (4 × 4 celdas), y alguna sale distinta.
   function celda(i, j) {
@@ -187,7 +188,7 @@ export function crearMundo(semilla, opciones = {}) {
     if (cel || !infinito) return cel;
     const x = (i + 0.2 + 0.6 * hash2(semilla + 43, i, j)) * CELDA_BIOMA, y = (j + 0.2 + 0.6 * hash2(semilla + 44, i, j)) * CELDA_BIOMA;
     const h = hash2(semilla + 46, i, j) < 0.1 ? hash2(semilla + 47, i, j) : hash2(semilla + 48, Math.floor(i / 4), Math.floor(j / 4));
-    cel = { i, j, x, y, b: h < 0.4 ? 0 : h < 0.6 ? 1 : h < 0.8 ? 2 : 3 };
+    cel = { i, j, x, y, b: h < 0.28 ? 0 : 1 + Math.min(5, Math.floor((h - 0.28) / 0.12)) };
     celdas.set(llave, cel);
     return cel;
   }
@@ -227,13 +228,21 @@ export function crearMundo(semilla, opciones = {}) {
     let t;
     if (e < 0.30) return TERRENO.HONDA + 16 * b + 128;
     else if (e < 0.355) return TERRENO.BAJA + 16 * b + 128;
-    else if (e < 0.39) t = b === 2 ? TERRENO.NIEVE : b === 3 ? TERRENO.CENIZA : TERRENO.ARENA;
+    else if (e < 0.39) t = b === 2 ? TERRENO.NIEVE : b === 3 ? TERRENO.CENIZA : b === 6 ? TERRENO.ROCA : TERRENO.ARENA;
     else if (b === 1) {   // desierto: arena, mesetas de roca y algún oasis con pasto alrededor
       t = lago < 0.15 ? TERRENO.HONDA : lago < 0.18 ? TERRENO.BAJA : lago < 0.215 ? TERRENO.PASTO : piedra > 0.62 && e > 0.5 ? TERRENO.ROCA : TERRENO.ARENA;
     } else if (b === 2) {   // tundra: nieve, lagos helados y piedra
       t = lago < 0.25 ? TERRENO.HONDA : lago < 0.29 ? TERRENO.BAJA : piedra > 0.62 && e > 0.5 ? TERRENO.ROCA : TERRENO.NIEVE;
     } else if (b === 3) {   // bioma muerto: ceniza y, donde habría lagos, lava
       t = lago < 0.27 ? TERRENO.LAVA : piedra > 0.6 && e > 0.48 ? TERRENO.ROCA : TERRENO.CENIZA;
+    } else if (b === 4) {   // selva: suelo verde oscuro, lagos con orilla de lodo
+      t = lago < 0.24 ? TERRENO.HONDA : lago < 0.28 ? TERRENO.BAJA : lago < 0.305 ? TERRENO.TIERRA : piedra > 0.7 && e > 0.5 ? TERRENO.ROCA : TERRENO.SELVA;
+    } else if (b === 5) {   // bosque encantado: musgo y estanques
+      t = lago < 0.2 ? TERRENO.HONDA : lago < 0.24 ? TERRENO.BAJA : piedra > 0.72 && e > 0.5 ? TERRENO.ROCA : TERRENO.MUSGO;
+    } else if (b === 6) {   // montañas: crestas de peñasco (no se cruzan), cumbres nevadas, roca y prados
+      const cresta = 1 - Math.abs(2 * fbm(semilla + 9191, x / 26, y / 26, 4) - 1);
+      t = cresta > 0.9 ? TERRENO.PENASCO : cresta > 0.8 ? TERRENO.NIEVE : cresta > 0.6 || piedra > 0.6 ? TERRENO.ROCA
+        : lago < 0.18 ? TERRENO.HONDA : lago < 0.21 ? TERRENO.BAJA : TERRENO.PASTO;
     }
     else if (lago < 0.25) t = TERRENO.HONDA;   // lagos y estanques adentro
     else if (lago < 0.29) t = TERRENO.BAJA;
@@ -293,7 +302,7 @@ export function crearMundo(semilla, opciones = {}) {
     return infinito ? valor(tx, ty) & 15 : base[ty * MUNDO + tx];
   }
   const esAgua = (t) => t === TERRENO.HONDA || t === TERRENO.BAJA;
-  const bloquea = (t) => esAgua(t) || t === TERRENO.LAVA;   // por ahí no se camina ni se construye
+  const bloquea = (t) => esAgua(t) || t === TERRENO.LAVA || t === TERRENO.PENASCO;   // por ahí no se camina ni se construye
   function bioma(tx, ty) {
     if (!biomas) return 'pradera';
     if (dentro(tx, ty)) return NOMBRES_BIOMA[infinito ? (valor(tx, ty) >> 4) & 7 : mapaBioma[ty * MUNDO + tx]];
@@ -375,6 +384,10 @@ export function crearMundo(semilla, opciones = {}) {
         } else if (t === TERRENO.CENIZA) { if (denso < 0.7) tipo = p < 0.26 ? 'arbol-muerto' : p < 0.42 ? 'roca-volcanica' : null; }
         else if (t === TERRENO.ROCA && b === 3) tipo = p < 0.45 ? 'roca-volcanica' : p < 0.55 ? 'veta-carbon' : null;
         else if (t === TERRENO.ROCA && b === 2) tipo = p < 0.4 ? 'roca-nevada' : p < 0.5 ? 'veta-carbon' : null;
+        else if (t === TERRENO.SELVA) { if (denso < 0.88) tipo = p < 0.5 ? 'arbol-selva' : p < 0.66 ? 'bambu' : p < 0.76 ? 'arbusto-cacao' : p < 0.82 ? 'arbusto' : null; }
+        else if (t === TERRENO.MUSGO) { if (denso < 0.75) tipo = p < 0.38 ? 'arbol-encantado' : p < 0.52 ? 'hongo-gigante' : p < 0.66 ? 'flor-luna' : p < 0.74 ? 'arbusto' : null; }
+        else if (t === TERRENO.ROCA && b === 6) tipo = p < 0.36 ? 'roca' : p < 0.46 ? 'veta-hierro' : p < 0.54 ? 'veta-carbon' : p < 0.57 ? 'veta-oro' : null;
+        else if (t === TERRENO.PASTO && b === 6) { if (denso < 0.7) tipo = p < 0.3 ? 'pino' : p < 0.4 ? 'arbusto' : p < 0.55 ? 'roca' : null; }
         else if (t === TERRENO.BOSQUE) tipo = p < 0.8 ? 'arbol' : p < 0.92 ? 'arbusto' : null;
         else if (t === TERRENO.PASTO && hash2(semilla + 13, tx, ty) < 0.75) tipo = p < 0.22 ? 'arbol' : p < 0.34 ? 'arbusto' : p < 0.48 ? 'roca' : null;
         else if (t === TERRENO.ARENA) tipo = p < 0.25 ? 'roca' : null;

@@ -4,7 +4,7 @@
 // dueño `pueblo`, que nadie puede quitar), los caminos y huertos de tierra y quiénes viven ahí.
 // El servidor los funda al azar por regiones cuando alguien se acerca (sitios.js no sabe de salas:
 // recibe funciones).
-import { TERRENO, INTERIOR, TILE, INFINITO, SITIOS } from '../../compartido/reglas.js';
+import { TERRENO, INTERIOR, TILE, INFINITO, SITIOS, esPastoso } from '../../compartido/reglas.js';
 import { hash2, casillasDe, puertaCasa } from '../../compartido/mundo.js';
 
 const T = TILE;
@@ -35,7 +35,7 @@ function caminos(mundo, cx, cy, puertas, ocupadas, largo = 9) {
   const pisar = (x, y) => {
     const t = mundo.tile(x, y);
     const esPuerta = puertas.some(([a, b]) => a === x && b === y);
-    if ((t === TERRENO.PASTO || t === TERRENO.BOSQUE) && !mundo.recurso(x, y) && !mundo.esFija(x, y) && (esPuerta || !ocupadas.has(x + ',' + y))) camino.add(x + ',' + y);
+    if (esPastoso(t) && !mundo.recurso(x, y) && !mundo.esFija(x, y) && (esPuerta || !ocupadas.has(x + ',' + y))) camino.add(x + ',' + y);
   };
   for (const [px, py] of puertas) {
     const fy = py <= cy ? cy - 1 : cy + 1, fx = px <= cx ? cx : cx + 1;
@@ -111,7 +111,7 @@ function planAldea(mundo, cx, cy, libre) {
   for (let y = cy + 6; y <= cy + 9; y++) {
     for (let x = cx - 8; x <= cx - 3; x++) {
       const t = mundo.tile(x, y);
-      if ((t !== TERRENO.PASTO && t !== TERRENO.BOSQUE && t !== TERRENO.TIERRA) || mundo.recurso(x, y) || c.ocupadas.has(x + ',' + y) || !libre('lapida', x, y, c.ocupadas)) continue;
+      if ((!esPastoso(t) && t !== TERRENO.TIERRA) || mundo.recurso(x, y) || c.ocupadas.has(x + ',' + y) || !libre('lapida', x, y, c.ocupadas)) continue;
       huerto.push([x, y]);
       c.ocupadas.add(x + ',' + y);
       if ((y - cy) % 2 === 0) cultivos.push([x, y]);

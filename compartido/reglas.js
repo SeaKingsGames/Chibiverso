@@ -27,7 +27,9 @@ export const vaEnBarra = (item) => {
 export const COLORES_PUNTO = ['#4aa3ff', '#ff5a5a', '#ffc23a', '#7be36b', '#c58cff', '#ff8fd1', '#ff9a3c', '#ffffff'];
 export const MAX_PUNTOS = 20;
 
-export const TERRENO = { HONDA: 0, BAJA: 1, ARENA: 2, PASTO: 3, BOSQUE: 4, TIERRA: 5, ROCA: 6, NIEVE: 7, CENIZA: 8, LAVA: 9 };
+export const TERRENO = { HONDA: 0, BAJA: 1, ARENA: 2, PASTO: 3, BOSQUE: 4, TIERRA: 5, ROCA: 6, NIEVE: 7, CENIZA: 8, LAVA: 9, SELVA: 10, MUSGO: 11, PENASCO: 12 };
+// suelo de pasto (el de la selva y el musgo del bosque encantado también cuentan)
+export const esPastoso = (t) => t === TERRENO.PASTO || t === TERRENO.BOSQUE || t === TERRENO.SELVA || t === TERRENO.MUSGO;
 
 // Biomas (solo en los mundos que crean los jugadores). Cada uno tiene su regla:
 // desierto: de día la sed baja ×calor · tundra: sin abrigo ni fuego cerca, el frío quita vida
@@ -37,6 +39,11 @@ export const BIOMAS = {
   desierto: { nombre: 'Desierto', calor: 2 },
   tundra: { nombre: 'Tundra', frio: 0.6, hambre: 1.4 },
   muerto: { nombre: 'Bioma muerto', lava: 3 },
+  // selva: tanta humedad que la sed baja a la mitad · encantado: de día el bosque te cura (de noche salen
+  // espectros) · montañas: en las cumbres nevadas hace frío; los peñascos no se pueden cruzar
+  selva: { nombre: 'Selva', humedo: 0.5 },
+  encantado: { nombre: 'Bosque encantado', cura: 0.4 },
+  montanas: { nombre: 'Montañas', frio: 0.45, frioEnNieve: true, hambre: 1.2 },
 };
 export const CALOR_FOGATA = 3;   // casillas de calor alrededor de una fogata
 
@@ -71,7 +78,7 @@ export const ITEMS = {
   'botella-salada': { nombre: 'Agua de mar', pila: 10, salada: true },
   cloro:  { nombre: 'Cloro', pila: 20 },
   'carne-asada': { nombre: 'Carne asada', pila: 32, comida: 36 },
-  antorcha: { nombre: 'Antorcha', pila: 32, coloca: 'antorcha', luz: true },   // se coloca; si llevas en la barra, ves más lejos en lo oscuro
+  antorcha: { nombre: 'Antorcha', pila: 32, coloca: 'antorcha', luz: 1 },   // se coloca; si llevas en la barra, ves más lejos en lo oscuro
   pala:   { nombre: 'Pala de piedra', pila: 1, herramienta: 'suelo', dano: 2, extra: 1, usos: 50 },
   'pico-hierro': { nombre: 'Pico de hierro', pila: 1, herramienta: 'roca', dano: 3, extra: 1, usos: 120 },
   'hacha-hierro': { nombre: 'Hacha de hierro', pila: 1, herramienta: 'arbol', dano: 3, extra: 1, usos: 120 },
@@ -119,6 +126,19 @@ export const ITEMS = {
   // pociones de la mesa de pociones: efecto que dura (efecto.seg); al tomarla queda la botella
   'pocion-regeneracion': { nombre: 'Poción de regeneración', pila: 5, efecto: { tipo: 'regeneracion', seg: 40, porSeg: 2.5 } },
   'mesa-pociones': { nombre: 'Mesa de pociones', pila: 1, coloca: 'mesa-pociones' },
+  'pocion-vision': { nombre: 'Poción de visión nocturna', pila: 5, efecto: { tipo: 'vision', seg: 120 } },
+  'pocion-fuerza': { nombre: 'Poción de fuerza', pila: 5, efecto: { tipo: 'fuerza', seg: 60, mult: 1.6 } },
+  'pocion-piedra': { nombre: 'Poción de piel de piedra', pila: 5, efecto: { tipo: 'piedra', seg: 60, mult: 0.55 } },
+  linterna: { nombre: 'Linterna mágica', pila: 8, coloca: 'linterna', luz: 2 },   // alumbra más que la antorcha
+  // de los biomas nuevos
+  platano: { nombre: 'Plátano', pila: 32, comida: 14, agua: 3 },
+  cacao:  { nombre: 'Cacao', pila: 32 },
+  bambu:  { nombre: 'Bambú', pila: 64 },
+  'polvo-hada': { nombre: 'Polvo de hada', pila: 32 },
+  'petalo-luna': { nombre: 'Pétalo de luna', pila: 32 },
+  colmillo: { nombre: 'Colmillo de serpiente', pila: 32 },
+  chocolate: { nombre: 'Chocolate', pila: 16, comida: 20, cura: 10 },
+  'cerca-bambu': { nombre: 'Cerca de bambú', pila: 64, coloca: 'cerca-bambu' },
   // solo se consiguen con los aldeanos
   estofado: { nombre: 'Estofado', pila: 10, comida: 45, agua: 10 },
   miel:   { nombre: 'Miel', pila: 16, comida: 18, agua: 4 },
@@ -193,6 +213,8 @@ export const ESTRUCTURAS = {
   'altar-runa': { nombre: 'Altar de runas', ancho: 1, alto: 1, pueblo: true, runa: true },   // tócalo: te llena de energía
   antorcha: { nombre: 'Antorcha', ancho: 1, alto: 1, pasable: true, erguido: true, interior: true, pieza: true, seguido: true },
   'mesa-pociones': { nombre: 'Mesa de pociones', ancho: 1, alto: 1, interior: true, pieza: true },
+  linterna: { nombre: 'Linterna mágica', ancho: 1, alto: 1, pasable: true, erguido: true, interior: true, pieza: true, seguido: true },
+  'cerca-bambu': { nombre: 'Cerca de bambú', ancho: 1, alto: 1, seguido: true, pieza: true },
   // fortalezas (castillo, pirámide, fortaleza de hielo, templo de lava, campamento, barco fantasma, torre)
   'muro-castillo': { nombre: 'Muralla', ancho: 1, alto: 1, pueblo: true },
   'torre-castillo': { nombre: 'Torre', ancho: 1, alto: 1, pueblo: true },
@@ -344,6 +366,11 @@ export const RECETAS = [
   { id: 'corazon-cristal', da: 'corazon-cristal', n: 1, pide: { fragmento: 3, 'lingote-oro': 2 }, cat: 'materiales' },
   { id: 'amuleto', da: 'amuleto', n: 1, pide: { 'gema-rey': 1, cristal: 3 }, cat: 'materiales' },
   { id: 'cofre', da: 'cofre', n: 1, pide: { madera: 8, piedra: 2 }, cat: 'construccion' },
+  { id: 'linterna', da: 'linterna', n: 2, pide: { vidrio: 2, lingote: 1, 'polvo-hada': 1 }, cat: 'construccion' },
+  { id: 'cerca-bambu', da: 'cerca-bambu', n: 4, pide: { bambu: 3 }, cat: 'construccion' },
+  { id: 'pocion-vision', da: 'pocion-vision', n: 1, pide: { 'botella-agua': 1, 'petalo-luna': 2, 'polvo-hada': 1 }, cat: 'pociones', junto: 'mesa-pociones' },
+  { id: 'pocion-fuerza', da: 'pocion-fuerza', n: 1, pide: { 'botella-agua': 1, colmillo: 1, cacao: 2 }, cat: 'pociones', junto: 'mesa-pociones' },
+  { id: 'pocion-piedra', da: 'pocion-piedra', n: 1, pide: { 'botella-agua': 1, hierro: 2, seta: 1 }, cat: 'pociones', junto: 'mesa-pociones' },
   { id: 'casa',  da: 'casa',  n: 1, pide: { madera: 20, piedra: 10 }, cat: 'construccion' },
 ];
 
@@ -364,6 +391,14 @@ export const RECURSOS = {
   'roca-nevada': { vida: 6, radio: 14, suelta: ['piedra', 2, 3], reaparece: 90, herramienta: 'roca', extra: [['hierro', 0.08]] },
   'arbol-muerto': { vida: 3, radio: 12, suelta: ['madera', 1, 2], reaparece: 150, herramienta: 'arbol', extra: [['carbon', 0.35]] },
   'roca-volcanica': { vida: 8, radio: 14, suelta: ['piedra', 2, 3], reaparece: 150, herramienta: 'roca', extra: [['carbon', 0.3], ['hierro', 0.15]] },
+  // selva, bosque encantado y montañas. brilla: radio de la luz que dan de noche
+  'arbol-selva': { vida: 5, radio: 14, suelta: ['madera', 2, 4], reaparece: 90, herramienta: 'arbol', extra: [['platano', 0.4], ['brote', 0.15]] },
+  bambu: { vida: 2, radio: 10, suelta: ['bambu', 1, 3], reaparece: 70 },
+  'arbusto-cacao': { vida: 1, radio: 11, suelta: ['cacao', 1, 2], reaparece: 120 },
+  'arbol-encantado': { vida: 5, radio: 13, suelta: ['madera', 2, 3], reaparece: 90, herramienta: 'arbol', extra: [['polvo-hada', 0.3]], brilla: 75 },
+  'hongo-gigante': { vida: 3, radio: 12, suelta: ['seta', 1, 3], reaparece: 120, extra: [['polvo-hada', 0.2]], brilla: 55 },
+  'flor-luna': { vida: 1, radio: 9, suelta: ['petalo-luna', 1, 2], reaparece: 150, brilla: 45 },
+  pino: { vida: 5, radio: 13, suelta: ['madera', 2, 3], reaparece: 90, herramienta: 'arbol' },
 };
 
 // Stats: cuánto bajan por segundo y cuánto recupera cada acción.
@@ -436,6 +471,25 @@ export const CRIATURAS = {
     embestida: { distancia: 150, carga: 480, cada: 3400, vel: 400, dano: 14 } },
   'gelatina-lava': { nombre: 'Gelatina de lava', plural: 'gelatinas', vida: 8, velocidad: 40, agresivo: 'siempre', vision: 150, dano: 8, alcance: 24, espera: 1100, suelta: [['gel', 1, 2], ['carbon', 0, 1]], escala: 0.95, alto: 34 },
   murcielago: { nombre: 'Murciélago', vida: 4, velocidad: 92, agresivo: 'siempre', vision: 210, dano: 5, alcance: 26, espera: 900, suelta: [['gel', 0, 1]], escala: 0.9, alto: 60, noche: true },
+  // selva
+  jaguar:     { nombre: 'Jaguar', plural: 'jaguares', vida: 12, velocidad: 92, agresivo: 'noche', vision: 190, dano: 9, alcance: 28, espera: 1000, protege: true, crias: [1, 1],
+    embestida: { distancia: 140, carga: 420, cada: 4200, vel: 460, dano: 11 }, suelta: [['carne', 1, 3]], escala: 1.05, alto: 42 },
+  serpiente:  { nombre: 'Serpiente', plural: 'serpientes', vida: 5, velocidad: 54, agresivo: 'siempre', vision: 120, dano: 4, alcance: 24, espera: 1000,
+    veneno: { dano: 1, seg: 6 }, suelta: [['colmillo', 0, 1]], escala: 0.9, alto: 26 },
+  mono:       { nombre: 'Monito', plural: 'monos', vida: 4, velocidad: 88, huye: true, crias: [1, 2], suelta: [['platano', 0, 1]], escala: 0.9, alto: 40 },
+  tucan:      { nombre: 'Tucán', plural: 'tucanes', vida: 2, velocidad: 125, huye: true, suelta: [['pluma', 1, 2]], escala: 0.75, alto: 30 },
+  // bosque encantado
+  ciervo:     { nombre: 'Ciervo de luna', plural: 'ciervos', vida: 6, velocidad: 80, huye: true, crias: [1, 2], suelta: [['carne', 1, 2], ['polvo-hada', 0, 1]], escala: 1.05, alto: 50 },
+  hada:       { nombre: 'Hadita', plural: 'hadas', vida: 2, velocidad: 105, huye: true, suelta: [['polvo-hada', 1, 2]], escala: 0.7, alto: 44 },
+  duende:     { nombre: 'Duende travieso', plural: 'duendes', vida: 8, velocidad: 74, agresivo: 'noche', vision: 220, dano: 5, alcance: 24, espera: 1100,
+    distancia: [110, 190], escupe: { dano: 7, cada: 2300, vel: 300, radio: 22, proyectil: 'magia' }, suelta: [['polvo-hada', 0, 1], ['oro', 0, 1]], escala: 0.9, alto: 44 },
+  espectro:   { nombre: 'Espectro', plural: 'espectros', vida: 12, velocidad: 58, agresivo: 'siempre', vision: 230, dano: 9, alcance: 28, espera: 1100,
+    suelta: [['polvo-hada', 0, 1], ['gel', 0, 1]], escala: 1.15, alto: 64, noche: true },
+  // montañas
+  cabra:      { nombre: 'Cabra', plural: 'cabras', vida: 5, velocidad: 70, manso: true, crias: [1, 2], suelta: [['carne', 1, 2], ['lana', 0, 1]], escala: 0.95, alto: 40 },
+  aguila:     { nombre: 'Águila', plural: 'águilas', vida: 6, velocidad: 118, agresivo: 'siempre', vision: 240, dano: 6, alcance: 26, espera: 1100, suelta: [['pluma', 1, 3], ['carne', 0, 1]], escala: 1, alto: 58 },
+  troll:      { nombre: 'Trol de montaña', plural: 'troles', vida: 40, velocidad: 38, agresivo: 'siempre', vision: 170, dano: 16, alcance: 44, espera: 1500,
+    pisoton: { radio: 80, aviso: 1000, cada: 5600, dano: 18 }, suelta: [['piedra', 2, 4], ['hierro', 1, 2], ['oro', 0, 2]], escala: 1.7, alto: 100 },
   // ---------- de las fortalezas ----------
   // escupe.proyectil: cómo se ve lo que lanza (flecha, nieve, fuego, magia, arena, bala); escudo: parte del
   // daño que para si le pegas de frente; lanza: los jefes, además de pegar, lanzan cosas desde lejos;
@@ -506,6 +560,8 @@ export const EXCAVAR = {
   [TERRENO.PASTO]:  { vida: 3, suelta: ['tierra', 1, 2], extra: [['semillas', 0.22]] },
   [TERRENO.BOSQUE]: { vida: 3, suelta: ['tierra', 1, 2], extra: [['semillas', 0.15], ['brote', 0.08]] },
   [TERRENO.TIERRA]: { vida: 3, suelta: ['tierra', 1, 2] },
+  [TERRENO.SELVA]:  { vida: 3, suelta: ['tierra', 1, 2], extra: [['semillas', 0.12], ['cacao', 0.06]] },
+  [TERRENO.MUSGO]:  { vida: 3, suelta: ['tierra', 1, 2], extra: [['semillas', 0.12], ['polvo-hada', 0.04]] },
   [TERRENO.ROCA]:   { vida: 5, suelta: ['piedra', 1, 2], extra: [['carbon', 0.18], ['hierro', 0.08]] },
 };
 
@@ -518,6 +574,7 @@ export const HORNO = {
   pan:     { da: 'pan', n: 1, pide: { trigo: 3 }, segundos: 5, cat: 'comida' },
   pez:     { da: 'pez-asado', n: 1, pide: { pez: 1 }, segundos: 3, cat: 'comida' },
   'pez-mar': { da: 'pez-asado', n: 1, pide: { 'pez-mar': 1 }, segundos: 3, cat: 'comida' },
+  chocolate: { da: 'chocolate', n: 2, pide: { cacao: 3, miel: 1 }, segundos: 5, cat: 'comida' },
 };
 // Secciones de los menús de Craftear y del horno.
 export const CATEGORIAS = [['herramientas', 'Herramientas'], ['comida', 'Comida y salud'], ['pociones', 'Pociones'], ['construccion', 'Construcción'], ['materiales', 'Materiales']];
@@ -525,8 +582,8 @@ export const CATEGORIAS = [['herramientas', 'Herramientas'], ['comida', 'Comida 
 // Plantas: etapas de crecimiento (la última es la planta madura) y segundos por etapa.
 // suelo: dónde se puede plantar. El trigo se cosecha; el árbol se tala como cualquier árbol.
 export const PLANTAS = {
-  trigo:    { etapas: 3, segundos: 80, suelo: [TERRENO.TIERRA], cosecha: [['trigo', 1, 3], ['semillas', 1, 2]] },
-  arbolito: { etapas: 3, segundos: 100, suelo: [TERRENO.TIERRA, TERRENO.PASTO, TERRENO.BOSQUE], vida: 4, suelta: [['madera', 2, 3], ['brote', 0, 1]] },
+  trigo:    { etapas: 3, segundos: 80, suelo: [TERRENO.TIERRA, TERRENO.PASTO, TERRENO.BOSQUE, TERRENO.SELVA, TERRENO.MUSGO], cosecha: [['trigo', 1, 3], ['semillas', 1, 2]] },
+  arbolito: { etapas: 3, segundos: 100, suelo: [TERRENO.TIERRA, TERRENO.PASTO, TERRENO.BOSQUE, TERRENO.SELVA, TERRENO.MUSGO], vida: 4, suelta: [['madera', 2, 3], ['brote', 0, 1]] },
 };
 
 // Ovejas: con tijeras sueltan lana y les vuelve a crecer.
@@ -583,6 +640,9 @@ export const MISIONES = [
   { id: 'capitan', texto: 'Vence al Capitán Fantasma (barco fantasma, en mar abierto)', tipo: 'jefe', jefe: 'capitan-pirata', premio: [['pocion-regeneracion', 2], ['oro', 6]] },
   { id: 'dragon', texto: 'Vence al Dragón de ceniza (templo de lava, en el bioma muerto)', tipo: 'jefe', jefe: 'dragon-ceniza', premio: [['pocion-regeneracion', 3], ['cristal', 3]] },
   { id: 'mago', texto: 'Vence al Mago Oscuro (torre del mago)', tipo: 'jefe', jefe: 'mago-oscuro', premio: [['pocion-regeneracion', 3], ['corazon-cristal', 1]] },
+  { id: 'selva', texto: 'Entra a la selva', tipo: 'bioma', bioma: 'selva', premio: [['platano', 4], ['cacao', 3]] },
+  { id: 'encantado', texto: 'Entra al bosque encantado', tipo: 'bioma', bioma: 'encantado', premio: [['polvo-hada', 2], ['pocion-vision', 1]] },
+  { id: 'montanas', texto: 'Sube a las montañas', tipo: 'bioma', bioma: 'montanas', premio: [['lingote', 2], ['pocion-piedra', 1]] },
   { id: 'leyenda', texto: 'Vence a los 7 jefes', tipo: 'todas', premio: [['amuleto', 1], ['lingote-oro', 5]] },
 ];
 

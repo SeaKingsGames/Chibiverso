@@ -74,7 +74,8 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   el minimapa abre el mapa grande. Los avisos salen arriba al centro, chicos. El horno junta en un solo
   recuadro lo que se hornea seguido de la misma receta (×N, tiempo total y barrita del que va).
 - **Menú.** Un botón pequeño en la esquina abre Mochila, Craftear y Mundos, la misión y los
-  ajustes de sonido y música (tecla Tab; N abre Mundos).
+  ajustes de sonido y música (tecla Tab; N abre Mundos). Debajo hay dos botones chicos que abren directo la
+  Mochila y Craftear (`#atajos`).
 - **App instalable.** Manifest, íconos y service worker. En Chrome/Android/PC aparece el botón
   *Instalar app*; en iPhone se explica cómo agregarlo a inicio. Instalada abre en pantalla completa y horizontal.
 - **Horizontal en celular.** En el navegador pide pantalla completa y gira a horizontal donde se puede
@@ -112,13 +113,23 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
 - **Biomas.** `crearMundo(semilla, { biomas: true })`
   reparte el mundo en celdas de `CELDA_BIOMA` = 150 casillas con orillas onduladas. Alrededor del inicio
   (`CENTRO_PRADERA` = 95 casillas) siempre es pradera; en la orilla de la isla asoman otros biomas y
-  alrededor se alternan desierto, tundra, bioma muerto y pradera (`NOMBRES_BIOMA`, `mundo.bioma(tx, ty)`).
+  alrededor se alternan desierto, tundra, bioma muerto, selva, bosque encantado, montañas y pradera
+  (`NOMBRES_BIOMA`, `mundo.bioma(tx, ty)`).
   Terrenos nuevos `NIEVE`, `CENIZA` y `LAVA` (la lava no se pisa). Cada bioma tiene recursos (cactus que
   pica con la mano, pinos nevados, árboles muertos, rocas volcánicas…), bichos (`elegirTipo`: alacranes
   con veneno, lagartijas, osos polares, lobos blancos, pingüinos, zombis, esqueletos de fuego, gelatinas
   de lava) y una regla (`BIOMAS`): calor de día en el desierto, frío en la tundra (se quita con abrigo,
   fogata cerca o antorcha) y lava que quema. El HUD muestra los efectos (`efectos`) y avisa al entrar.
   Fogata (`calor: true`): calienta a `CALOR_FOGATA` casillas y alumbra de noche.
+  - **Selva** (terreno `SELVA`): árboles de selva (madera y plátanos), bambú, matas de cacao; jaguares (de
+    noche atacan y embisten), serpientes con veneno (sueltan colmillo), monos y tucanes. Regla `humedo`: la
+    sed baja a la mitad.
+  - **Bosque encantado** (terreno `MUSGO`, lila): árboles encantados, hongos gigantes y flores de luna que
+    brillan de noche (`RECURSOS[..].brilla`); ciervos de luna, hadas (polvo de hada), duendes que lanzan
+    magia de noche y espectros que solo salen de noche. Regla `cura`: de día el bosque te cura.
+  - **Montañas**: crestas de `PENASCO` que no se cruzan (como el agua), cumbres de nieve con frío
+    (`frioEnNieve`), roca con vetas de hierro, carbón y oro, prados con pinos; cabras, águilas, lobos y el
+    trol de montaña (pisotón).
 - **Sitios** (`servidor/src/sitios.js`, tablas `sitios` y `regiones` del guardado). Cada sitio es un plan
   de construcciones del dueño `pueblo` (nadie las puede mover ni quitar) más quiénes viven ahí; `SITIOS`
   en `compartido/reglas.js` da su peso, nombre y aviso al llegar. El cliente recibe la lista (`'sitios'`),
@@ -160,17 +171,27 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   - Comportamientos nuevos (`criaturas.js`): `escupe.proyectil` (flecha, nieve, fuego, magia, arena, bala;
     el cliente los dibuja en `lanzarProyectil`), `lanza` (los jefes lanzan cosas cuando no estás pegado),
     `invoca` (a media vida llaman ayuda) y `escudo`.
-- **Misiones de este mundo** (`MISIONES` en `compartido/reglas.js`): encontrar una aldea o un puerto, hacer un
-  trueque, tocar un altar de runas, abrir el tesoro de una mazmorra, vencer a cada jefe de fortaleza y, al
+- **Misiones de este mundo** (`MISIONES` en `compartido/reglas.js`): encontrar una aldea o un puerto, entrar a
+  la selva, al bosque encantado y a las montañas, hacer un trueque, tocar un altar de runas, abrir el tesoro de una mazmorra, vencer a cada jefe de fortaleza y, al
   final, a los 7. Cada quien las cumple en su mundo (`p.misiones`, se guarda con el jugador) y recibe el premio
   al momento (`cumplir`); vencer a un jefe cuenta para todos los que peleaban cerca. En el menú se ven con su
   premio y el conteo. En creativo no cuentan.
 - **Pociones con efecto.** La mesa de pociones (`mesa-pociones`) se craftea y se coloca; las recetas con `junto`
   solo se hacen con esa construcción a menos de 3 casillas (el servidor lo revisa en `alCraftear`). La poción de
   regeneración (`ITEMS[..].efecto`) cura 2.5 de vida por segundo durante 40 s (la sanadora, el doble); al
-  tomarla queda la botella. Los efectos que duran se ven como chip junto a los de calor, frío y veneno.
+  tomarla queda la botella. Los efectos que duran se ven como chip junto a los de calor, frío y veneno
+  (`p.pociones` en el servidor). También: visión nocturna (2 min, casi no se ve oscuro; la pinta el cliente),
+  fuerza (pegas ×1.6 durante 1 min) y piel de piedra (recibes ×0.55 de daño durante 1 min).
+- **Crafteos de los biomas nuevos.** Linterna mágica (alumbra más que la antorcha, se coloca o se lleva en la
+  barra: `ITEMS[..].luz` 2), cerca de bambú y chocolate en el horno (cacao y miel).
+- **Siembra.** Las semillas y los brotes se tocan en la barra y se siembran donde estás parado; el trigo crece
+  en tierra o pasto. La primera vez que traes semillas, un aviso lo explica.
 - **Antorchas.** Se colocan (como en Minecraft) y se gastan; alumbran de noche y calientan de cerquita (2
   casillas). Si llevas antorchas en la barra, ves más lejos en lo oscuro (ya no se equipan).
+- **La noche** es un canvas a 1/4 de la pantalla (`#noche`, `dibujarNoche`): se llena de oscuridad y se le
+  abre un hueco por cada luz cercana (tú, antorchas, linternas, fogatas, faroles, lo que brilla del bosque
+  encantado y, en las cuevas, sus antorchas y cristales). Así lo de alrededor de una antorcha se ve aunque
+  estés lejos.
 - **Pantalla.** Al volver a la app, entrar o salir de pantalla completa o girar el celular, el juego vuelve a
   medir la pantalla varias veces seguidas (`reajustarPronto` en `main.js`); en el navegador del celular, el
   primer toque al volver pide otra vez la pantalla completa.
@@ -216,9 +237,8 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   - **Aldeano con misión** (`guia`): nombre, texto, qué pide y qué da; cada jugador la cumple una vez
     (`hablarGuia`, `entregarGuia`); muestra «!» o «✓».
   - **Decoración**: las piezas de los sitios (pozo, faroles, barriles, runas, muelles sobre el agua…).
-- **Plan** (lo pidió Omar): misiones en los mundos infinitos (jefes, armas y dimensiones nuevas); faltan
-  los biomas selva, encantado y montañas; más adelante, zona de minijuegos (estilo EggWars o Juegos del
-  Hambre) como salas aparte y una tienda con dinero real.
+- **Plan** (lo pidió Omar): más jefes, armas y dimensiones nuevas; más adelante, zona de minijuegos (estilo
+  EggWars o Juegos del Hambre) como salas aparte y una tienda con dinero real.
 - **Grabaciones** (`cliente/public/sonidos/`): golpe, hueso, caída, cuervo, boom, tensión y grillos,
   recortadas de los efectos genéricos del repo privado Marionetas (`sonidos/efectos`). Si no cargan,
   suena la versión sintetizada.

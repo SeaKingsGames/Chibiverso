@@ -5,7 +5,8 @@ import { ESCALA } from './personaje.js';
 
 const ORIGEN = 92 / 110;   // los pies quedan en (60, 92) del dibujo
 // las variantes de los biomas se mueven como su original
-const ANIMACION = { 'lobo-blanco': 'lobo', 'esqueleto-fuego': 'esqueleto', 'gelatina-lava': 'gelatina', 'alacran-mutado': 'alacran' };
+const ANIMACION = { 'lobo-blanco': 'lobo', 'esqueleto-fuego': 'esqueleto', 'gelatina-lava': 'gelatina', 'alacran-mutado': 'alacran',
+  jaguar: 'lobo', cabra: 'lobo', ciervo: 'lobo', serpiente: 'lagartija', mono: 'conejo', troll: 'golem', duende: 'hongo', hada: 'flota', espectro: 'flota', aguila: 'vuela', tucan: 'vuela' };
 
 export class Bicho {
   constructor(escena, id, c) {
@@ -134,7 +135,14 @@ export class Bicho {
       const f = this.t * (this.mov > 0.5 ? 7 : 3.2), s = Math.sin(f), a = 0.05 + 0.07 * this.mov;
       sx = 1 + s * a; sy = 1 - s * a;
       y = -Math.max(0, s) * 5 * this.mov;
-    } else if (this.tipo === 'conejo') {     // saltitos
+    } else if (anim === 'flota') {           // hadas y espectros: flotan y se mecen
+      y = -16 + Math.sin(this.t * 2.6) * 6;
+      giro = Math.sin(this.t * 1.8) * 0.06;
+      sx = 1 + Math.sin(this.t * 5) * 0.03;
+    } else if (anim === 'vuela') {           // águilas y tucanes: planean en lo alto
+      y = -24 + Math.sin(this.t * 3) * 5;
+      giro = Math.sin(this.t * 2.2) * 0.08;
+    } else if (anim === 'conejo') {     // saltitos
       y = -Math.abs(Math.sin(this.t * 9)) * 7 * this.mov;
       sy = 1 + Math.sin(this.t * 2.4) * 0.02;
     } else if (this.tipo === 'hongo') {      // camina meciéndose

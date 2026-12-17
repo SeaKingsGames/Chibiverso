@@ -12,9 +12,16 @@ const DESCRIPCION = {
   botella: 'Llénala en un lago (agua dulce) o en el mar (salada).',
   cloro: 'Vuelve potable el agua de mar.',
   potable: 'Agua de mar + cloro = agua para tomar.',
+  semillas: 'Tócalas en la barra para sembrar trigo donde estás parado (en tierra o pasto).',
   antorcha: 'Colócala para alumbrar (y calentar un poquito). Si llevas en la barra, ves más lejos en lo oscuro.',
   'mesa-pociones': 'Aquí se hacen las pociones con efecto.',
   'pocion-regeneracion': 'Te cura poco a poco durante 40 segundos: tómala antes de pelear con un jefe.',
+  'pocion-vision': 'Durante 2 minutos ves en la oscuridad casi como de día.',
+  'pocion-fuerza': 'Pegas mucho más fuerte durante 1 minuto.',
+  'pocion-piedra': 'Recibes menos de la mitad del daño durante 1 minuto.',
+  linterna: 'Alumbra más que la antorcha. Colócala, o llévala en la barra para ver más lejos.',
+  'cerca-bambu': 'Cerca de bambú de la selva. Puedes poner una tras otra.',
+  chocolate: 'Llena y cura un poco.',
   'antorcha-gel': 'Antorcha hecha con gel, por si no tienes carbón.',
   'pico-hierro': 'Pica más fuerte y dura mucho más.',
   'hacha-hierro': 'Tala más fuerte y dura mucho más.',
@@ -47,6 +54,7 @@ const DESCRIPCION_HORNO = {
   pan: 'Llena bastante.',
   pez: 'Pescado de lago, asado.',
   'pez-mar': 'Pescado de mar, asado.',
+  chocolate: 'Cacao de la selva con miel: llena y cura un poco.',
 };
 
 // Pestañas arriba de una lista de recetas. Marca con un puntito las que tienen algo que ya puedes hacer.
@@ -71,6 +79,7 @@ function pestanas(lista, cats, actual, conAlgo, alElegir) {
   }
 }
 
+const avisoSiembra = {};
 export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alCerrarCofre, alHornear, alSacarHorno, alCerrarHorno, alRefrescarHorno, alMoverInv, alJugadores, alInventario, junto }) {
   const hud = $('#hud');
   const inv = $('#inventario');
@@ -136,6 +145,7 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
     if (abrir) { panel.hidden = true; pintarMochila(); }
   }
   $('#boton-mochila').addEventListener('click', () => alternarMochila());
+  $('#atajo-mochila').addEventListener('click', () => { $('#menu').hidden = true; alternarMochila(); });
   $('#cerrar-mochila').addEventListener('click', () => alternarMochila(false));
   // ---------- cofre ----------
   const panelCofre = $('#cofre');
@@ -236,6 +246,7 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
   $('#cerrar-horno').addEventListener('click', () => alCerrarHorno());
 
   $('#boton-craftear').addEventListener('click', () => alternarCrafteo());
+  $('#atajo-craftear').addEventListener('click', () => { $('#menu').hidden = true; alternarCrafteo(); });
   $('#cerrar-crafteo').addEventListener('click', () => alternarCrafteo(false));
 
   let avisoT;
@@ -286,14 +297,22 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
       if (!panelCofre.hidden) pintarCofre();
       if (!panelHorno.hidden) pintarHorno();
       if (!panelMochila.hidden) pintarMochila();
+      for (const item of ['semillas', 'brote']) {   // la primera vez que traes semillas o brotes, se explica cómo sembrar
+        if (!avisoSiembra[item] && inv.some((c) => c?.item === item)) {
+          avisoSiembra[item] = true;
+          let visto = false;
+          try { visto = localStorage.getItem('chibi-aviso-' + item) === '1'; localStorage.setItem('chibi-aviso-' + item, '1'); } catch { /* sin almacenamiento */ }
+          if (!visto) setTimeout(() => aviso(item === 'semillas' ? '🌱 Toca las semillas en la barra para sembrar trigo donde estás parado' : '🌳 Toca el brote en la barra para plantar un árbol donde estás parado', 4500), 800);
+        }
+      }
       inv.slice(0, CASILLAS_INVENTARIO).forEach((c, i) => {
         const b = casillas[i];
         const k = `<span class="k">${(i + 1) % 10}</span>`;
         if (!c) { b.innerHTML = k; b.disabled = true; b.classList.remove('comible', 'colocable', 'equipable', 'equipado'); b.setAttribute('aria-label', `Casilla ${i + 1} vacía`); return; }
         const def = ITEMS[c.item];
-        b.disabled = !(def.comida || def.coloca || def.herramienta || def.cura || def.efecto || def.llenar || def.vacia || def.salada);
+        b.disabled = !(def.comida || def.coloca || def.planta || def.herramienta || def.cura || def.efecto || def.llenar || def.vacia || def.salada);
         b.classList.toggle('comible', !!(def.comida || def.cura || def.efecto || def.vacia));
-        b.classList.toggle('colocable', !!def.coloca);
+        b.classList.toggle('colocable', !!(def.coloca || def.planta));
         b.classList.toggle('equipable', !!def.herramienta && i !== enMano);
         b.classList.toggle('equipado', i === enMano);
         if (def.usos) {
@@ -303,7 +322,7 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
           b.setAttribute('aria-label', `${def.nombre}: le quedan ${c.usos} usos. ${i === enMano ? 'En la mano, toca para guardar' : 'Toca para equipar'}`);
         } else {
           b.innerHTML = `${k}<img src="/arte/items/${c.item}.svg" alt=""><span class="n">${c.n}</span>`;
-          const accion = def.comida ? 'comer' : def.cura ? 'curarte' : def.vacia || def.efecto ? 'tomar' : def.llenar ? 'llenarla' : def.coloca ? 'colocar' : def.herramienta ? (i === enMano ? 'guardarla' : 'equipar') : '';
+          const accion = def.comida ? 'comer' : def.cura ? 'curarte' : def.vacia || def.efecto ? 'tomar' : def.llenar ? 'llenarla' : def.coloca ? 'colocar' : def.planta ? 'sembrar donde estás' : def.herramienta ? (i === enMano ? 'guardarla' : 'equipar') : '';
           b.setAttribute('aria-label', `${def.nombre}: ${c.n}${accion ? `. Toca para ${accion}` : ''}`);
         }
       });
@@ -315,7 +334,7 @@ export function crearHud({ alUsar, alCraftear, alGuardarCofre, alSacarCofre, alC
     },
     // calor, frío, lava, veneno: lo que te está pasando por el lugar
     efectos(lista) {
-      const NOMBRES = { calor: '🔥 Calor', frio: '❄️ Frío', lava: '🌋 Te quemas', veneno: '☠️ Veneno', regeneracion: '💖 Regeneración' };
+      const NOMBRES = { calor: '🔥 Calor', frio: '❄️ Frío', lava: '🌋 Te quemas', veneno: '☠️ Veneno', regeneracion: '💖 Regeneración', vision: '🌙 Visión nocturna', fuerza: '💪 Fuerza', piedra: '🪨 Piel de piedra', humedo: '💧 Humedad', encanto: '✨ El bosque te cura' };
       const caja = $('#efectos-hud');
       caja.replaceChildren(...lista.map((e) => { const s = document.createElement('span'); s.className = e; s.textContent = NOMBRES[e] ?? e; return s; }));
     },

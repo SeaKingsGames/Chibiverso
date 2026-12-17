@@ -19,6 +19,8 @@ const MATERIAL = {
   zombi: { color: 0x6a1a2a, oscuro: 0x3a2a1a, mancha: true },
   'esqueleto-fuego': { color: 0xffb020, oscuro: 0x5a4646, mancha: false },
   'gelatina-lava': { color: 0xff7a2e, oscuro: 0xc2401a, mancha: true },
+  espectro: { color: 0xd8f6ff, oscuro: 0x9ff2ff, mancha: false },
+  hada: { color: 0xfff0ff, oscuro: 0xffb3e3, mancha: false },
 };
 const NEUTRO = { color: 0xfff8ec, oscuro: 0xffe27a, mancha: false };
 const MAX_MANCHAS = 140;
