@@ -71,15 +71,25 @@ function planOlvidado(mundo, cx, cy, libre) {
 }
 
 // ---------- Aldea: casas, pozo, corral con ganado, huerto y aldeanos ----------
-function planAldea(mundo, cx, cy, libre) {
+// Cada bioma tiene su pueblo: otras casas, otra luz, otro ganado (o ninguno) y, si se puede, huerto.
+const TEMAS = {
+  aldea: { casa: 'casa-aldea', luz: 'farol-calido', cerca: 'cerca', ganado: ['vaca', 'vaca', 'gallina', 'gallina', 'gallina', 'oveja'], huerto: true },
+  'pueblo-desierto': { casa: 'casa-adobe', luz: 'farol-calido', cerca: 'cerca', ganado: ['cabra', 'cabra', 'gallina', 'gallina'], huerto: false, extra: 'jarron' },
+  'aldea-iglu': { casa: 'iglu', luz: 'brasero', cerca: null, ganado: [], huerto: false },
+  'aldea-selva': { casa: 'choza-bambu', luz: 'farol-calido', cerca: 'cerca-bambu', ganado: ['gallina', 'gallina', 'gallina'], huerto: true },
+  'aldea-hongos': { casa: 'casa-hongo', luz: 'farol', cerca: null, ganado: [], huerto: true },
+  'pueblo-minero': { casa: 'casa-piedra', luz: 'farol-calido', cerca: 'cerca', ganado: ['cabra', 'cabra', 'cabra'], huerto: false },
+};
+export const ES_ALDEA = (tipo) => !!TEMAS[tipo];
+function planAldea(mundo, cx, cy, libre, tema = TEMAS.aldea) {
   const c = colocador(libre);
   if (!c.poner('pozo', cx, cy)) return null;
   const puertas = [];
-  for (const [dx, dy] of [[-9, -6], [-2, -8], [5, -6], [-10, 3]]) { const p = c.casa('casa-aldea', cx + dx, cy + dy); if (p) puertas.push(p); }
+  for (const [dx, dy] of [[-9, -6], [-2, -8], [5, -6], [-10, 3]]) { const p = c.casa(tema.casa, cx + dx, cy + dy); if (p) puertas.push(p); }
   if (puertas.length < 3) return null;
   // corral de 8 × 7 con la entrada del lado del pozo: se prueba a la derecha, a la izquierda y abajo
   let corral = null;
-  for (const [ox, oy, lado] of [[6, 1, 'izq'], [6, -6, 'izq'], [-16, 1, 'der'], [-17, -5, 'der'], [4, 9, 'izq'], [-12, 9, 'der']]) {
+  for (const [ox, oy, lado] of tema.cerca ? [[6, 1, 'izq'], [6, -6, 'izq'], [-16, 1, 'der'], [-17, -5, 'der'], [4, 9, 'izq'], [-12, 9, 'der']] : []) {
     const X0 = cx + ox, Y0 = cy + oy, X1 = X0 + 7, Y1 = Y0 + 6;
     const bordes = [];
     for (let x = X0; x <= X1; x++) bordes.push([x, Y0], [x, Y1]);
@@ -92,7 +102,7 @@ function planAldea(mundo, cx, cy, libre) {
     if (encima) continue;
     const prueba = colocador(libre);
     for (const k of c.ocupadas) prueba.ocupadas.add(k);
-    if (bordes.filter(([x, y]) => prueba.poner('cerca', x, y)).length < bordes.length * 0.9) continue;
+    if (bordes.filter(([x, y]) => prueba.poner(tema.cerca, x, y)).length < bordes.length * 0.9) continue;
     let estorbos = 0;   // adentro tiene que haber lugar para los animales
     for (let y = Y0 + 1; y < Y1; y++) for (let x = X0 + 1; x < X1; x++) if (!libre('lapida', x, y, prueba.ocupadas)) estorbos++;
     if (estorbos > 6) continue;
@@ -100,15 +110,16 @@ function planAldea(mundo, cx, cy, libre) {
     break;
   }
   if (corral) {
-    for (const [x, y] of corral.bordes) c.poner('cerca', x, y);
+    for (const [x, y] of corral.bordes) c.poner(tema.cerca, x, y);
     c.poner('heno', corral.X1 - 1, corral.Y0 + 1); c.poner('heno', corral.X1 - 1, corral.Y1 - 1);
   }
-  for (const [dx, dy] of [[-3, -2], [4, -2], [-3, 3], [4, 3]]) c.poner('farol-calido', cx + dx, cy + dy);
+  for (const [dx, dy] of [[-3, -2], [4, -2], [-3, 3], [4, 3]]) c.poner(tema.luz, cx + dx, cy + dy);
   for (const [dx, dy] of [[-6, -3], [8, -4], [-11, 1]]) c.poner('barril', cx + dx, cy + dy);
+  if (tema.extra) for (const [dx, dy] of [[-1, -3], [3, -3], [-5, 5]]) c.poner(tema.extra, cx + dx, cy + dy);
   c.poner('letrero', cx + 2, cy + 7);
   // huerto: surcos de tierra con trigo, abajo a la izquierda
   const huerto = [], cultivos = [];
-  for (let y = cy + 6; y <= cy + 9; y++) {
+  for (let y = cy + 6; y <= (tema.huerto ? cy + 9 : cy + 5); y++) {
     for (let x = cx - 8; x <= cx - 3; x++) {
       const t = mundo.tile(x, y);
       if ((!esPastoso(t) && t !== TERRENO.TIERRA) || mundo.recurso(x, y) || c.ocupadas.has(x + ',' + y) || !libre('lapida', x, y, c.ocupadas)) continue;
@@ -121,7 +132,7 @@ function planAldea(mundo, cx, cy, libre) {
   const habitantes = [{ tipo: 'aldeano', ...plaza, r: 5 }, { tipo: 'aldeano', ...plaza, r: 5 }];
   if (corral) {
     const centro = { x: (corral.X0 + corral.X1 + 1) / 2 * T, y: (corral.Y0 + corral.Y1 + 1) / 2 * T };
-    for (const tipo of ['vaca', 'vaca', 'gallina', 'gallina', 'gallina', 'oveja']) habitantes.push({ tipo, ...centro, r: 2.2 });
+    for (const tipo of tema.ganado) habitantes.push({ tipo, ...centro, r: 2.2 });
   }
   return { centro: { tx: cx, ty: cy }, ...plaza, piezas: c.piezas, camino: caminos(mundo, cx, cy, puertas, c.ocupadas), huerto, cultivos, habitantes, casas: puertas.length, radio: 16 };
 }
@@ -397,8 +408,9 @@ export function mueblesDeAldea(semilla, n) {
   return [{ tipo: 'mesa', lx: x, ly: 2 }, { tipo: 'banca', lx: x + 1 === INTERIOR.puerta ? x - 1 : x + 1, ly: 3 }];
 }
 
-const PLANES = { olvidado: planOlvidado, aldea: planAldea, ruinas: planRuinas, runas: planRunas, castillo: planCastillo, piramide: planPiramide,
+const PLANES = { olvidado: planOlvidado, ruinas: planRuinas, runas: planRunas, castillo: planCastillo, piramide: planPiramide,
   'fortaleza-hielo': planHielo, 'templo-lava': planTemplo, campamento: planCampamento, 'torre-mago': planTorre };
+for (const t of Object.keys(TEMAS)) PLANES[t] = (mundo, cx, cy, libre) => planAldea(mundo, cx, cy, libre, TEMAS[t]);
 
 // Busca dónde poner un sitio. alrededor: lista de centros a probar (en orden). zonaLibre(cx, cy, radio):
 // no hay nada de los jugadores cerca. Devuelve el mejor plan (más casas y menos árboles en medio).
@@ -415,14 +427,14 @@ export function planear(tipo, mundo, alrededor, { libre, libreAgua, zonaLibre, s
     else plan = PLANES[tipo](mundo, cx, cy, libre, semilla + cx * 7 + cy * 13);
     if (!plan) continue;
     // los pueblos y las fortalezas: mejor donde haya menos árboles y rocas en medio
-    const caja = plan.caja ?? (tipo === 'olvidado' || tipo === 'aldea' ? [cx - 11, cy - 10, cx + 14, cy + 9] : null);
+    const caja = plan.caja ?? (tipo === 'olvidado' || TEMAS[tipo] ? [cx - 11, cy - 10, cx + 14, cy + 9] : null);
     let estorbos = 0;
     if (caja) for (let y = caja[1]; y <= caja[3]; y++) for (let x = caja[0]; x <= caja[2]; x++) if (mundo.recurso(x, y)) estorbos++;
     plan.puntos = plan.casas * 100 - estorbos;
     plan.tipo = tipo;
     if (!mejor || plan.puntos > mejor.puntos) mejor = plan;
     if (!caja) break;   // los demás: el primero que quepa
-    if (plan.caja ? estorbos < 6 : estorbos < 25 && plan.casas >= (tipo === 'aldea' ? 4 : 5)) break;
+    if (plan.caja ? estorbos < 6 : estorbos < 25 && plan.casas >= (TEMAS[tipo] ? 4 : 5)) break;
   }
   return mejor;
 }

@@ -13,7 +13,7 @@ const CODIGO_CAMBIADO = 4101;
 import { crearMundo, casillasDe, puertaCasa, puertaCapa, xDeCasaVieja, INICIO_ZONAS, hash2 } from '../../compartido/mundo.js';
 import {
   nuevaIdentidad, verificar, datosDe, mundoPorId, mundosDe, esMiembro, agregarMiembro, crearMundoPrivado, cambiarCodigo, limpiarCodigo, MAX_MUNDOS,
-  creadoresDe, ponerCreador, quitarCreador, quitarDeLista, borrarArchivos,
+  creadoresDe, ponerCreador, quitarCreador, quitarDeLista, borrarArchivos, ponerCompartir,
 } from './guardado.js';
 import {
   TILE, VELOCIDAD, ALCANCE, ALCANCE_RECOGER, ESPERA_GOLPE, CASILLAS_INVENTARIO, CASILLAS_TOTALES, vaEnBarra,
@@ -24,6 +24,7 @@ import {
 } from '../../compartido/reglas.js';
 
 const CODIGO_BORRADO = 4102;    // el dueño borró el mundo
+const ALDEA_INICIAL = '-999999,-999999';   // marca en la tabla de regiones: ya se fundó (o se intentó) la aldea del inicio
 
 // Mundos con la sala abierta (para cerrarla si el dueño lo borra).
 const salasAbiertas = new Map();
@@ -94,6 +95,9 @@ export class SalaMundo extends Room {
     this.maxClients = 12;
     this.creadores = new Map(creadoresDe(this.registro.id));   // quién más usa el modo creativo: id -> nombre
     this.datos = datosDe(this.registro.id);
+    // cofres, hornos y botín de todos (lo normal) o cada quien lo suyo: el dueño lo cambia en Mundos
+    this.compartir = this.registro.compartir !== 0;
+    this.botines = new Map(this.datos.cargarBotines());   // cofres de cueva y barco ya abiertos: id -> { x, y, items }
     this.mundo = crearMundo(semilla, { biomas: true });
     this.setState(new EstadoMundo());
     this.state.semilla = semilla;
@@ -169,6 +173,7 @@ export class SalaMundo extends Room {
     this.onMessage('misMundos', (client) => this.enviarMundos(client));
     this.onMessage('crearMundo', (client, m) => this.alCrearMundo(client, m));
     this.onMessage('nuevoCodigo', (client) => this.alNuevoCodigo(client));
+    this.onMessage('opcionMundo', (client, m) => this.alOpcionMundo(client, m));
     this.onMessage('crearPunto', (client, m) => this.alCrearPunto(client, m));
     this.onMessage('borrarPunto', (client, m) => this.alBorrarPunto(client, m));
     this.onMessage('beber', (client) => this.alBeber(client));
@@ -281,6 +286,7 @@ export class SalaMundo extends Room {
     this.enviarCreativo(client);
     this.avisarAlDueno();
     client.send('misiones', { hechas: [...p.misiones] });
+    client.send('opcionesMundo', { compartir: this.compartir });
     if (this.mundo.enProfundo(j.x, j.y) && p.mision === 0) p.mision = 1;
     this.actualizarMision(client, true);
     if (!g) this.guardarJugador(client.sessionId);
@@ -562,8 +568,8 @@ export class SalaMundo extends Room {
   fogataCerca(x, y) {
     const r = CALOR_FOGATA * TILE;
     for (const e of this.estructuras.values()) {   // la fogata calienta; una antorcha puesta, de cerquita
-      if (e.tipo !== 'fogata' && e.tipo !== 'antorcha') continue;
-      if (Math.hypot((e.tx + 0.5) * TILE - x, (e.ty + 0.5) * TILE - y) <= (e.tipo === 'fogata' ? r : 2 * TILE)) return true;
+      if (e.tipo !== 'fogata' && e.tipo !== 'antorcha' && e.tipo !== 'brasero') continue;
+      if (Math.hypot((e.tx + 0.5) * TILE - x, (e.ty + 0.5) * TILE - y) <= (e.tipo === 'antorcha' ? 2 * TILE : r)) return true;
     }
     return false;
   }
@@ -615,7 +621,7 @@ export class SalaMundo extends Room {
     const { tipo, centro } = plan;
     const h = hash2(semilla + 410, centro.tx, centro.ty);
     // nombre al azar de su lista, sin repetir uno que ya exista (mientras queden)
-    const lista = tipo === 'aldea' ? NOMBRES_ALDEA.map((n) => `Aldea ${n}`) : tipo === 'muelle' ? NOMBRES_PUERTO : null;
+    const lista = tipo === 'aldea' ? NOMBRES_ALDEA.map((n) => `Aldea ${n}`) : tipo === 'muelle' ? NOMBRES_PUERTO : SITIOS[tipo].nombres ?? null;
     let nombre = SITIOS[tipo].nombre;
     if (lista) {
       const usados = new Set(this.sitios.map((q) => q.nombre)), k0 = Math.floor(h * lista.length);
@@ -665,6 +671,11 @@ export class SalaMundo extends Room {
   revisarRegiones() {
     if (!this.mundo.infinito) return;
     this.revisarVisitas();
+    if (!this.regiones.has(ALDEA_INICIAL)) {   // un pueblo cerca del inicio: una vez por mundo (también en los que ya existían)
+      this.regiones.add(ALDEA_INICIAL);
+      this.datos.marcarRegion(...ALDEA_INICIAL.split(',').map(Number));
+      this.aldeaInicial();
+    }
     const R = INFINITO.region, vistas = new Set();
     this.state.jugadores.forEach((j) => {
       if (!this.mundo.enMapa(j.x, j.y)) return;
@@ -686,10 +697,22 @@ export class SalaMundo extends Room {
     }
   }
 
+  // Una aldea a 50–85 casillas del inicio (en la pradera de en medio), donde quepa sin tocar lo de nadie.
+  aldeaInicial() {
+    const { spawn } = this.mundo, sem = this.state.semilla, centros = [];
+    for (let k = 0; k < 60; k++) {
+      const a = hash2(sem + 77, k, 0) * Math.PI * 2, r = 50 + hash2(sem + 78, k, 0) * 35;
+      centros.push([Math.round(spawn.tx + Math.cos(a) * r), Math.round(spawn.ty + Math.sin(a) * r)]);
+    }
+    const plan = planear('aldea', this.mundo, centros, this.reglasDeSitio(sem));
+    if (plan) this.fundarSitio(plan, sem);
+  }
+
   // ---------- trueques con aldeanos y pescadores ----------
   // Cada aldeano ofrece 3 trueques de su lista; cambian cada hora.
   ofertasDe(b) {
-    const lista = TRUEQUES[CRIATURAS[b.tipo].aldeano] ?? [];
+    const tema = SITIOS[this.sitios.find((q) => q.id === b.sitio)?.tipo]?.trueques;   // los pueblos de cada bioma truecan sus cosas
+    const lista = TRUEQUES[tema ?? CRIATURAS[b.tipo].aldeano] ?? [];
     let h = 0;
     for (const ch of `${b.sitio}:${b.slot}`) h = (h * 31 + ch.charCodeAt(0)) | 0;
     const hora = Math.floor(Date.now() / 3600000);
@@ -1179,7 +1202,7 @@ export class SalaMundo extends Room {
     const lista = mundosDe(p.id).map((w) => ({ id: w.id, nombre: w.nombre, dueno: w.dueno_nombre, tuyo: w.dueno_id === p.id }));
     client.send('misMundos', {
       lista, max: MAX_MUNDOS,
-      actual: r ? { id: r.id, nombre: r.nombre, codigo: r.codigo, dueno: r.dueno_nombre, tuyo: r.dueno_id === p.id } : null,
+      actual: r ? { id: r.id, nombre: r.nombre, codigo: r.codigo, dueno: r.dueno_nombre, tuyo: r.dueno_id === p.id, compartir: this.compartir } : null,
     });
   }
 
@@ -1206,6 +1229,17 @@ export class SalaMundo extends Room {
       if (o && o.id !== r.dueno_id) c.leave(CODIGO_CAMBIADO);
     }
     this.enviarMundos(client);
+  }
+
+  // Opción del mundo (solo el dueño): cofres, hornos y botín compartidos o cada quien lo suyo.
+  alOpcionMundo(client, m) {
+    const p = this.privado.get(client.sessionId);
+    if (!p || p.id !== this.registro.dueno_id || typeof m?.compartir !== 'boolean' || m.compartir === this.compartir) return;
+    this.compartir = m.compartir;
+    ponerCompartir(this.registro.id, m.compartir);
+    this.broadcast('opcionesMundo', { compartir: this.compartir });
+    this.broadcast('aviso', { texto: m.compartir ? 'Ahora los cofres, hornos y tesoros son de todos' : 'Ahora cada quien usa sus cofres y hornos, y cada quien saca su propio botín' });
+    for (const c of this.clients) this.enviarMundos(c);
   }
 
   // ---------- modo creativo ----------
@@ -1439,7 +1473,7 @@ export class SalaMundo extends Room {
         if (m && !p.misiones.has(m.id)) this.cumplir(sid, m.id);
       }
       for (const s of this.sitios) {
-        const m = visitas.find((q) => q.sitio === s.tipo);
+        const m = visitas.find((q) => q.sitio === s.tipo || (q.sitio === 'aldea' && SITIOS[s.tipo]?.trueques));   // cualquier pueblo con aldeanos cuenta
         if (m && !p.misiones.has(m.id) && Math.hypot(s.x - j.x, s.y - j.y) < s.radio * TILE) this.cumplir(sid, m.id);
       }
     });
@@ -1748,7 +1782,7 @@ export class SalaMundo extends Room {
   alAbrirHorno(client, m) {
     const h = this.hornoCerca(client, m?.id);
     if (!h) return;
-    if (h.e.duenoId !== h.p.id) return client.send('aviso', { texto: `Este horno es de ${h.e.duenoNombre}` });
+    if (!this.compartir && h.e.duenoId !== h.p.id) return client.send('aviso', { texto: `Este horno es de ${h.e.duenoNombre}` });
     h.p.horno = h.e.id;
     client.send('horno', this.estadoHorno(h.e));
   }
@@ -1804,20 +1838,32 @@ export class SalaMundo extends Room {
     const delPueblo = e && ESTRUCTURAS[e.tipo].tesoro ? { id: e.id, x: (e.tx + 0.5) * TILE, y: (e.ty + 0.8) * TILE } : null;
     const cofre = delPueblo ?? lista.find((c) => c.id === m.id);
     if (!cofre || Math.hypot(j.x - cofre.x, j.y - cofre.y) > ALCANCE + 20) return;
-    if (p.saqueados.has(cofre.id)) return client.send('aviso', { texto: 'Ya vaciaste este cofre' });
     const deFortaleza = delPueblo && FORTALEZAS.botin[e.datos?.botin];
     if (deFortaleza) {   // el tesoro de una fortaleza se abre cuando ya no está su jefe
       const jefe = [...this.fauna.bichos.values()].find((b) => CRIATURAS[b.tipo].jefe && b.sitio && Math.hypot(b.x - cofre.x, b.y - cofre.y) < 30 * TILE
         && this.sitios.find((q) => q.id === b.sitio)?.tipo === e.datos.botin);
       if (jefe) return client.send('aviso', { texto: `${CRIATURAS[jefe.tipo].nombre} protege este tesoro` });
     }
-    const items = [];
     const mazmorra = !delPueblo && cv && this.mundo.cueva(cv.i).mazmorra;
     const botin = deFortaleza ? deFortaleza : delPueblo ? (e.datos?.botin === 'ruinas' ? RUINAS.botin : PUEBLO.botin) : mazmorra ? MAZMORRA.botin
       : zb ? BARCOS.botin : zp ? [...CUEVAS.botin, ['oro', 1, 3, 0.7], ['lingote-oro', 1, 1, 0.3]] : CUEVAS.botin;
-    for (const [item, min, max, prob] of botin) {
-      if (Math.random() < prob) items.push([item, min + Math.floor(Math.random() * (max - min + 1))]);
+    const tirar = () => botin.filter(([, , , prob]) => Math.random() < prob).map(([item, min, max]) => [item, min + Math.floor(Math.random() * (max - min + 1))]);
+    if (this.compartir) {
+      // botín compartido: el cofre se llena una sola vez y todos sacan (y guardan) de ahí, como un cofre normal
+      let guardado = delPueblo ? e.datos.items : this.botines.get(cofre.id)?.items;
+      if (!guardado) {
+        guardado = Array(ESTRUCTURAS.cofre.casillas).fill(null);
+        for (const [item, n] of tirar()) this.agregar(guardado, item, n);
+        if (delPueblo) { e.datos.items = guardado; this.datos.guardarEstructura(e); }
+        else { const b = { x: cofre.x, y: cofre.y, items: guardado }; this.botines.set(cofre.id, b); this.datos.guardarBotin(cofre.id, b); }
+      }
+      p.cofre = cofre.id;
+      client.send('cofre', { id: cofre.id, items: guardado, botin: true });
+      if (mazmorra) this.cumplir(client.sessionId, 'mazmorra');
+      return;
     }
+    if (p.saqueados.has(cofre.id)) return client.send('aviso', { texto: 'Ya vaciaste este cofre' });
+    const items = tirar();
     for (const [item, n] of items) {
       const sobra = this.agregar(p.inv, item, n);
       if (sobra) this.soltar(item, sobra, j.x, j.y + 8);
@@ -1835,7 +1881,7 @@ export class SalaMundo extends Room {
     if (!j || !p || !e || (e.tipo !== 'cofre' && !(e.tipo === 'cofre-premio' && p.creativo))) return;
     const c = this.centroCofre(e);
     if (Math.hypot(j.x - c.x, j.y - c.y) > ALCANCE + 20) return;
-    if (e.duenoId !== p.id && e.tipo === 'cofre') return client.send('aviso', { texto: `Este cofre es de ${e.duenoNombre}` });
+    if (!this.compartir && e.duenoId !== p.id && e.tipo === 'cofre') return client.send('aviso', { texto: `Este cofre es de ${e.duenoNombre}` });
     p.cofre = e.id;
     client.send('cofre', { id: e.id, items: e.datos.items });
     if (e.tipo === 'cofre-premio') client.send('aviso', { texto: 'Lo que pongas aquí se lo lleva cada jugador (una copia, una vez)' });
@@ -1844,11 +1890,14 @@ export class SalaMundo extends Room {
   // Pasa una pila completa entre el inventario y el cofre abierto.
   alMoverCofre(client, m, guardarEnCofre) {
     const j = this.state.jugadores.get(client.sessionId), p = this.privado.get(client.sessionId);
-    const e = p && this.estructuras.get(p.cofre);
-    if (!j || !e || !Number.isInteger(m?.casilla)) return;
-    const c0 = this.centroCofre(e);
+    if (!j || !p || !Number.isInteger(m?.casilla)) return;
+    // el cofre abierto: uno puesto (o el tesoro de un pueblo) o uno de botín de cueva o barco
+    const e = this.estructuras.get(p.cofre), b = !e && this.botines.get(p.cofre);
+    const caja = e?.datos?.items ?? b?.items;
+    if (!caja) return;
+    const c0 = e ? this.centroCofre(e) : b;
     if (Math.hypot(j.x - c0.x, j.y - c0.y) > ALCANCE + 40) { p.cofre = null; return client.send('cofreCerrado'); }
-    const desde = guardarEnCofre ? p.inv : e.datos.items, hacia = guardarEnCofre ? e.datos.items : p.inv;
+    const desde = guardarEnCofre ? p.inv : caja, hacia = guardarEnCofre ? caja : p.inv;
     const c = desde[m.casilla];
     if (!c) return;
     if (guardarEnCofre && m.casilla === p.equipado) p.equipado = -1;
@@ -1861,9 +1910,9 @@ export class SalaMundo extends Room {
       if (sobra === c.n) return client.send('aviso', { texto: 'No hay espacio' });
       if (sobra) c.n = sobra; else desde[m.casilla] = null;
     }
-    this.datos.guardarEstructura(e);
+    if (e) this.datos.guardarEstructura(e); else this.datos.guardarBotin(p.cofre, b);
     this.enviarInventario(client);
-    client.send('cofre', { id: e.id, items: e.datos.items });
+    for (const c of this.clients) if (this.privado.get(c.sessionId)?.cofre === p.cofre) c.send('cofre', { id: p.cofre, items: caja });   // quien lo tenga abierto ve lo mismo
   }
 
   tick(dt) {
@@ -1915,9 +1964,9 @@ export class SalaMundo extends Room {
         const c = e && this.centroCofre(e);
         if (!c || Math.hypot(j.x - c.x, j.y - c.y) > ALCANCE + 40) { p.horno = null; this.clients.getById(sid)?.send('hornoCerrado'); }
       }
-      if (p.cofre) {
+      if (p.cofre) {   // un cofre puesto, el tesoro de un pueblo o uno de botín de cueva o barco
         const e = this.estructuras.get(p.cofre);
-        const c = e && this.centroCofre(e);
+        const c = e ? this.centroCofre(e) : this.botines.get(p.cofre);
         if (!c || Math.hypot(j.x - c.x, j.y - c.y) > ALCANCE + 40) { p.cofre = null; this.clients.getById(sid)?.send('cofreCerrado'); }
       }
 

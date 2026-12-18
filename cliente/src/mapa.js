@@ -6,7 +6,8 @@ import { TILE, TERRENO, COLORES_PUNTO } from '../../compartido/reglas.js';
 const $ = (s) => document.querySelector(s);
 const ESCALA = 3;   // px del lienzo por casilla
 // Color de cada sitio en los mapas.
-export const COLOR_SITIO = { aldea: '#6fbf5f', muelle: '#3f8fd8', ruinas: '#a3a8b0', runas: '#c58cff', olvidado: '#7d6f86' };
+export const COLOR_SITIO = { aldea: '#6fbf5f', muelle: '#3f8fd8', ruinas: '#a3a8b0', runas: '#c58cff', olvidado: '#7d6f86',
+  'pueblo-desierto': '#e8b07a', 'aldea-iglu': '#bfe6ff', 'aldea-selva': '#3f9a45', 'aldea-hongos': '#a796e6', 'pueblo-minero': '#8e877d' };
 export function estrella(ctx, x, y, r, color) {
   ctx.beginPath();
   for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5, rr = k % 2 ? r * 0.48 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }

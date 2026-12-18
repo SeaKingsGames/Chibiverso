@@ -145,6 +145,16 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
         avisar('Código copiado');
       }));
       caja.append(ayuda, codigo, fila);
+      if (!inicio) {   // opción del mundo: cofres, hornos y tesoros compartidos o cada quien lo suyo
+        const op = document.createElement('p');
+        op.className = 'cofre-ayuda';
+        op.textContent = a.compartir === false
+          ? 'Cofres y hornos: cada quien usa los suyos, y cada quien saca su propio botín de los tesoros.'
+          : 'Cofres y hornos: todos pueden usarlos, y los tesoros se comparten (lo que uno saca ya no está para los demás).';
+        caja.append(op);
+        if (a.tuyo) caja.append(boton(a.compartir === false ? 'Compartir cofres y hornos' : 'Que cada quien use los suyos', 'boton-claro',
+          () => alEnviar('opcionMundo', { compartir: a.compartir === false })));
+      }
       if (a.tuyo && !inicio) {
         const nota = document.createElement('p');
         nota.className = 'cofre-ayuda';

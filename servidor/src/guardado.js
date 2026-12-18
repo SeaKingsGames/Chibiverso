@@ -76,6 +76,10 @@ function abrirBase(archivo) {
     CREATE TABLE IF NOT EXISTS regiones (
       rx INTEGER NOT NULL, ry INTEGER NOT NULL, PRIMARY KEY (rx, ry)
     );
+    -- cofres de botín compartidos (cuevas, barcos hundidos): lo que les queda adentro
+    CREATE TABLE IF NOT EXISTS botines (
+      id TEXT PRIMARY KEY, datos TEXT NOT NULL
+    );
   `);
   return db;
 }
@@ -109,6 +113,8 @@ function almacen(db) {
   const escribirSitio = db.prepare('INSERT OR REPLACE INTO sitios (id, tipo, nombre, x, y, datos) VALUES (?, ?, ?, ?, ?, ?)');
   const todasRegiones = db.prepare('SELECT rx, ry FROM regiones');
   const escribirRegion = db.prepare('INSERT OR IGNORE INTO regiones (rx, ry) VALUES (?, ?)');
+  const todosBotines = db.prepare('SELECT id, datos FROM botines');
+  const escribirBotin = db.prepare('INSERT OR REPLACE INTO botines (id, datos) VALUES (?, ?)');
 
   return {
     cargar(id) {
@@ -145,6 +151,12 @@ function almacen(db) {
     guardarSitio({ id, tipo, nombre, x, y, ...datos }) { escribirSitio.run(id, tipo, nombre, x, y, JSON.stringify(datos)); },
     cargarRegiones() { return todasRegiones.all().map((f) => f.rx + ',' + f.ry); },
     marcarRegion(rx, ry) { escribirRegion.run(rx, ry); },
+    cargarBotines() {
+      const lista = [];
+      for (const f of todosBotines.all()) { try { lista.push([f.id, JSON.parse(f.datos)]); } catch { /* dañado: se ignora */ } }
+      return lista;
+    },
+    guardarBotin(id, b) { escribirBotin.run(id, JSON.stringify(b)); },
   };
 }
 
@@ -196,6 +208,12 @@ dbGlobal.exec(`
     PRIMARY KEY (mundo, jugador)
   );
 `);
+// opción de cada mundo: cofres y hornos de todos (1, lo normal) o cada quien los suyos (0)
+if (!dbGlobal.prepare('PRAGMA table_info(mundos)').all().some((c) => c.name === 'compartir')) {
+  dbGlobal.exec('ALTER TABLE mundos ADD COLUMN compartir INTEGER NOT NULL DEFAULT 1');
+}
+const ponerCompartirSql = dbGlobal.prepare('UPDATE mundos SET compartir = ? WHERE id = ?');
+export function ponerCompartir(mundoId, si) { ponerCompartirSql.run(si ? 1 : 0, mundoId); }
 export const MAX_MUNDOS = 3;
 // sin letras que se confunden (O/0, I/1)
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

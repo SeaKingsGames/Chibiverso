@@ -1867,9 +1867,62 @@ def biomas_nuevos():
     write("items/cerca-bambu.svg", leer("items/cerca.svg").replace("#c98a4b", "#b8d860").replace("#a8693a", "#9ccc4a"))
 
 
+def casas_de_bioma():
+    """Casas de los pueblos de cada bioma: adobe, iglú, choza de bambú, casa hongo y casa de piedra."""
+    sombra = f'<ellipse cx="60" cy="135" rx="58" ry="6" fill="#000" opacity=".15"/>'
+    puerta = lambda c="#7a4a25": pa("M48,134 L48,104 Q60,94 72,104 L72,134 Z", c, 4) + ci(67, 120, 2.6, "#f2c14e", 2)
+    ventana = lambda x, y=80, vid="#bfe6ff": (f'<rect x="{x}" y="{y}" width="20" height="18" rx="3" fill="{vid}" stroke="{OL}" stroke-width="4"/>'
+                                         f'<path d="M{x + 10},{y} L{x + 10},{y + 18} M{x},{y + 9} L{x + 20},{y + 9}" stroke="{OL}" stroke-width="3"/>')
+    # adobe: techo plano con vigas, toldo rayado y jarrones
+    vigas = "".join(f'<rect x="{x}" y="56" width="7" height="6" rx="1.5" fill="#8b5a34" stroke="{OL}" stroke-width="2.5"/>' for x in (4, 30, 56, 82, 109))
+    toldo = pa("M40,96 L80,96 L86,106 L34,106 Z", "#3f8fd8", 3.5) + "".join(f'<path d="M{x},96 L{x - 3},106" stroke="#fff" stroke-width="4"/>' for x in (50, 62, 74))
+    adobe = (sombra + f'<rect x="12" y="52" width="96" height="82" rx="9" fill="#e8b07a" stroke="{OL}" stroke-width="5"/>' +
+             f'<rect x="8" y="44" width="104" height="14" rx="4" fill="#d9985c" stroke="{OL}" stroke-width="4.5"/>' + vigas +
+             f'<path d="M20,70 Q28,66 34,72 M88,118 Q96,114 100,120" stroke="#d39a62" stroke-width="2.5" fill="none"/>' +
+             pa("M20,80 L20,98 L40,98 L40,80 Q30,72 20,80 Z", "#5a3a2a", 4) + pa("M80,80 L80,98 L100,98 L100,80 Q90,72 80,80 Z", "#5a3a2a", 4) +
+             puerta() + toldo + el(26, 128, 7, 8, "#c96a3a", 3) + el(96, 128, 6, 7, "#c96a3a", 3))
+    write("objetos/casa-adobe.svg", wrap(VCASA, adobe))
+    # iglú: domo de bloques de hielo con túnel de entrada
+    filas = "".join(f'<path d="{d}" stroke="#bcd6e6" stroke-width="2.5" fill="none"/>' for d in (
+        "M14,112 Q60,104 106,112", "M20,90 Q60,82 100,90", "M32,68 Q60,61 88,68", "M46,50 Q60,46 74,50"))
+    juntas = "".join(f'<path d="M{x},{y0} L{x},{y1}" stroke="#bcd6e6" stroke-width="2.5"/>' for x, y0, y1 in (
+        (30, 112, 132), (90, 112, 132), (40, 90, 110), (80, 90, 110), (60, 68, 88), (46, 68, 88), (74, 68, 88), (60, 48, 66)))
+    iglu = (sombra + pa("M8,134 C8,62 32,34 60,34 C88,34 112,62 112,134 Z", "#eef6fb") + filas + juntas +
+            '<path d="M24,96 C26,66 42,46 60,42" stroke="#fff" stroke-width="5" fill="none" opacity=".8"/>' +
+            pa("M38,134 L38,110 C38,94 82,94 82,110 L82,134 Z", "#e2eef6", 4.5) + pa("M48,134 L48,114 C48,104 72,104 72,114 L72,134 Z", "#3a5a7a", 3.5) +
+            ci(60, 120, 3, "#ffc23a", 0, 'opacity=".9"') + ci(60, 120, 7, "#ffc23a", 0, 'opacity=".3"'))
+    write("objetos/iglu.svg", wrap(VCASA, iglu))
+    # choza de bambú: paredes de cañas y techo de paja con flecos
+    canas = "".join(f'<path d="M{x},68 L{x},132" stroke="#9ccc4a" stroke-width="2.5"/>' for x in range(24, 100, 8))
+    nudos = "".join(f'<path d="M14,{y} L106,{y}" stroke="#86b33c" stroke-width="2"/>' for y in (84, 104, 122))
+    flecos = "".join(f'<path d="M{x},72 L{x + 4},82 L{x + 8},72" stroke="{OL}" stroke-width="3" fill="#e0c070"/>' for x in range(4, 112, 10))
+    choza = (sombra + f'<rect x="14" y="66" width="92" height="68" rx="5" fill="#c8dc7a" stroke="{OL}" stroke-width="5"/>' + canas + nudos +
+             ventana(22, 84, "#ffe9a8") + ventana(78, 84, "#ffe9a8") + pa("M48,134 L48,102 L72,102 L72,134 Z", "#8b5a34", 4) +
+             f'<path d="M48,102 Q56,116 60,134 M72,102 Q64,116 60,134" stroke="#6a3f22" stroke-width="2.5" fill="none"/>' +
+             pa("M0,74 L60,12 L120,74 Q60,84 0,74 Z", "#e0c070", 5) + flecos +
+             "".join(f'<path d="M{60 - w},{y} L{60 + w},{y}" stroke="#c9a14a" stroke-width="2.5"/>' for y, w in ((34, 20), (48, 34), (62, 48))) +
+             line_ol("M60,12 L60,4", "#8b5a34", 3))
+    write("objetos/choza-bambu.svg", wrap(VCASA, choza))
+    # casa hongo: tallo de crema, sombrero lila con lunares que brillan
+    hongo = (sombra + pa("M20,134 C22,108 22,90 28,74 L92,74 C98,90 98,108 100,134 Z", "#f6ecdc") +
+             '<path d="M30,96 Q40,92 46,98 M78,118 Q86,114 92,120" stroke="#e2d2b4" stroke-width="2.5" fill="none"/>' +
+             ci(36, 100, 9, "#ffe9a8", 4) + ci(84, 100, 9, "#ffe9a8", 4) + f'<path d="M36,91 L36,109 M27,100 L45,100 M84,91 L84,109 M75,100 L93,100" stroke="{OL}" stroke-width="2.5"/>' +
+             pa("M46,134 L46,112 Q60,98 74,112 L74,134 Z", "#8b5a34", 4) + ci(69, 123, 2.4, "#f2c14e", 2) +
+             pa("M0,80 C0,38 28,10 60,10 C92,10 120,38 120,80 C98,92 22,92 0,80 Z", "#8f6fe0", 5) +
+             "".join(ci(x, y, r, "#e9fff6", 3) for x, y, r in ((30, 46, 9), (62, 28, 8), (92, 50, 10), (50, 64, 6), (100, 72, 5), (14, 70, 5))) +
+             '<path d="M14,58 C18,38 34,22 50,17" stroke="#b9a6f2" stroke-width="4" fill="none"/>' + sparkle(108, 22, 6, "#fff3b0"))
+    write("objetos/casa-hongo.svg", wrap(VCASA, hongo))
+    # casa de piedra: muros de bloques y techo de pizarra
+    piedra = (dibujo_casa().replace("#c98a4b", "#b3ada3").replace('stroke="#a8693a" stroke-width="2.5"', 'stroke="#8e877d" stroke-width="2.5"')
+              .replace("#e2563f", "#5b6478").replace("#b83c2b", "#434a5c").replace("#7a4a25", "#6a4a2a"))
+    bloques = "".join(f'<path d="M{x},{y} L{x},{y + 12}" stroke="#8e877d" stroke-width="2.5"/>' for x, y in (
+        (44, 76), (74, 76), (30, 88), (90, 88), (44, 100), (24, 112), (96, 112), (40, 124), (80, 124)))
+    write("objetos/casa-piedra.svg", wrap(VCASA, piedra + bloques))
+
+
 if __name__ == "__main__":
     pieces = [guerrero(), sanadora(), mago(), arquero(), cientifica(), arbol()]
-    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); construccion_y_profundidades(); sapo_y_pluma(); pueblo_y_amenazas(); biomas(); sitios(); creativo(); fortalezas(); pociones_y_antorchas(); biomas_nuevos(); icono_app(pieces[0])
+    objetos(); items(); items_combate(); criaturas(); iconos(); construcciones(); minerales_y_cuevas(); granja_y_pesca(); animales_y_mar(); construccion_y_profundidades(); sapo_y_pluma(); pueblo_y_amenazas(); biomas(); sitios(); creativo(); fortalezas(); pociones_y_antorchas(); biomas_nuevos(); casas_de_bioma(); icono_app(pieces[0])
     # hoja de prueba con todo junto (no se publica)
     inner = ""
     for i, p in enumerate(pieces):

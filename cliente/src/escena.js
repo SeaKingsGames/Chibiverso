@@ -34,7 +34,7 @@ const ORIGEN_ESTRUCTURA = {   // base de cada dibujo
   casa: 136 / 140, cofre: 60 / 64, horno: 60 / 64, cama: 124 / 128,
   'muro-madera': 52 / 56, 'muro-piedra': 52 / 56, cerca: 52 / 56, camino: 1, maceta: 60 / 64, mesa: 60 / 64, banca: 60 / 64, fogata: 60 / 64,
   'casa-vieja': 136 / 140, pozo: 122 / 128, 'cerca-rota': 52 / 56, lapida: 60 / 64, farol: 76 / 80, letrero: 60 / 64, 'cofre-olvidado': 60 / 64,
-  'casa-aldea': 136 / 140, 'casa-palafito': 156 / 160, muelle: 1, barril: 60 / 64, 'red-pesca': 60 / 64, heno: 60 / 64, 'altar-runa': 60 / 64,
+  'casa-aldea': 136 / 140, 'casa-adobe': 136 / 140, iglu: 136 / 140, 'choza-bambu': 136 / 140, 'casa-hongo': 136 / 140, 'casa-piedra': 136 / 140, 'casa-palafito': 156 / 160, muelle: 1, barril: 60 / 64, 'red-pesca': 60 / 64, heno: 60 / 64, 'altar-runa': 60 / 64,
   'farol-calido': 76 / 80, columna: 76 / 80, 'piedra-runa': 76 / 80, 'muro-ruina': 52 / 56,
   generador: 60 / 64, 'cofre-premio': 60 / 64, cartel: 60 / 64, guia: 92 / 110,
   'muro-castillo': 52 / 56, 'muro-hielo': 52 / 56, empalizada: 52 / 56, 'torre-castillo': 76 / 80, 'torre-hielo': 76 / 80, estandarte: 76 / 80, obelisco: 76 / 80,
@@ -77,6 +77,7 @@ export class Juego extends Phaser.Scene {
     this.controles = datos.controles;
     this.dpr = datos.dpr;
     this.saqueados = datos.saqueados ?? new Set();   // cofres de cueva que ya vaciaste
+    this.compartir = true;   // opción del mundo: cofres, hornos y botín de todos
     this.mapa = datos.mapa;
     this.sitios = datos.sitios ?? [];   // se actualiza solo (main.js lo llena)
     this.trueque = datos.trueque;
@@ -136,7 +137,7 @@ export class Juego extends Phaser.Scene {
     for (const o of ['veta-oro', 'veta-cristal']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 180, height: 165 });
     this.load.svg('altar', '/arte/objetos/altar.svg', { width: 192, height: 192 });
     // sitios: aldea, pueblo del mar, ruinas, runas y mazmorras
-    this.load.svg('casa-aldea', '/arte/objetos/casa-aldea.svg', { width: 288, height: 336 });
+    for (const o of ['casa-aldea', 'casa-adobe', 'iglu', 'choza-bambu', 'casa-hongo', 'casa-piedra']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 288, height: 336 });
     this.load.svg('casa-palafito', '/arte/objetos/casa-palafito.svg', { width: 288, height: 384 });
     for (const o of ['muelle', 'muelle-borde']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 96 });
     for (const o of ['barril', 'red-pesca', 'heno', 'altar-runa']) this.load.svg(o, `/arte/objetos/${o}.svg`, { width: 96, height: 96 });
@@ -392,7 +393,12 @@ export class Juego extends Phaser.Scene {
       if (s) this.destelloRuna((s.tx + 0.5) * TILE, (s.ty + 0.5) * TILE);
       if (quien === sala.sessionId) { this.sonido?.efecto('invocar'); this.hud.aviso('Las runas brillan · Te llenas de energía'); }
     });
-    sala.onMessage('cofre', ({ items }) => { if (!this.hud.cofreAbierto) this.sonido?.efecto('abrir'); this.hud.mostrarCofre(items); });
+    sala.onMessage('cofre', ({ id, items, botin }) => {
+      if (!this.hud.cofreAbierto) this.sonido?.efecto(botin ? 'tesoro' : 'abrir');
+      if (botin) this.marcarAbierto(id);   // cofre de botín compartido: se abre como un cofre normal
+      this.hud.mostrarCofre(items);
+    });
+    sala.onMessage('opcionesMundo', ({ compartir }) => { this.compartir = compartir; });
     sala.onMessage('cofreCerrado', () => this.hud.ocultarCofre());
     sala.onMessage('horno', (estado) => { if (!this.hud.hornoAbierto) this.sonido?.efecto('abrir'); this.hud.mostrarHorno(estado); });
     sala.onMessage('hornoCerrado', () => this.hud.ocultarHorno());
@@ -410,11 +416,7 @@ export class Juego extends Phaser.Scene {
       }
     });
     sala.onMessage('botin', ({ id, items }) => {
-      this.saqueados.add(id);
-      this.cuevaVista?.cofres.get(id)?.setTexture('cofre-viejo-abierto');
-      const st = this.estructuras.get(id);
-      if (st?.tipo === 'cofre-pirata') st.img.setAlpha(0.6);
-      else st?.img.setTexture(st.tipo === 'cofre-premio' ? 'cofre-premio-abierto' : 'cofre-viejo-abierto');
+      this.marcarAbierto(id);
       const texto = items.length ? items.map(([it, n]) => `${n} ${ITEMS[it].nombre.toLowerCase()}`).join(', ') : 'nada… alguien llegó antes';
       this.hud.aviso(`Encontraste: ${texto}`, 4200);
       this.sonido?.efecto('tesoro');
@@ -1582,6 +1584,15 @@ export class Juego extends Phaser.Scene {
   }
 
   // ---------- recursos ----------
+  // Un cofre de botín ya abierto: se dibuja abierto.
+  marcarAbierto(id) {
+    this.saqueados.add(id);
+    this.cuevaVista?.cofres.get(id)?.setTexture('cofre-viejo-abierto');
+    const st = this.estructuras.get(id);
+    if (st?.tipo === 'cofre-pirata') st.img.setAlpha(0.6);
+    else st?.img.setTexture(st.tipo === 'cofre-premio' ? 'cofre-premio-abierto' : 'cofre-viejo-abierto');
+  }
+
   crearRecurso(rec) {
     const arbol = ARBOLES.has(rec.tipo);
     const img = this.add.image(rec.x, rec.y, rec.tipo).setOrigin(0.5, arbol ? ORIGEN_Y : ORIGEN_OBJ).setScale(ESCALA).setDepth(rec.y);
@@ -1745,7 +1756,7 @@ export class Juego extends Phaser.Scene {
       const d = Math.hypot(x - pb.x, y - pb.y);
       if (d < 32) probar({ tipo: 'salir', x: pb.x, y: pb.y, alto: 14 }, d);
       for (const k of this.mundo.barco(zb.i).cofres) {
-        if (this.saqueados.has(k.id)) continue;
+        if (!this.compartir && this.saqueados.has(k.id)) continue;
         const dk = Math.hypot(x - k.x, y - k.y);
         if (dk < ALCANCE + 4) probar({ tipo: 'olvidado', id: k.id, x: k.x, y: k.y + 6, alto: 40 }, dk);
       }
@@ -1778,7 +1789,7 @@ export class Juego extends Phaser.Scene {
         if (da < 56 && !jefe) probar({ tipo: 'invocar', x: c.altar.x, y: c.altar.y, alto: 64 }, da);
       }
       for (const k of c.cofres) {
-        if (this.saqueados.has(k.id)) continue;
+        if (!this.compartir && this.saqueados.has(k.id)) continue;
         const dk = Math.hypot(x - k.x, y - k.y);
         if (dk < ALCANCE + 4) probar({ tipo: 'olvidado', id: k.id, x: k.x, y: k.y + 6, alto: 40 }, dk);
       }
@@ -1792,7 +1803,7 @@ export class Juego extends Phaser.Scene {
         if (db < 40) probar({ tipo: 'bajar-capa', x: bj.x, y: bj.y, alto: 24 }, db);
       }
       for (const k of this.mundo.cueva(cv.i).cofres) {
-        if (this.saqueados.has(k.id)) continue;
+        if (!this.compartir && this.saqueados.has(k.id)) continue;
         const dk = Math.hypot(x - k.x, y - k.y);
         if (dk < ALCANCE + 4) probar({ tipo: 'olvidado', id: k.id, x: k.x, y: k.y + 6, alto: 40 }, dk);
       }
@@ -1831,7 +1842,7 @@ export class Juego extends Phaser.Scene {
         continue;
       }
       if (s.tipo === 'altar-runa') { probar({ tipo: 'runa', id, x: cx, y: (s.ty + 1) * TILE, alto: 34 }, d); continue; }
-      if (ESTRUCTURAS[s.tipo].tesoro) { if (!this.saqueados.has(id)) probar({ tipo: 'olvidado', id, x: cx, y: (s.ty + 1) * TILE, alto: 40 }, d); }
+      if (ESTRUCTURAS[s.tipo].tesoro) { if (this.compartir || !this.saqueados.has(id)) probar({ tipo: 'olvidado', id, x: cx, y: (s.ty + 1) * TILE, alto: 40 }, d); }
       else probar({ tipo: 'abrir', estructura: s.tipo, id, x: cx, y: (s.ty + 1) * TILE, alto: 40 }, d);
     }
     // un bicho peligroso pegado a ti gana a puertas, escaleras y cofres (salvo que estés encima de ellos)

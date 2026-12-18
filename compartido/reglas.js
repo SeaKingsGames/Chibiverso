@@ -8,7 +8,7 @@ export const MUNDO = 256;        // casillas por lado del mundo (isla)
 // De punta a punta es más de una hora caminando.
 // mazmorras: probabilidad de que una región tenga mazmorra en vez de cueva; sitios: de que tenga un
 // lugar especial (aldea, pueblo del mar, ruinas, runas o pueblo olvidado), que se funda al acercarse.
-export const INFINITO = { region: 64, regiones: 256, cuevas: 0.6, buceos: 0.5, mazmorras: 0.07, sitios: 0.3, isla: 150 };
+export const INFINITO = { region: 64, regiones: 256, cuevas: 0.6, buceos: 0.5, mazmorras: 0.07, sitios: 0.38, isla: 150 };
 export const VELOCIDAD = 140;    // px por segundo caminando
 export const RADIO_JUGADOR = 9;  // colisión en los pies
 export const ALCANCE = 50;       // px para golpear o beber
@@ -201,6 +201,11 @@ export const ESTRUCTURAS = {
   'cofre-olvidado': { tesoro: true, nombre: 'Cofre olvidado', ancho: 1, alto: 1, interior: true, pueblo: true },   // cada quien lo vacía una vez
   // de los demás sitios (los pone el servidor; tampoco se quitan)
   'casa-aldea': { nombre: 'Casa de la aldea', ancho: 3, alto: 2, puerta: 1, casa: true, pueblo: true },
+  'casa-adobe': { nombre: 'Casa de adobe', ancho: 3, alto: 2, puerta: 1, casa: true, pueblo: true },
+  iglu: { nombre: 'Iglú', ancho: 3, alto: 2, puerta: 1, casa: true, pueblo: true },
+  'choza-bambu': { nombre: 'Choza de bambú', ancho: 3, alto: 2, puerta: 1, casa: true, pueblo: true },
+  'casa-hongo': { nombre: 'Casa hongo', ancho: 3, alto: 2, puerta: 1, casa: true, pueblo: true },
+  'casa-piedra': { nombre: 'Casa de piedra', ancho: 3, alto: 2, puerta: 1, casa: true, pueblo: true },
   'casa-palafito': { nombre: 'Casa sobre el agua', ancho: 3, alto: 2, puerta: 1, casa: true, pueblo: true, sobreAgua: true },
   muelle: { nombre: 'Muelle', ancho: 1, alto: 1, pasable: true, pueblo: true, sobreAgua: true, pasarela: true },   // se camina sobre el agua
   barril: { nombre: 'Barril', ancho: 1, alto: 1, pueblo: true },
@@ -274,7 +279,18 @@ export const PUEBLO = {
 // aviso: lo que dice al llegar; seguro: ahí no entran ni salen bichos peligrosos.
 export const SITIOS = {
   olvidado: { peso: 0.18, nombre: 'Pueblo olvidado', aviso: 'Aquí nadie vive desde hace mucho' },
-  aldea:    { peso: 0.20, nombre: 'Aldea', aviso: 'Los aldeanos truecan cosas por otras', seguro: true },
+  aldea:    { peso: 0.30, nombre: 'Aldea', aviso: 'Los aldeanos truecan cosas por otras', seguro: true },
+  // un pueblo por bioma, con sus casas y sus trueques (trueques: lista de TRUEQUES)
+  'pueblo-desierto': { peso: 0.34, nombre: 'Pueblo del oasis', aviso: 'Los mercaderes del desierto truecan sus cosas', seguro: true, biomas: ['desierto'], trueques: 'desierto',
+    nombres: ['Oasis Dorado', 'Oasis Palma', 'Duna Alta', 'Pozo del Sol', 'Arena Roja', 'Oasis Luna'] },
+  'aldea-iglu': { peso: 0.34, nombre: 'Aldea de iglús', aviso: 'Junto a los braseros no hace frío', seguro: true, biomas: ['tundra'], trueques: 'nieve',
+    nombres: ['Aldea Ventisca', 'Aldea Escarcha', 'Copo Azul', 'Aldea Témpano', 'Pico Helado', 'Aldea Aurora'] },
+  'aldea-selva': { peso: 0.34, nombre: 'Aldea de la selva', aviso: 'Truecan cacao, plátanos y bambú', seguro: true, biomas: ['selva'], trueques: 'selva',
+    nombres: ['Aldea Liana', 'Aldea Tucán', 'Aldea Cacao', 'Aldea Mango', 'Aldea Bambú', 'Aldea Cascada'] },
+  'aldea-hongos': { peso: 0.34, nombre: 'Aldea de los hongos', aviso: 'Aquí truecan polvo de hada y pociones', seguro: true, biomas: ['encantado'], trueques: 'hongos',
+    nombres: ['Aldea Seta', 'Aldea Luciérnaga', 'Aldea Rocío', 'Aldea Musgo', 'Aldea Lucero', 'Aldea Bruma'] },
+  'pueblo-minero': { peso: 0.34, nombre: 'Pueblo minero', aviso: 'Los mineros truecan hierro, carbón y oro', seguro: true, biomas: ['montanas'], trueques: 'minero',
+    nombres: ['Pueblo Veta', 'Pueblo Hierro', 'Pueblo Carbón', 'Pueblo Peña', 'Pueblo Cumbre', 'Pueblo Socavón'] },
   muelle:   { peso: 0.24, nombre: 'Puerto', aviso: 'Un pueblo sobre el mar', seguro: true },   // si no hay orilla, sale una aldea
   ruinas:   { peso: 0.22, nombre: 'Ruinas antiguas', aviso: 'Algo quedó enterrado aquí' },
   runas:    { peso: 0.16, nombre: 'Círculo de runas', aviso: 'Toca el altar: las runas te llenan de energía', seguro: true },
@@ -321,6 +337,30 @@ export const TRUEQUES = {
     [['lana', 2], ['semillas', 4]], [['trigo', 3], ['miel', 1]], [['hueso', 3], ['antorcha', 2]], [['hierro', 2], ['lingote', 1]],
     [['carbon', 3], ['vidrio', 1]], [['cristal', 1], ['pocion', 1]], [['pluma', 4], ['lana', 2]], [['madera', 10], ['cerca', 4]],
     [['oro', 2], ['estofado', 2]], [['arena', 8], ['botella', 2]],
+  ],
+  desierto: [
+    [['arena', 8], ['vidrio', 2]], [['cactus', 3], ['jugo', 2]], [['aguijon', 2], ['pocion', 1]], [['hueso', 3], ['antorcha', 3]],
+    [['baya', 4], ['botella-agua', 1]], [['piedra', 6], ['botella', 2]], [['carne', 2], ['carne-asada', 2]], [['lana', 2], ['cloro', 1]],
+    [['oro', 3], ['lingote-oro', 1]], [['madera', 6], ['pan', 1]],
+  ],
+  nieve: [
+    [['pez', 3], ['pez-asado', 2]], [['lana', 3], ['abrigo', 1]], [['carne', 3], ['estofado', 1]], [['madera', 8], ['fogata', 2]],
+    [['hueso', 3], ['antorcha', 3]], [['cristal', 1], ['pocion', 1]], [['piedra', 5], ['carbon', 2]], [['baya', 5], ['jugo', 2]],
+    [['pluma', 4], ['lana', 2]],
+  ],
+  selva: [
+    [['madera', 6], ['bambu', 6]], [['baya', 4], ['platano', 3]], [['piedra', 6], ['cacao', 3]], [['cacao', 4], ['chocolate', 1]],
+    [['hueso', 3], ['colmillo', 1]], [['bambu', 8], ['cerca-bambu', 6]], [['carne', 2], ['estofado', 1]], [['oro', 1], ['pocion-fuerza', 1]],
+    [['pluma', 3], ['platano', 2]],
+  ],
+  hongos: [
+    [['seta', 3], ['polvo-hada', 1]], [['baya', 5], ['petalo-luna', 1]], [['vidrio', 2], ['linterna', 1]], [['polvo-hada', 2], ['pocion-vision', 1]],
+    [['miel', 2], ['pocion-regeneracion', 1]], [['cristal', 1], ['pocion', 2]], [['trigo', 3], ['pan', 2]], [['lingote-oro', 2], ['amuleto', 1]],
+  ],
+  minero: [
+    [['carbon', 4], ['hierro', 1]], [['piedra', 10], ['carbon', 3]], [['hierro', 3], ['lingote', 1]], [['lingote', 3], ['pico-hierro', 1]],
+    [['oro', 3], ['lingote-oro', 1]], [['pan', 2], ['hierro', 2]], [['madera', 10], ['antorcha', 4]], [['cristal', 2], ['pocion-piedra', 1]],
+    [['carne-asada', 2], ['carbon', 4]],
   ],
   pescador: [
     [['pez', 3], ['pez-asado', 2]], [['madera', 8], ['cana', 1]], [['pez-mar', 2], ['estofado', 1]], [['lana', 3], ['botella', 2]],

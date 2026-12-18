@@ -141,6 +141,13 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
     oveja, y 2 aldeanos que hacen **trueques** (sin monedas): cada uno ofrece 3 de `TRUEQUES` según su
     lugar y la hora (cambian cada hora). Mensajes `'trueques'` → panel (`cliente/src/trueque.js`) y
     `'trocar'`. A los aldeanos no se les puede pegar; si matan al ganado, vuelve a los 3 minutos.
+  - **Pueblos de cada bioma** (mismo plan que la aldea, `TEMAS` en `sitios.js`): pueblo del oasis (casas
+    de adobe, cabras; desierto), aldea de iglús (braseros que calientan; tundra), aldea de la selva (chozas
+    de bambú), aldea de los hongos (bosque encantado) y pueblo minero (casas de piedra; montañas). Sus
+    aldeanos truecan lo de su bioma (`SITIOS[..].trueques` → `TRUEQUES.desierto`, `nieve`, `selva`,
+    `hongos`, `minero`) y cuentan para la misión de encontrar una aldea.
+  - **Aldea del inicio**: cada mundo (también los que ya existían) funda una aldea a 50–85 casillas del
+    inicio la primera vez que alguien juega (`aldeaInicial`; se marca en `regiones` con `ALDEA_INICIAL`).
   - **Pueblo del mar** (`muelle`): muelles de tablas que se caminan sobre el agua (`mundo.pasarela`;
     las barcas no pasan por ahí) y `casa-palafito` sobre pilotes, con pescadores que también truecan. Si
     la región no tiene orilla, en mar abierto sale un **pueblo flotante** (plaza, puentes y embarcadero:
@@ -186,6 +193,13 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   barra: `ITEMS[..].luz` 2), cerca de bambú y chocolate en el horno (cacao y miel).
 - **Siembra.** Las semillas y los brotes se tocan en la barra y se siembran donde estás parado; el trigo crece
   en tierra o pasto. La primera vez que traes semillas, un aviso lo explica.
+- **Cofres y hornos compartidos** (opción de cada mundo, columna `compartir` de `mundos`; el dueño la
+  cambia en Mundos → `'opcionMundo'`). Compartidos (lo normal): todos abren y usan los cofres y hornos de
+  todos, y los cofres de botín (cuevas, barcos hundidos, tesoros de pueblos y fortalezas) se llenan una sola
+  vez y se usan como cofre normal: lo que uno saca ya no está para los demás (tabla `botines` para los de
+  cueva y barco; los de pueblo guardan sus cosas en la estructura). Quien tenga el mismo cofre abierto ve los
+  cambios al instante. Sin compartir: cada quien usa solo lo suyo y cada quien saca su propio botín una vez
+  (`p.saqueados`), como antes.
 - **Antorchas.** Se colocan (como en Minecraft) y se gastan; alumbran de noche y calientan de cerquita (2
   casillas). Si llevas antorchas en la barra, ves más lejos en lo oscuro (ya no se equipan).
 - **La noche** es un canvas a 1/4 de la pantalla (`#noche`, `dibujarNoche`): se llena de oscuridad y se le
