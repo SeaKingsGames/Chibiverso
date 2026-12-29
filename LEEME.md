@@ -430,3 +430,11 @@ la app en `cliente/public/iconos/` (los PNG necesitan `rsvg-convert`) y una hoja
 - Naves para viajar entre mundos.
 - Oxígeno y zonas de buceo.
 - Creador de personajes.
+
+## Idiomas (español, inglés, francés y portugués)
+
+El juego se escribe en español y `idiomas.js` cambia los textos en pantalla según el idioma del navegador o el que la persona elija en el selector (se recuerda en todo seakingsstudios.com). Google siempre lee la versión en español.
+
+- **Para traducir un texto nuevo o cambiado**, agrega una línea en `idiomas-dic.js`: `español | inglés | francés | portugués`. El español debe ir igual que en el código; `{0}`, `{1}` son las partes que cambian. Lo que no esté ahí sale en español.
+- Para probar un idioma: agrega `?lang=en`, `?lang=fr` o `?lang=pt` a la dirección.
+- Los dos archivos están en `cliente/public/`. Los avisos del servidor también se traducen ahí, en el navegador: no hay que actualizar el droplet.

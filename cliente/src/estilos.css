@@ -15,6 +15,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 #inicio { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: #9fdc86; touch-action: pan-y; }
 #inicio .caja { width: min(760px, 100%); background: var(--crema); border: var(--borde); border-radius: 28px; padding: 24px; box-shadow: 0 8px 0 var(--tinta); text-align: center; }
 #inicio h1 { font-family: Fredoka, sans-serif; font-weight: 700; font-size: clamp(36px, 8vw, 56px); line-height: 1; margin: 0; letter-spacing: 1px; }
+#inicio .caja { position: relative; }
+.elige-idioma { position: absolute; top: 12px; right: 14px; }
 #inicio .sub { margin: 8px 0 18px; font-size: 17px; }
 .clases { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .clase { appearance: none; border: var(--borde); border-radius: 18px; background: #e9f7df; padding: 8px 4px 10px; cursor: pointer; font: inherit; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 44px; transition: transform .12s; }
@@ -360,3 +362,5 @@ textarea.campo { resize: vertical; min-height: 60px; font-family: Nunito, sans-s
 .menu-seccion h3 small { font-weight: 600; color: #8a7d8e; }
 .receta small .listo { color: #3f8a4a; font-weight: 700; }
 .receta small .falta { color: #c2410c; font-weight: 700; }
+
+@media (max-width: 560px) { .elige-idioma .sk-idioma { width: 58px; padding: 6px 2px 6px 8px; } }
