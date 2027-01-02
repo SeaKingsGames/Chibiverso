@@ -438,6 +438,25 @@ la app en `cliente/public/iconos/` (los PNG necesitan `rsvg-convert`) y una hoja
 - Oxígeno y zonas de buceo.
 - Creador de personajes.
 
+## Gráficos y Opciones
+
+- **Opciones** (Menú → Opciones, `panel-opciones.js`; se guardan en `localStorage` `chibi-opciones`, ver
+  `opciones.js`): calidad de gráficos (Altos / Medios / Bajos, y cada efecto por separado), resolución,
+  FPS, volumen de efectos y música, zoom (cerca, normal, lejos), tamaño de los controles (`--ctl` en CSS),
+  controles para zurdos, sacudir la pantalla, vibración, nombres de los jugadores y sangre.
+- **Efectos** (`graficos.js`, clase `Graficos` de la escena):
+  - *Luces con relieve* (WebGL): de noche y en cuevas la capa de oscuridad se apaga y la pintan las luces de
+    Phaser 4 (`this.lights`, hasta `MAX_LUCES` = 16, las más cercanas a ti): tú, antorchas, fogatas, faroles,
+    linternas, lo que brilla del bosque encantado y los brillos de las cuevas. La luz ambiente sale del
+    mismo `osc` y tinte de siempre. A cada dibujo del mundo se le pone `setLighting(true)` y un normal map
+    hecho en el navegador a partir de su silueta (`hacerNormal`: transparencia suavizada, contorno hundido;
+    verde hacia arriba), poco a poco (4 ms por cuadro). De día no se usa, para no gastar.
+  - *Agua con brillos* (destellos sobre el agua a la vista), *viento* (árboles y arbustos se mecen),
+    *clima* (nieve en la tundra y en las cumbres nevadas, ceniza en el bioma muerto, lluvia por tramos de
+    4 minutos del reloj, igual para todos; más seguido en la selva) y *color según el bioma* (ColorMatrix
+    y viñeta suave en la cámara; con lluvia, más apagado).
+  - Si con gráficos altos el juego va a menos de 32 FPS un rato, sale una vez el aviso de bajarlos.
+
 ## Idiomas (español, inglés, francés y portugués)
 
 El juego se escribe en español y `idiomas.js` cambia los textos en pantalla según el idioma del navegador o el que la persona elija en el selector (se recuerda en todo seakingsstudios.com). Google siempre lee la versión en español.

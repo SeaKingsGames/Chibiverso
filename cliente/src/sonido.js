@@ -2,7 +2,11 @@
 // grabaciones cortas (public/sonidos, del repo Marionetas); si no han cargado, suena
 // la versión sintetizada. La música cambia de día, de noche y en las cuevas.
 // Se pueden apagar efectos y música por separado.
+import { opciones } from './opciones.js';
+
 const MUESTRAS = ['punch', 'hueso', 'caida', 'cuervo', 'boom', 'tension', 'grillos'];
+const volE = () => (opciones.volEfectos ?? 100) / 100, volM = () => (opciones.volMusica ?? 100) / 100;
+
 export function crearSonido() {
   let ctx = null, sfx = null, mus = null, ruidoBuf = null;
   let efectosOn = localStorage.getItem('chibi-sfx') !== '0';
@@ -17,8 +21,8 @@ export function crearSonido() {
     if (!AC) return;
     ctx = new AC();
     const maestro = ctx.createGain(); maestro.gain.value = 0.9; maestro.connect(ctx.destination);
-    sfx = ctx.createGain(); sfx.gain.value = efectosOn ? 0.5 : 0; sfx.connect(maestro);
-    mus = ctx.createGain(); mus.gain.value = musicaOn ? 0.15 : 0; mus.connect(maestro);
+    sfx = ctx.createGain(); sfx.gain.value = efectosOn ? 0.5 * volE() : 0; sfx.connect(maestro);
+    mus = ctx.createGain(); mus.gain.value = musicaOn ? 0.15 * volM() : 0; mus.connect(maestro);
     ruidoBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = ruidoBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -188,18 +192,23 @@ export function crearSonido() {
       modo = m;
       ponerDron(m === 'cueva');
     },
+    // volumen de efectos y de música (Opciones)
+    volumen() {
+      if (sfx) sfx.gain.value = efectosOn ? 0.5 * volE() : 0;
+      if (mus) mus.gain.setTargetAtTime(musicaOn ? 0.15 * volM() : 0, ctx.currentTime, 0.1);
+    },
     get efectos() { return efectosOn; },
     get musica() { return musicaOn; },
     alternarEfectos() {
       efectosOn = !efectosOn;
       localStorage.setItem('chibi-sfx', efectosOn ? '1' : '0');
-      if (sfx) sfx.gain.value = efectosOn ? 0.5 : 0;
+      if (sfx) sfx.gain.value = efectosOn ? 0.5 * volE() : 0;
       return efectosOn;
     },
     alternarMusica() {
       musicaOn = !musicaOn;
       localStorage.setItem('chibi-musica', musicaOn ? '1' : '0');
-      if (mus) mus.gain.setTargetAtTime(musicaOn ? 0.15 : 0, ctx.currentTime, 0.2);
+      if (mus) mus.gain.setTargetAtTime(musicaOn ? 0.15 * volM() : 0, ctx.currentTime, 0.2);
       return musicaOn;
     },
   };

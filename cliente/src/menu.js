@@ -4,7 +4,7 @@ import { MISION, MISIONES, ITEMS } from '../../compartido/reglas.js';
 
 const $ = (s) => document.querySelector(s);
 
-export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodigo, aviso, alBorrar }) {
+export function crearMenu({ inventario, alViajar, alEnviar, alBuscarCodigo, aviso, alBorrar }) {
   const panel = $('#menu'), panelMundos = $('#mundos'), punto = $('#menu-punto');
   let mision = null, jugadores = 1, datosMundos = null, mundoActual = null;
   // con el panel de Mundos abierto, los avisos salen dentro de él (en la pantalla de inicio no hay HUD)
@@ -17,7 +17,7 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
   };
 
   function abrir() {
-    for (const id of ['crafteo', 'mochila', 'mapa', 'mundos']) $(`#${id}`).hidden = true;
+    for (const id of ['crafteo', 'mochila', 'mapa', 'mundos', 'opciones']) $(`#${id}`).hidden = true;
     panel.hidden = false;
     punto.hidden = true;
     pintarMision();
@@ -30,18 +30,6 @@ export function crearMenu({ sonido, inventario, alViajar, alEnviar, alBuscarCodi
   for (const id of ['boton-mochila', 'boton-craftear']) $(`#${id}`).addEventListener('click', cerrar);
   $('#boton-mundos').addEventListener('click', () => alternarMundos(true));
 
-  // ---------- ajustes ----------
-  for (const [id, prendido, alternarAjuste] of [
-    ['ajuste-efectos', () => sonido.efectos, () => sonido.alternarEfectos()],
-    ['ajuste-musica', () => sonido.musica, () => sonido.alternarMusica()],
-  ]) {
-    const caja = $(`#${id}`);
-    caja.checked = prendido();
-    caja.addEventListener('change', () => { if (alternarAjuste() !== caja.checked) caja.checked = prendido(); });
-  }
-  const cajaSangre = $('#ajuste-sangre');
-  cajaSangre.checked = localStorage.getItem('chibi-sangre') !== '0';
-  cajaSangre.addEventListener('change', () => localStorage.setItem('chibi-sangre', cajaSangre.checked ? '1' : '0'));
   function pintarLugar() {
     const donde = mundoActual ? mundoActual.nombre : 'Tu mundo';
     $('#menu-mundo').textContent = `🌍 ${donde} · ${jugadores === 1 ? '1 jugador' : `${jugadores} jugadores`} aquí`;

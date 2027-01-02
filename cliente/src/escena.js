@@ -14,6 +14,8 @@ import { dibujarCueva, brillosDe } from './cueva.js';
 import { Efectos } from './efectos.js';
 import { crearMinimapa } from './minimapa.js';
 import { dibujarFondo, dibujarCamarote } from './fondo.js';
+import { Graficos } from './graficos.js';
+import { opciones, alCambiarOpcion, ZOOM } from './opciones.js';
 
 const ORIGEN_OBJ = 92 / 110;      // base de rocas, arbustos y tocones
 // color de los ojos que brillan en la oscuridad
@@ -58,6 +60,8 @@ const LUCES = {
   'cristal-flotante': { dx: 0.5, dy: -0.7, clase: 'luz-cristal', radio: 70, color: '#c58cff' },
   'torre-mago': { dx: 1.5, dy: -4.5, clase: 'luz-cristal', radio: 90, color: '#c58cff' },
 };
+// color de cada luz con relieve
+const COLOR_LUZ = { 'luz-fuego': 0xff9a4a, 'luz-farol': 0xffd08a, 'luz-cristal': 0x8fe8ff, '#c58cff': 0xc58cff, '#9ff2ff': 0x9ff2ff };
 const ETIQUETA = {
   beber: 'Beber', entrar: 'Entrar', salir: 'Salir', abrir: 'Abrir', atacar: 'Atacar', excavar: 'Excavar', mar: 'Agua salada', olvidado: 'Abrir',
   dormir: 'Dormir', trasquilar: 'Trasquilar', cosechar: 'Cosechar', pescar: 'Pescar', jalar: '¡Jalar!', esperar: 'Recoger',
@@ -222,6 +226,12 @@ export class Juego extends Phaser.Scene {
     this.input.on('pointermove', (p) => { if (this.colocando && p.pointerType === 'mouse') this.apuntarColocar(p); });
 
     this.efectos = new Efectos(this);
+    this.graficos = new Graficos(this);
+    const quitar = alCambiarOpcion((llave) => {
+      if (llave === 'zoom') this.ajustarZoom();
+      if (llave === 'nombres') for (const j of this.jugadores.values()) j.etiqueta?.setVisible(opciones.nombres);
+    });
+    this.events.once('shutdown', quitar);
     this.minimapa = crearMinimapa();
     this.versionSuelo = 0;
     this.relojMinimapa = 0;
@@ -249,6 +259,9 @@ export class Juego extends Phaser.Scene {
     } catch { this.trabajador = null; }
   }
 
+  // Sacudir la cámara (se puede apagar en Opciones)
+  temblar(ms, fuerza) { if (opciones.sacudir) this.cameras.main.shake(ms, fuerza); }
+
   ajustarZoom() {
     const cam = this.cameras.main;
     cam.setViewport(0, 0, this.scale.width, this.scale.height);   // que cubra todo, también tras girar el celular
@@ -260,7 +273,7 @@ export class Juego extends Phaser.Scene {
       return;
     }
     const base = Phaser.Math.Clamp(Math.min(innerWidth, innerHeight) / 560, 1, 1.6);
-    cam.setZoom(base * this.dpr);
+    cam.setZoom(base * this.dpr * (ZOOM[opciones.zoom] ?? 1));   // zoom: cerca, normal o lejos (Opciones)
   }
 
   conectarEstado() {
@@ -362,7 +375,7 @@ export class Juego extends Phaser.Scene {
     sala.onMessage('invocado', () => {
       this.hud.aviso('¡El Rey de Cristal despertó!', 3000);
       this.sonido?.efecto('invocar');
-      this.cameras.main.shake(500, 0.006);
+      this.temblar(500, 0.006);
     });
     sala.onMessage('jefeDerrotado', () => {
       this.hud.aviso('¡Derrotaste al Rey de Cristal!', 4000);
@@ -451,7 +464,7 @@ export class Juego extends Phaser.Scene {
       const lado = this.local ? Math.sign(b.x - this.local.x) || 1 : 0;
       const alto = b.def.alto * (b.cria ? CRIAS.escala : 1);
       if (vida > 0) this.sangre.salpicar(b.x, b.y, alto * 0.55, { tipo: b.tipo, n: fuerte ? 9 : 3 + Math.min(4, dano), fuerza: fuerte ? 1.4 : 0.9, dir: lado });
-      if (fuerte && b.x && this.local && Math.hypot(b.x - this.local.x, b.y - this.local.y) < 300) this.cameras.main.shake(90, 0.004);
+      if (fuerte && b.x && this.local && Math.hypot(b.x - this.local.x, b.y - this.local.y) < 300) this.temblar(90, 0.004);
       if (!b.def.huye && !b.def.manso && !b.cria) b.enojadaHasta = performance.now() + 20000;
       if (vida <= 0) b.muriendo = true;
       textoFlotante(this, b.x, b.y - b.def.alto - 6, `-${dano}`, '#ffd2d2');
@@ -464,7 +477,7 @@ export class Juego extends Phaser.Scene {
       pj.herido();
       this.sangre.salpicar(pj.x, pj.y, 30, { tipo: 'jugador', n: 3 + Math.min(7, Math.round(dano / 2)), fuerza: dano > 10 ? 1.3 : 1, dir: quien ? Math.sign(pj.x - quien.x) || 1 : 0 });
       textoFlotante(this, pj.x, pj.y - 70, `-${dano}`, '#ff6b6b');
-      if (a === sala.sessionId) { this.cameras.main.shake(110, 0.0035); this.sonido?.efecto('dolor'); }
+      if (a === sala.sessionId) { this.temblar(110, 0.0035); this.sonido?.efecto('dolor'); }
     });
     sala.onMessage('curado', ({ a, n }) => {
       const pj = this.jugadores.get(a);
@@ -616,32 +629,44 @@ export class Juego extends Phaser.Scene {
     let estilo = 'o0';
     if (osc > 0.01) {
       const cam = this.cameras.main, z = cam.zoom / this.dpr, v = cam.worldView;
-      // huecos de luz: tú y lo que alumbra cerca (antorchas, fogatas, faroles; en las cuevas, sus brillos)
-      const luces = [[(this.local.x - v.x) * z, (this.local.y - 24 - v.y) * z, z * r1, z * r2, 1]];
+      // luces en el mundo: [x, y, r1, r2, fuerza, color]. Tú primero y luego lo que alumbra cerca
+      // (antorchas, fogatas, faroles, lo que brilla del bosque encantado; en las cuevas, sus brillos)
+      const tuColor = nivel > 1 ? 0xffe6b0 : luz ? 0xffc27a : 0xb4c6ff;
+      const fuentes = [[this.local.x, this.local.y - 24, r1, r2, luz || enCasa ? 1 : 0.85, tuColor]];
       const enPantalla = (x, y, r) => x > v.x - r && x < v.right + r && y > v.y - r && y < v.bottom + r;
       if (!enCasa && osc > 0.2) {
         for (const s of this.estructuras.values()) {
           const L = LUCES[s.tipo];
           if (!L) continue;
           const x = (s.tx + L.dx) * TILE, y = (s.ty + L.dy) * TILE, R = L.radio * 1.9;
-          if (enPantalla(x, y, R)) luces.push([(x - v.x) * z, (y - v.y) * z, z * L.radio * 0.45, z * R, 1]);
+          if (enPantalla(x, y, R)) fuentes.push([x, y, L.radio * 0.45, R, 1, COLOR_LUZ[L.color ?? L.clase] ?? 0xffc27a]);
         }
         for (const { rec: r } of this.recursos.values()) {   // lo que brilla solo (bosque encantado)
           const B = RECURSOS[r.tipo]?.brilla;
-          if (B && !this.agotados.has(r.id) && enPantalla(r.x, r.y, B * 1.8)) luces.push([(r.x - v.x) * z, (r.y - 20 - v.y) * z, z * B * 0.3, z * B * 1.8, 0.7]);
+          if (B && !this.agotados.has(r.id) && enPantalla(r.x, r.y, B * 1.8)) fuentes.push([r.x, r.y - 20, B * 0.3, B * 1.8, 0.7, r.tipo === 'flor-luna' ? 0xdfe9ff : 0xc9a8ff]);
         }
         const brillos = this.cuevaVista?.brillos;
         if (brillos && (zona === 'c' || zona === 'p' || zona === 'a')) {
           for (const b of brillos) {
             const R = (b.tipo === 'antorcha' ? 170 : b.tipo === 'cristal' ? 90 : 0) * (b.tam ?? 1);
-            if (R && enPantalla(b.x, b.y, R)) luces.push([(b.x - v.x) * z, (b.y - 8 - v.y) * z, z * R * 0.25, z * R, b.tipo === 'antorcha' ? 1 : 0.6]);
+            if (R && enPantalla(b.x, b.y, R)) fuentes.push([b.x, b.y - 8, R * 0.25, R, b.tipo === 'antorcha' ? 1 : 0.6, b.tipo === 'antorcha' ? 0xffa45a : 0x7fdcff]);
           }
         }
       }
+      // las más cercanas a ti primero (las luces con relieve usan solo las primeras)
+      const yo = fuentes[0];
+      if (fuentes.length > 2) fuentes.splice(1, fuentes.length - 1, ...fuentes.slice(1).sort((a, b) => Math.hypot(a[0] - yo[0], a[1] - yo[1]) - Math.hypot(b[0] - yo[0], b[1] - yo[1])));
+      if (this.graficos?.noche(osc, tinte, fuentes, enCasa)) {   // luces con relieve: la capa de oscuridad no hace falta
+        if (this.estiloNoche !== 'luz') this.capaNoche.style.opacity = '0';
+        this.estiloNoche = 'luz';
+        return;
+      }
+      const luces = fuentes.map(([x, y, a, b, f]) => [(x - v.x) * z, (y - v.y) * z, z * a, z * b, f]);
       estilo = luces.map((l) => l.map((n) => Math.round(n * 10)).join(',')).join('|') + osc.toFixed(2) + tinte;
       if (estilo !== this.estiloNoche) this.dibujarNoche(luces, osc, tinte);
-    } else if (estilo !== this.estiloNoche) {
-      this.capaNoche.style.opacity = '0';
+    } else {
+      this.graficos?.noche(0, tinte, [], enCasa);
+      if (estilo !== this.estiloNoche) this.capaNoche.style.opacity = '0';
     }
     this.estiloNoche = estilo;
   }
@@ -1151,7 +1176,7 @@ export class Juego extends Phaser.Scene {
         const onda = this.add.circle(x, y, r * 0.6).setStrokeStyle(8, 0xffffff, 0.9).setDepth(1e6 - 4);
         this.tweens.add({ targets: onda, scale: 1.8, alpha: 0, duration: 380, onComplete: () => onda.destroy() });
         this.sonido?.efecto('retumbo');
-        if (this.local && Math.hypot(this.local.x - x, this.local.y - y) < r * 2.5) this.cameras.main.shake(260, 0.01);
+        if (this.local && Math.hypot(this.local.x - x, this.local.y - y) < r * 2.5) this.temblar(260, 0.01);
       },
     });
   }
@@ -1274,7 +1299,7 @@ export class Juego extends Phaser.Scene {
       this.sonido?.efecto('pica');
       this.salpicar(p.x, p.y);
       textoFlotante(this, p.x, p.y - 16, '¡!', '#ffe27a');
-      navigator.vibrate?.(80);
+      if (opciones.vibrar) navigator.vibrate?.(80);
     }
     const hundido = p.mordio && ahora < p.pica + PESCA.ventana;
     p.anzuelo.y = p.y + (hundido ? 5 + Math.sin(ahora / 40) * 3 : Math.sin(ahora / 300) * 2);
@@ -2062,6 +2087,7 @@ export class Juego extends Phaser.Scene {
 
   update(_t, dtReal) {
     const dt = Math.min(dtReal, 50);
+    this.graficos?.actualizar(dt);
     const yo = this.local;
     if (yo) {
       // sin conexión (reconectando) te quedas quieto, como te ve el servidor

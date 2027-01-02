@@ -1,5 +1,7 @@
 // Personaje armado por capas (pies, tronco, manos). Las capas comparten el mismo
 // lienzo, así que todo queda alineado y lo que lleva en la mano se mueve con ella.
+import { opciones } from './opciones.js';
+
 export const PARTES = ['pie-i', 'pie-d', 'tronco', 'mano-i', 'mano-d'];
 export const ORIGEN_Y = (207 + 24) / 254;   // los pies del SVG quedan en (0, 0)
 export const ESCALA = 1 / 3;                 // se cargan al triple para que se vean nítidos
@@ -33,6 +35,7 @@ export class Personaje {
       color: esLocal ? '#ffe27a' : '#ffffff', stroke: '#2b1d2e', strokeThickness: 4,
     }).setOrigin(0.5, 1).setResolution(2);
     this.raiz = escena.add.container(x, y, [this.sombra, this.cuerpo, this.etiqueta]);
+    this.etiqueta.setVisible(opciones.nombres);   // los nombres se pueden ocultar en Opciones
   }
 
   golpear() { this.golpe = 1; }

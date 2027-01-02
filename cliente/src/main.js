@@ -14,6 +14,9 @@ import { crearMapa } from './mapa.js';
 import { crearTrueque } from './trueque.js';
 import { crearCreativo } from './creativo.js';
 import { crearSonido } from './sonido.js';
+import { aplicarPagina, resolucion } from './opciones.js';
+import { crearPanelOpciones } from './panel-opciones.js';
+import { MAX_LUCES } from './graficos.js';
 import { crearControles } from './controles.js';
 import { Juego } from './escena.js';
 
@@ -64,8 +67,9 @@ const hud = crearHud({
   alInventario: () => { menu.inventarioCambio(); trueque?.refrescar(); creativo?.refrescar(); },
 });
 const sonido = crearSonido();
+const panelOpciones = crearPanelOpciones({ sonido, webgl: !!window.WebGLRenderingContext });
+aplicarPagina();
 const menu = crearMenu({
-  sonido,
   inventario: () => hud.inventarioActual,
   alViajar: (m) => { if (m?.codigo) invitacion = m.id; viajar(m); },
   alEnviar: (tipo, datos) => (salaActual ? salaActual.send(tipo, datos) : sinSala(tipo, datos)),
@@ -120,14 +124,14 @@ addEventListener('keydown', (e) => {
   if (k === 'm' && !e.repeat) alternarMapa();
   if (k === 'r' && !e.repeat) escena()?.moverObjetivo();
   if (k === 'q' && !e.repeat) escena()?.quitarObjetivo();
-  if (e.key === 'Escape') { creativo?.cerrar(); hud.alternarCrafteo(false); hud.alternarMochila(false); mapa.cerrar(); menu.cerrar(); escena()?.cancelarColocar(); escena()?.cerrarCofre(); escena()?.cerrarHorno(); }
+  if (e.key === 'Escape') { panelOpciones.cerrar(); creativo?.cerrar(); hud.alternarCrafteo(false); hud.alternarMochila(false); mapa.cerrar(); menu.cerrar(); escena()?.cancelarColocar(); escena()?.cerrarCofre(); escena()?.cerrarHorno(); }
 });
 const controles = crearControles({
   alAccion: () => escena()?.accion(),
   alNumero: (i) => escena()?.usar(i),
   alDash: () => escena()?.dash(),
 });
-const dpr = Math.min(2, window.devicePixelRatio || 1);
+let dpr = resolucion();   // se vuelve a leer al entrar al mundo (Opciones → Resolución)
 
 // En celular: pantalla completa y horizontal (Android lo permite; en iPhone se
 // muestra el aviso de girar). Tiene que llamarse justo al tocar Jugar.
@@ -358,12 +362,13 @@ async function sinSala(tipo, datos) {
 })();
 
 function iniciarPhaser(datos) {
+  dpr = resolucion();
   juego = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'juego',
     backgroundColor: '#3d8fd8',
     scale: { mode: Phaser.Scale.NONE, width: innerWidth * dpr, height: innerHeight * dpr, zoom: 1 / dpr },
-    render: { antialias: true },
+    render: { antialias: true, maxLights: MAX_LUCES },
     banner: false,
   });
   juego.scene.add('juego', Juego, true, { ...datos, hud, controles, dpr });

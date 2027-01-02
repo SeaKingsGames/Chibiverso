@@ -723,4 +723,54 @@ Esa partida está abierta en otra pestaña. Ciérrala, espera un minuto y vuelve
 ¡Bienvenido de vuelta! Estos son los mundos de tu cuenta. | Welcome back! These are your account's worlds. | Bon retour ! Voici les mondes de ton compte. | Que bom ter você de volta! Estes são os mundos da sua conta.
 Cerraste sesión. Tus mundos siguen en tu cuenta. | You signed out. Your worlds are still in your account. | Tu es déconnecté. Tes mondes restent dans ton compte. | Você saiu. Seus mundos continuam na sua conta.
 Ya estás jugando en otra pestaña o dispositivo. Ciérralo para entrar aquí. | You're already playing in another tab or device. Close it to play here. | Tu joues déjà dans un autre onglet ou appareil. Ferme-le pour entrer ici. | Você já está jogando em outra aba ou aparelho. Feche para entrar aqui.
+# Opciones (gráficos, sonido, pantalla y controles)
+⚙️ Opciones | ⚙️ Options | ⚙️ Options | ⚙️ Opções
+gráficos, sonido y controles | graphics, sound and controls | graphismes, son et commandes | gráficos, som e controles
+Opciones | Options | Options | Opções
+🎨 Gráficos | 🎨 Graphics | 🎨 Graphismes | 🎨 Gráficos
+🔊 Sonido | 🔊 Sound | 🔊 Son | 🔊 Som
+📱 Pantalla y controles | 📱 Screen and controls | 📱 Écran et commandes | 📱 Tela e controles
+⚔️ Juego | ⚔️ Game | ⚔️ Jeu | ⚔️ Jogo
+Calidad | Quality | Qualité | Qualidade
+Calidad de gráficos | Graphics quality | Qualité graphique | Qualidade gráfica
+Altos: luces con relieve y color por bioma. Si el juego va lento, bájala. | High: lights with depth and color by biome. If the game is slow, lower it. | Élevée : lumières en relief et couleur par biome. Si le jeu rame, baisse-la. | Alta: luzes com relevo e cor por bioma. Se o jogo ficar lento, abaixe.
+Altos | High | Élevée | Alta
+Medios | Medium | Moyenne | Média
+Bajos | Low | Basse | Baixa
+Luces con relieve | Lights with depth | Lumières en relief | Luzes com relevo
+De noche y en cuevas, las antorchas y fogatas iluminan de verdad | At night and in caves, torches and campfires really light things up | La nuit et dans les grottes, torches et feux de camp éclairent vraiment | À noite e nas cavernas, tochas e fogueiras iluminam de verdade
+De noche y en cuevas, las antorchas y fogatas iluminan de verdad (este equipo no lo permite) | At night and in caves, torches and campfires really light things up (this device can't) | La nuit et dans les grottes, torches et feux de camp éclairent vraiment (cet appareil ne le permet pas) | À noite e nas cavernas, tochas e fogueiras iluminam de verdade (este aparelho não permite)
+Color según el bioma | Color by biome | Couleur selon le biome | Cor conforme o bioma
+Cada bioma con su color y la orilla de la pantalla más oscura | Each biome with its own color and darker screen edges | Chaque biome avec sa couleur et les bords de l'écran plus sombres | Cada bioma com sua cor e a borda da tela mais escura
+Cada bioma con su color y la orilla de la pantalla más oscura (este equipo no lo permite) | Each biome with its own color and darker screen edges (this device can't) | Chaque biome avec sa couleur et les bords de l'écran plus sombres (cet appareil ne le permet pas) | Cada bioma com sua cor e a borda da tela mais escura (este aparelho não permite)
+Agua con brillos | Sparkling water | Eau scintillante | Água com brilhos
+Viento en los árboles | Wind in the trees | Vent dans les arbres | Vento nas árvores
+Clima | Weather | Météo | Clima
+Lluvia, nieve en la tundra y ceniza en el bioma muerto | Rain, snow in the tundra and ash in the dead biome | Pluie, neige dans la toundra et cendre dans le biome mort | Chuva, neve na tundra e cinza no bioma morto
+Resolución | Resolution | Résolution | Resolução
+Ahorro va más fluido en celulares. Se aplica al volver a entrar al mundo. | Saver runs smoother on phones. Applies when you enter the world again. | Économie est plus fluide sur mobile. S'applique en revenant dans le monde. | Economia roda melhor no celular. Vale ao entrar de novo no mundo.
+Alta | High | Haute | Alta
+Normal | Normal | Normale | Normal
+Ahorro | Saver | Économie | Economia
+Mostrar FPS | Show FPS | Afficher les FPS | Mostrar FPS
+Cuadros por segundo, arriba | Frames per second, at the top | Images par seconde, en haut | Quadros por segundo, em cima
+Volumen de efectos | Effects volume | Volume des effets | Volume dos efeitos
+Volumen de música | Music volume | Volume de la musique | Volume da música
+Zoom | Zoom | Zoom | Zoom
+Qué tan cerca se ve el mundo | How close the world looks | À quelle distance on voit le monde | Quão perto o mundo aparece
+Cerca | Close | Proche | Perto
+Lejos | Far | Loin | Longe
+Tamaño de los controles | Controls size | Taille des commandes | Tamanho dos controles
+Joystick y botones en el celular | Joystick and buttons on phones | Joystick et boutons sur mobile | Joystick e botões no celular
+Chico | Small | Petit | Pequeno
+Grande | Large | Grand | Grande
+Controles para zurdos | Left-handed controls | Commandes pour gauchers | Controles para canhotos
+El joystick a la derecha y los botones a la izquierda | Joystick on the right and buttons on the left | Joystick à droite et boutons à gauche | Joystick à direita e botões à esquerda
+Sacudir la pantalla | Screen shake | Secousses de l'écran | Tremer a tela
+Con golpes y explosiones | With hits and explosions | Avec les coups et les explosions | Com golpes e explosões
+Vibración | Vibration | Vibration | Vibração
+Cuando te lastiman (en celulares que vibran) | When you get hurt (on phones that vibrate) | Quand tu es blessé (sur les mobiles qui vibrent) | Quando você se machuca (em celulares que vibram)
+Nombres de los jugadores | Player names | Noms des joueurs | Nomes dos jogadores
+Al pegarle a animales y bichos | When hitting animals and creatures | En frappant animaux et bestioles | Ao bater em animais e bichos
+¿Va lento? Baja los gráficos en Menú → Opciones | Running slow? Lower the graphics in Menu → Options | Ça rame ? Baisse les graphismes dans Menu → Options | Está lento? Abaixe os gráficos em Menu → Opções
 `);

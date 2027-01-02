@@ -61,6 +61,7 @@
   </div>
 
   <div id="aviso" role="status" aria-live="polite"></div>
+  <div id="fps" hidden aria-hidden="true"></div>
   <div id="reconectando" hidden role="alert"><div class="caja-conexion"><span class="girando" aria-hidden="true"></span><b>Reconectando…</b><small>Tu lugar se guarda mientras vuelves</small></div></div>
 
   <div id="menu" class="crafteo" hidden role="dialog" aria-modal="false" aria-labelledby="titulo-menu">
@@ -87,13 +88,21 @@
           </section>
           <section class="menu-seccion">
             <h3>Ajustes</h3>
-            <label class="interruptor"><input type="checkbox" id="ajuste-efectos"><span>Efectos de sonido</span></label>
-            <label class="interruptor"><input type="checkbox" id="ajuste-musica"><span>Música</span></label>
-            <label class="interruptor"><input type="checkbox" id="ajuste-sangre"><span>Sangre</span></label>
+            <button class="boton-claro abrir-opciones" id="abrir-opciones" type="button">⚙️ Opciones <small>gráficos, sonido y controles</small></button>
             <p class="menu-mundo" id="menu-mundo"></p>
           </section>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div id="opciones" class="crafteo" hidden role="dialog" aria-modal="false" aria-labelledby="titulo-opciones">
+    <div class="crafteo-caja opciones-caja">
+      <div class="crafteo-cabeza">
+        <h2 id="titulo-opciones">Opciones</h2>
+        <button id="cerrar-opciones" class="cerrar" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <div class="opciones-cuerpo" id="opciones-cuerpo"></div>
     </div>
   </div>
 
