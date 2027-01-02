@@ -82,8 +82,8 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   fondo marino, el plano de la zona) y bolitas de vida, comida, agua y oxígeno (anillo con `--p`). Tocar
   el minimapa abre el mapa grande. Los avisos salen arriba al centro, chicos. El horno junta en un solo
   recuadro lo que se hornea seguido de la misma receta (×N, tiempo total y barrita del que va).
-- **Menú.** Un botón pequeño en la esquina abre Mochila, Craftear y Mundos, la misión y los
-  ajustes de sonido y música (tecla Tab; N abre Mundos). Debajo hay dos botones chicos que abren directo la
+- **Menú.** Un botón pequeño en la esquina abre Mochila, Craftear, Mundos y Opciones (estos botones se
+  quedan a la vista mientras bajas) y las misiones (tecla Tab; N abre Mundos). Debajo hay dos botones chicos que abren directo la
   Mochila y Craftear (`#atajos`).
 - **App instalable.** Manifest, íconos y service worker. En Chrome/Android/PC aparece el botón
   *Instalar app*; en iPhone se explica cómo agregarlo a inicio. Instalada abre en pantalla completa y horizontal.

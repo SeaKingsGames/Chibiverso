@@ -260,6 +260,9 @@ body.bajo-agua #rayos { opacity: 1; }
 .crafteo-caja.menu-caja { width: min(660px, 100%); }
 .menu-cuerpo { display: grid; grid-template-columns: 1fr 1.25fr; gap: 14px; margin-top: 8px; }
 .menu-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: start; }
+/* los botones del menú se quedan a la vista mientras bajas por las misiones */
+.menu-izq { position: sticky; top: 0; align-self: start; }
+.menu-izq .menu-mundo { margin-top: 10px; }
 .menu-boton { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 86px; border: 3px solid var(--tinta); border-radius: 16px; background: var(--boton); box-shadow: 0 3px 0 var(--tinta); font-family: Fredoka, sans-serif; font-weight: 600; font-size: 16px; color: var(--tinta); cursor: pointer; }
 .menu-boton svg { width: 34px; height: 34px; }
 .menu-boton small { position: absolute; top: 5px; right: 8px; font-size: 11px; opacity: .55; }
@@ -314,6 +317,7 @@ body.bajo-agua #rayos { opacity: 1; }
 }
 @media (max-width: 560px) {
   .menu-cuerpo, .mundos-cuerpo { grid-template-columns: 1fr; }
+  .menu-izq { position: static; }
 }
 
 /* el mapa grande sale desde el minimapa de la esquina */
@@ -378,8 +382,6 @@ textarea.campo { resize: vertical; min-height: 60px; font-family: Nunito, sans-s
 #tactil.zurdo .accion { right: auto; left: 22px; }
 #tactil.zurdo .dash { right: auto; left: calc(32px + 100px * var(--ctl, 1)); }
 #fps { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 2px 10px; border-radius: 10px; background: rgba(43, 29, 46, .7); color: #fff; font: 700 13px Fredoka, sans-serif; pointer-events: none; z-index: 30; }
-.abrir-opciones { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; }
-.abrir-opciones small { font-weight: 600; opacity: .7; }
 .crafteo-caja.opciones-caja { width: min(640px, 100%); }
 .opciones-seccion { margin-top: 10px; }
 .opciones-seccion h3 { margin: 6px 0 4px; font-size: 16px; }
