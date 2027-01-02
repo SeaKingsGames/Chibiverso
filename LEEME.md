@@ -50,7 +50,7 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
   SQLite al salir, cada 30 segundos y al reiniciar. No hay que crear cuenta; si
   quieres, se liga a tu cuenta SeaKings. Una misma partida no puede estar abierta en dos pestañas a la vez.
 - **Cuenta SeaKings (opcional).** En la pantalla de inicio (`cliente/src/cuenta.js`) se entra con un código
-  que llega al correo; es la cuenta de Arte o Cringe, Bocón y Trazo (`compartido/cuenta.js` tiene la dirección
+  que llega al correo; es la cuenta de Arte o Cringe, Bocón y Pañalazo (`compartido/cuenta.js` tiene la dirección
   y la llave pública de ese Supabase). El navegador manda el pase a `POST /cuenta/entrar`
   (`servidor/src/cuenta.js`), el servidor le pregunta a Supabase de quién es y devuelve el identificador de
   la partida. La tabla `cuentas` de `chibiverso.db` guarda solo el id de la cuenta y el de la partida, sin
