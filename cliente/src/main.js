@@ -7,6 +7,7 @@ import '@fontsource/nunito/800.css';
 import './estilos.css';
 import { CLASES, MISIONES } from '../../compartido/reglas.js';
 import { entrar, buscarMundo, mundoElegido, elegirMundo, misMundos, crearMundo, borrarMundo } from './red.js';
+import { crearCuenta } from './cuenta.js';
 import { crearMenu } from './menu.js';
 import { crearHud } from './hud.js';
 import { crearMapa } from './mapa.js';
@@ -66,7 +67,7 @@ const sonido = crearSonido();
 const menu = crearMenu({
   sonido,
   inventario: () => hud.inventarioActual,
-  alViajar: (m) => viajar(m),
+  alViajar: (m) => { if (m?.codigo) invitacion = m.id; viajar(m); },
   alEnviar: (tipo, datos) => (salaActual ? salaActual.send(tipo, datos) : sinSala(tipo, datos)),
   alBuscarCodigo: (codigo) => buscarMundo(codigo),
   aviso: (texto, ms) => hud.aviso(texto, ms),
@@ -236,7 +237,7 @@ async function jugar({ solo = false } = {}) {
       return 'permiso';
     }
     estado.textContent = msg.includes('ya-conectado')
-      ? 'Ya estás jugando en otra pestaña o ventana. Ciérrala para entrar aquí.'
+      ? 'Ya estás jugando en otra pestaña o dispositivo. Ciérralo para entrar aquí.'
       : 'No se pudo conectar al servidor. Intenta de nuevo en un momento.';
     return msg.includes('ya-conectado') ? 'ocupado' : 'red';
   }
@@ -304,6 +305,24 @@ function viajar(m) {
 function pintarMundoInicio() {
   $('#mundo-inicio b').textContent = mundoElegido()?.nombre ?? 'Tu mundo (se crea al jugar)';
 }
+let invitacion = null;   // el mundo al que te invitaron en esta visita (por enlace o código)
+// La cuenta SeaKings se abre desde el inicio (sin sala). Al entrar o salir cambia la partida de este
+// dispositivo; si el mundo elegido no es de la partida nueva, se elige uno que sí.
+crearCuenta({
+  alCambiar: async (texto) => {
+    estado.textContent = texto;
+    const m = mundoElegido();
+    if (m && m.id === invitacion) return;   // venías invitado a ese mundo: se respeta
+    try {
+      const { lista } = localStorage.getItem('chibi-token') ? await misMundos() : { lista: [] };
+      if (!m || !lista.some((w) => w.id === m.id)) {
+        const w = lista.find((x) => x.tuyo) ?? lista[0];
+        elegirMundo(w ? { id: w.id, nombre: w.nombre, codigo: w.codigo } : null);
+      }
+    } catch { elegirMundo(null); }   // sin conexión: al tocar Jugar se busca
+    pintarMundoInicio();
+  },
+});
 $('#elegir-mundo').addEventListener('click', () => menu.alternarMundos(true));
 // En la pantalla de inicio no hay sala: los mundos se piden directo al servidor.
 async function sinSala(tipo, datos) {
@@ -329,6 +348,7 @@ async function sinSala(tipo, datos) {
   try {
     const w = await buscarMundo(codigo);
     if (!w) { estado.textContent = 'Esa invitación ya no sirve: pide el código nuevo.'; return; }
+    invitacion = w.id;
     elegirMundo({ id: w.id, nombre: w.nombre, codigo: codigo.toUpperCase() });
     pintarMundoInicio();
     estado.textContent = `¡${w.dueno} te invitó a su mundo!`;

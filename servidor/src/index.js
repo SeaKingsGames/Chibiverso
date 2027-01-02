@@ -1,5 +1,6 @@
 import { defineServer, defineRoom, listen } from 'colyseus';
 import { SalaMundo, borrarMundo } from './sala.js';
+import { entrarConCuenta } from './cuenta.js';
 import { mundoPorCodigo, mundoPorId, mundosDe, crearMundoPrivado, verificar, nuevaIdentidad, MAX_MUNDOS } from './guardado.js';
 
 const puerto = Number(process.env.PORT) || 2567;
@@ -19,7 +20,7 @@ const limpiar = (t, max) => String(t ?? '').replace(/[\u0000-\u001f<>]/g, '').tr
 function leerCuerpo(req) {
   return new Promise((resolver) => {
     let texto = '';
-    req.on('data', (d) => { texto += d; if (texto.length > 2000) req.destroy(); });
+    req.on('data', (d) => { texto += d; if (texto.length > 8000) req.destroy(); });
     req.on('end', () => { try { resolver(JSON.parse(texto)); } catch { resolver({}); } });
     req.on('error', () => resolver({}));
   });
@@ -39,6 +40,19 @@ const servidor = defineServer({
       res.json({ id: w.id, nombre: w.nombre, dueno: w.dueno_nombre });
     });
     app.options('/mundos/:accion', (req, res) => { res.set(CORS); res.sendStatus(204); });
+    // entrar con la cuenta SeaKings: recibe el pase de Supabase y devuelve el identificador de tu partida
+    app.options('/cuenta/entrar', (req, res) => { res.set(CORS); res.sendStatus(204); });
+    app.post('/cuenta/entrar', async (req, res) => {
+      res.set(CORS);
+      if (!permitido(ipDe(req))) return res.status(429).json({ error: 'espera' });
+      try {
+        const [estado, respuesta] = await entrarConCuenta(await leerCuerpo(req));
+        res.status(estado).json(respuesta);
+      } catch (e) {
+        console.error('No se pudo entrar con la cuenta', e);
+        res.status(500).json({ error: 'espera' });
+      }
+    });
     // tus mundos (los tuyos y a los que ya entraste)
     app.post('/mundos/mios', async (req, res) => {
       res.set(CORS);

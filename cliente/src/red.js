@@ -39,6 +39,8 @@ export async function crearMundo(nombre, dueno) {
   return w;
 }
 
+export const entrarCuenta = (acceso, pasar) => pedir('/cuenta/entrar', { acceso, token: localStorage.getItem('chibi-token'), pasar });
+
 export async function entrar(nombre, clase) {
   const client = new Client(URL_SERVIDOR);
   // El token identifica tu partida guardada en el servidor (no es contraseña).

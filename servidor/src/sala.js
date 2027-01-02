@@ -13,8 +13,7 @@ const CODIGO_CAMBIADO = 4101;
 import { crearMundo, casillasDe, puertaCasa, puertaCapa, xDeCasaVieja, INICIO_ZONAS, hash2 } from '../../compartido/mundo.js';
 import {
   nuevaIdentidad, verificar, datosDe, mundoPorId, mundosDe, esMiembro, agregarMiembro, crearMundoPrivado, cambiarCodigo, limpiarCodigo, MAX_MUNDOS,
-  creadoresDe, ponerCreador, quitarCreador, quitarDeLista, borrarArchivos, ponerCompartir,
-} from './guardado.js';
+  creadoresDe, ponerCreador, quitarCreador, quitarDeLista, borrarArchivos, ponerCompartir, pasarEnLista } from './guardado.js';
 import {
   TILE, VELOCIDAD, ALCANCE, ALCANCE_RECOGER, ESPERA_GOLPE, CASILLAS_INVENTARIO, CASILLAS_TOTALES, vaEnBarra,
   COLORES_PUNTO, MAX_PUNTOS, PLANTAS, TRASQUILAR, PESCA, ZONA_SIN_CONSTRUIR, VELOCIDAD_BARCA, BARCOS, CRIATURAS, JEFE, MISION, AMULETO,
@@ -34,6 +33,19 @@ export function borrarMundo(mundoId) {
   const sala = salasAbiertas.get(mundoId);
   if (sala) sala.cerrarPorBorrado();
   else borrarArchivos(mundoId);
+}
+
+// ¿Está dentro de algún mundo (o se le guarda el lugar porque se le cortó la conexión)?
+export function jugando(jugadorId) {
+  return [...salasAbiertas.values()].some((s) => [...s.privado.values()].some((p) => p.id === jugadorId));
+}
+// Una partida de invitado pasa a la de una cuenta: lo que tenía en cada mundo y los mundos mismos.
+export function pasarPartida(de, a) {
+  for (const w of mundosDe(de)) {
+    datosDe(w.id).pasarJugador(de, a);
+    salasAbiertas.get(w.id)?.pasarJugador(de, a);   // hay gente jugando ahí: también lo que está en memoria
+  }
+  pasarEnLista(de, a);
 }
 
 const limpiarNombre = (n) => String(n ?? '').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 16) || 'Viajero';
@@ -212,6 +224,12 @@ export class SalaMundo extends Room {
         if (j && m?.danarCerca) for (const b of [...this.fauna.bichos.values()]) if (Math.hypot(b.x - j.x, b.y - j.y) < 260) this.fauna.danar(b.id, m.danarCerca, client.sessionId);
       });
     }
+  }
+
+  pasarJugador(de, a) {
+    if (this.registro.dueno_id === de) this.registro.dueno_id = a;
+    for (const e of this.estructuras.values()) if (e.duenoId === de) e.duenoId = a;
+    if (this.creadores.has(de)) { this.creadores.set(a, this.creadores.get(de)); this.creadores.delete(de); }
   }
 
   onJoin(client, opciones = {}) {

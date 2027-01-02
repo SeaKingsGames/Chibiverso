@@ -822,9 +822,8 @@ export class Juego extends Phaser.Scene {
     if (this.relojLatido <= 0) { this.relojLatido = 950; this.sonido?.efecto('latido'); }
   }
 
-  // Ácido del sapo: marca verde donde va a caer, un globo que vuela en arco y un charco que burbujea.
-  // Lo que lanzan arqueros, muñecos de nieve y jefes: flecha, nieve, fuego, magia, arena o bala.
-  lanzarProyectil({ id, x0, y0, x1, y1, t, p, r, c }) {
+  // Lo que lanzan las criaturas: arqueros, muñecos de nieve y jefes: flecha, nieve, fuego, magia, arena o bala.
+  lanzarProyectilCriatura({ id, x0, y0, x1, y1, t, p, r, c }) {
     this.bichos.get(id)?.escupir();
     const cerca = this.local && Math.hypot(x0 - this.local.x, y0 - this.local.y) < 520;
     if (cerca) this.sonido?.efecto(p === 'flecha' ? 'ataque' : 'lanzar');
@@ -874,8 +873,9 @@ export class Juego extends Phaser.Scene {
     });
   }
 
+  // Ácido del sapo: marca verde donde va a caer, un globo que vuela en arco y un charco que burbujea.
   lanzarAcido({ id, x0, y0, x1, y1, t, p, r, c }) {
-    if (p && p !== 'acido') return this.lanzarProyectil({ id, x0, y0, x1, y1, t, p, r, c });
+    if (p && p !== 'acido') return this.lanzarProyectilCriatura({ id, x0, y0, x1, y1, t, p, r, c });
     const b = this.bichos.get(id);
     b?.escupir();
     if (this.local && Math.hypot(x0 - this.local.x, y0 - this.local.y) < 500) this.sonido?.efecto('escupe');

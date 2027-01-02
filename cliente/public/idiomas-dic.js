@@ -694,4 +694,33 @@ Lo que pongas aquí se lo lleva cada jugador (una copia, una vez) | Each player 
 No hay espacio | There's no room | Pas de place | Não há espaço
 tuyo | yours | à toi | seu
 (tuyo) | (yours) | (à toi) | (seu)
+Juegas como invitado | You're playing as a guest | Tu joues en invité | Você está jogando como convidado
+Entrar con tu cuenta SeaKings | Sign in with your SeaKings account | Connexion avec ton compte SeaKings | Entrar com sua conta SeaKings
+Cuenta SeaKings | SeaKings account | Compte SeaKings | Conta SeaKings
+Mi cuenta | My account | Mon compte | Minha conta
+Guarda tus mundos en tu cuenta y sigue jugando en otro celular o computadora. Es la misma cuenta de Arte o Cringe, Bocón y Trazo. Si no tienes, se crea al entrar. | Save your worlds to your account and keep playing on another phone or computer. It's the same account as Arte o Cringe, Bocón and Trazo. If you don't have one, it's created when you sign in. | Garde tes mondes dans ton compte et continue à jouer sur un autre téléphone ou ordinateur. C'est le même compte que Arte o Cringe, Bocón et Trazo. Si tu n'en as pas, il est créé à la connexion. | Guarde seus mundos na sua conta e continue jogando em outro celular ou computador. É a mesma conta de Arte o Cringe, Bocón e Trazo. Se você não tem, ela é criada ao entrar.
+Tu correo | Your email | Ton e-mail | Seu e-mail
+tucorreo@gmail.com | youremail@gmail.com | tonemail@gmail.com | seuemail@gmail.com
+Mandarme un código | Send me a code | M'envoyer un code | Me enviar um código
+Te mandamos un correo con un código. Escríbelo aquí (si no lo ves, revisa el spam). | We sent you an email with a code. Type it here (if you don't see it, check your spam). | Nous t'avons envoyé un e-mail avec un code. Écris-le ici (si tu ne le vois pas, regarde dans les spams). | Enviamos um e-mail com um código. Digite aqui (se não aparecer, olhe o spam).
+Código del correo | Email code | Code reçu par e-mail | Código do e-mail
+Usar otro correo | Use another email | Utiliser un autre e-mail | Usar outro e-mail
+Tu cuenta ya tiene una partida, y en este dispositivo hay otra de invitado con estos mundos: | Your account already has a game, and this device has a guest game with these worlds: | Ton compte a déjà une partie, et cet appareil en a une autre en invité avec ces mondes : | Sua conta já tem uma partida, e neste aparelho há outra de convidado com estes mundos:
+¿Son tuyos? Si este dispositivo es de alguien más, déjalos aparte. | Are they yours? If this device belongs to someone else, keep them separate. | Ils sont à toi ? Si cet appareil est à quelqu'un d'autre, laisse-les à part. | São seus? Se este aparelho é de outra pessoa, deixe-os separados.
+Pasarlos a mi cuenta | Move them to my account | Les passer sur mon compte | Passar para a minha conta
+Dejarlos aparte | Keep them separate | Les laisser à part | Deixar separados
+Tus mundos están guardados en esta cuenta: | Your worlds are saved in this account: | Tes mondes sont gardés dans ce compte : | Seus mundos estão guardados nesta conta:
+Para seguir en otro celular o computadora, entra ahí con el mismo correo. | To continue on another phone or computer, sign in there with the same email. | Pour continuer sur un autre téléphone ou ordinateur, connecte-toi là-bas avec le même e-mail. | Para continuar em outro celular ou computador, entre lá com o mesmo e-mail.
+Cerrar sesión | Sign out | Se déconnecter | Sair da conta
+Escribe tu correo completo | Type your full email | Écris ton e-mail complet | Digite seu e-mail completo
+Espera un minuto antes de pedir otro código | Wait a minute before asking for another code | Attends une minute avant de demander un autre code | Espere um minuto antes de pedir outro código
+No se pudo mandar el correo. Revisa que esté bien escrito. | We couldn't send the email. Check that it's spelled right. | Impossible d'envoyer l'e-mail. Vérifie qu'il est bien écrit. | Não foi possível enviar o e-mail. Confira se está certo.
+Escribe el código que te llegó al correo | Type the code we emailed you | Écris le code reçu par e-mail | Digite o código que chegou no seu e-mail
+Ese código no funcionó. Revisa que sea el último que te llegó. | That code didn't work. Check that it's the latest one you got. | Ce code n'a pas marché. Vérifie que c'est le dernier reçu. | Esse código não funcionou. Confira se é o último que chegou.
+El código venció. Pide otro. | The code expired. Ask for another one. | Le code a expiré. Demandes-en un autre. | O código venceu. Peça outro.
+Esa partida está abierta en otra pestaña. Ciérrala, espera un minuto y vuelve a intentar. | That game is open in another tab. Close it, wait a minute and try again. | Cette partie est ouverte dans un autre onglet. Ferme-le, attends une minute et réessaie. | Essa partida está aberta em outra aba. Feche, espere um minuto e tente de novo.
+¡Listo! Tu partida quedó guardada en tu cuenta. | Done! Your game is saved to your account. | C'est fait ! Ta partie est gardée dans ton compte. | Pronto! Sua partida ficou guardada na sua conta.
+¡Bienvenido de vuelta! Estos son los mundos de tu cuenta. | Welcome back! These are your account's worlds. | Bon retour ! Voici les mondes de ton compte. | Que bom ter você de volta! Estes são os mundos da sua conta.
+Cerraste sesión. Tus mundos siguen en tu cuenta. | You signed out. Your worlds are still in your account. | Tu es déconnecté. Tes mondes restent dans ton compte. | Você saiu. Seus mundos continuam na sua conta.
+Ya estás jugando en otra pestaña o dispositivo. Ciérralo para entrar aquí. | You're already playing in another tab or device. Close it to play here. | Tu joues déjà dans un autre onglet ou appareil. Ferme-le pour entrer ici. | Você já está jogando em outra aba ou aparelho. Feche para entrar aqui.
 `);

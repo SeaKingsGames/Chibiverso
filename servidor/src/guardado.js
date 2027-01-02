@@ -24,9 +24,10 @@ const SECRETO = leerSecreto();
 // ---------- identidad (la misma en todos los mundos) ----------
 const firmar = (id) => createHmac('sha256', SECRETO).update(id).digest('base64url');
 
+export const tokenDe = (id) => `${id}.${firmar(id)}`;
 export function nuevaIdentidad() {
   const id = randomUUID();
-  return { id, token: `${id}.${firmar(id)}` };
+  return { id, token: tokenDe(id) };
 }
 
 // Devuelve el id si la firma es válida; si no, null.
@@ -90,6 +91,8 @@ function almacen(db) {
     INSERT INTO jugadores (id, datos, actualizado) VALUES (?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET datos = excluded.datos, actualizado = excluded.actualizado
   `);
+  const pasarJugadorSql = db.prepare('UPDATE OR IGNORE jugadores SET id = ? WHERE id = ?');
+  const pasarEstructurasSql = db.prepare('UPDATE estructuras SET dueno_id = ? WHERE dueno_id = ?');
   const todasEstructuras = db.prepare('SELECT * FROM estructuras');
   // al mover algo cambian tx, ty y lugar: también se actualizan
   const escribirEstructura = db.prepare(`
@@ -123,6 +126,8 @@ function almacen(db) {
       try { return JSON.parse(fila.datos); } catch { return null; }
     },
     guardar(id, datos) { escribir.run(id, JSON.stringify(datos), Date.now()); },
+    // lo de un jugador pasa a otro; si el otro ya tenía avance en este mundo, se queda el suyo
+    pasarJugador(de, a) { pasarJugadorSql.run(a, de); pasarEstructurasSql.run(a, de); },
     cargarEstructuras() {
       return todasEstructuras.all().map((f) => {
         let datos = {};
@@ -207,6 +212,12 @@ dbGlobal.exec(`
     nombre TEXT NOT NULL,
     PRIMARY KEY (mundo, jugador)
   );
+  -- cuenta SeaKings (su identificador, sin correo) -> partida
+  CREATE TABLE IF NOT EXISTS cuentas (
+    cuenta TEXT PRIMARY KEY,
+    jugador TEXT NOT NULL UNIQUE,
+    creada INTEGER NOT NULL
+  );
 `);
 // opción de cada mundo: cofres y hornos de todos (1, lo normal) o cada quien los suyos (0)
 if (!dbGlobal.prepare('PRAGMA table_info(mundos)').all().some((c) => c.name === 'compartir')) {
@@ -279,4 +290,28 @@ export function cambiarCodigo(mundoId) {
   ponerCodigo.run(c, mundoId);
   sacarMiembros.run(mundoId);
   return c;
+}
+
+// ---------- cuentas SeaKings ----------
+const jugadorDeCuentaSql = dbGlobal.prepare('SELECT jugador FROM cuentas WHERE cuenta = ?');
+const cuentaDeJugadorSql = dbGlobal.prepare('SELECT cuenta FROM cuentas WHERE jugador = ?');
+const ligarCuentaSql = dbGlobal.prepare('INSERT INTO cuentas (cuenta, jugador, creada) VALUES (?, ?, ?)');
+export function jugadorDeCuenta(cuenta) { return jugadorDeCuentaSql.get(cuenta)?.jugador ?? null; }
+export function cuentaDeJugador(jugadorId) { return cuentaDeJugadorSql.get(jugadorId)?.cuenta ?? null; }
+export function ligarCuenta(cuenta, jugadorId) { ligarCuentaSql.run(cuenta, jugadorId, Date.now()); }
+
+// Los mundos, las invitaciones y los permisos de un jugador pasan a otro (puede quedar con más del
+// máximo: no se pierde ninguno, solo no puede crear más).
+const pasarMundosSql = dbGlobal.prepare('UPDATE mundos SET dueno_id = ? WHERE dueno_id = ?');
+const pasarTablas = ['miembros', 'creadores'].map((t) => [
+  dbGlobal.prepare(`UPDATE OR IGNORE ${t} SET jugador = ? WHERE jugador = ?`),
+  dbGlobal.prepare(`DELETE FROM ${t} WHERE jugador = ?`),
+]);
+export function pasarEnLista(de, a) {
+  dbGlobal.exec('BEGIN');
+  try {
+    pasarMundosSql.run(a, de);
+    for (const [pasar, quitar] of pasarTablas) { pasar.run(a, de); quitar.run(de); }
+    dbGlobal.exec('COMMIT');
+  } catch (e) { dbGlobal.exec('ROLLBACK'); throw e; }
 }

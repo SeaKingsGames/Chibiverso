@@ -133,6 +133,44 @@
     </div>
   </div>
 
+  <div id="cuenta" class="crafteo" hidden role="dialog" aria-modal="false" aria-labelledby="titulo-cuenta">
+    <div class="crafteo-caja">
+      <div class="crafteo-cabeza">
+        <h2 id="titulo-cuenta">Cuenta SeaKings</h2>
+        <button id="cerrar-cuenta" class="cerrar" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <form id="cuenta-correo-paso">
+        <p class="cofre-ayuda">Guarda tus mundos en tu cuenta y sigue jugando en otro celular o computadora. Es la misma cuenta de Arte o Cringe, Bocón y Trazo. Si no tienes, se crea al entrar.</p>
+        <input id="cuenta-correo" class="campo" type="email" placeholder="tucorreo@gmail.com" aria-label="Tu correo" autocomplete="email" maxlength="200">
+        <button class="boton-crear" type="submit">Mandarme un código</button>
+      </form>
+      <form id="cuenta-codigo-paso" hidden>
+        <p class="cofre-ayuda">Te mandamos un correo con un código. Escríbelo aquí (si no lo ves, revisa el spam).</p>
+        <input id="cuenta-codigo" class="campo codigo" type="text" inputmode="numeric" maxlength="12" placeholder="123456" aria-label="Código del correo" autocomplete="one-time-code">
+        <div class="fila-botones">
+          <button class="boton-crear" type="submit">Entrar</button>
+          <button id="cuenta-otro" class="boton-crear boton-claro" type="button">Usar otro correo</button>
+        </div>
+      </form>
+      <div id="cuenta-pregunta" hidden>
+        <p class="cofre-ayuda">Tu cuenta ya tiene una partida, y en este dispositivo hay otra de invitado con estos mundos:</p>
+        <p class="cuenta-mundos" id="cuenta-mundos" data-sin-traducir></p>
+        <p class="cofre-ayuda">¿Son tuyos? Si este dispositivo es de alguien más, déjalos aparte.</p>
+        <div class="fila-botones">
+          <button id="cuenta-pasar" class="boton-crear" type="button">Pasarlos a mi cuenta</button>
+          <button id="cuenta-aparte" class="boton-crear boton-claro" type="button">Dejarlos aparte</button>
+        </div>
+      </div>
+      <div id="cuenta-dentro" hidden>
+        <p class="cofre-ayuda">Tus mundos están guardados en esta cuenta:</p>
+        <p class="cuenta-mundos" id="cuenta-cual" data-sin-traducir></p>
+        <p class="cofre-ayuda">Para seguir en otro celular o computadora, entra ahí con el mismo correo.</p>
+        <button id="cuenta-salir" class="boton-crear boton-claro" type="button">Cerrar sesión</button>
+      </div>
+      <p class="mundos-aviso" id="cuenta-aviso" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+
   <div id="cofre" class="crafteo" hidden role="dialog" aria-modal="false" aria-labelledby="titulo-cofre">
     <div class="crafteo-caja">
       <div class="crafteo-cabeza">
@@ -264,6 +302,7 @@
       <div class="elige-idioma" data-idioma></div>
       <p class="sub">Elige tu personaje y entra a la isla</p>
       <p class="mundo-inicio" id="mundo-inicio">🌍 Mundo: <b>Tu mundo (se crea al jugar)</b> <button id="elegir-mundo" type="button">Cambiar o crear</button></p>
+      <p class="mundo-inicio cuenta-inicio" id="cuenta-inicio">👤 <span id="cuenta-quien">Juegas como invitado</span> <button id="abrir-cuenta" type="button">Entrar con tu cuenta SeaKings</button></p>
       <div class="clases" id="clases"></div>
       <div class="fila-jugar">
         <label class="nombre">

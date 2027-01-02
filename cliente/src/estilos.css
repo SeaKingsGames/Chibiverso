@@ -288,6 +288,13 @@ body.bajo-agua #rayos { opacity: 1; }
 .mundos-aviso { min-height: 0; margin: 0; font-weight: 800; color: #b0303e; text-align: center; }
 .mundos-aviso:empty { display: none; }
 .mundo-inicio button { font: 700 13px Nunito, sans-serif; border: 2px solid var(--tinta); border-radius: 10px; background: #fff; padding: 3px 8px; margin-left: 6px; cursor: pointer; }
+#inicio .mundo-inicio:has(+ .cuenta-inicio) { margin-bottom: 6px; }
+.cuenta-inicio { margin-top: 0; overflow-wrap: anywhere; }
+@media (orientation: landscape) and (max-height: 520px) {   /* celular acostado: mundo y cuenta en un renglón */
+  #inicio .mundo-inicio { display: inline-block; margin: 0 6px 6px; }
+  #cuenta-quien { display: none; }
+}
+.cuenta-mundos { margin: 4px 0 8px; font-weight: 800; overflow-wrap: anywhere; }
 .fila-campo { display: flex; gap: 8px; align-items: center; }
 .fila-campo .campo { margin: 0; flex: 1; min-width: 0; }
 .fila-campo .boton-crear { margin: 0; white-space: nowrap; }

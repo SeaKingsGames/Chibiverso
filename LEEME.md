@@ -47,8 +47,17 @@ En línea: juego en https://chibiverso.seakingsstudios.com · servidor en `wss:/
 - **2 direcciones.** El personaje se voltea en espejo según hacia dónde camina.
 - **Guardado en el servidor.** Cada navegador recibe un identificador firmado con una llave que solo
   tiene el servidor (nadie puede inventarse el de otro). Inventario, stats y posición se guardan en
-  SQLite al salir, cada 30 segundos y al reiniciar. No hay que crear cuenta; después se podrá ligar a
-  una cuenta SeaKings. Una misma partida no puede estar abierta en dos pestañas a la vez.
+  SQLite al salir, cada 30 segundos y al reiniciar. No hay que crear cuenta; si
+  quieres, se liga a tu cuenta SeaKings. Una misma partida no puede estar abierta en dos pestañas a la vez.
+- **Cuenta SeaKings (opcional).** En la pantalla de inicio (`cliente/src/cuenta.js`) se entra con un código
+  que llega al correo; es la cuenta de Arte o Cringe, Bocón y Trazo (`compartido/cuenta.js` tiene la dirección
+  y la llave pública de ese Supabase). El navegador manda el pase a `POST /cuenta/entrar`
+  (`servidor/src/cuenta.js`), el servidor le pregunta a Supabase de quién es y devuelve el identificador de
+  la partida. La tabla `cuentas` de `chibiverso.db` guarda solo el id de la cuenta y el de la partida, sin
+  correo. La primera vez se queda la partida del dispositivo. Si la cuenta ya tiene otra y el dispositivo
+  tiene mundos de invitado, se pregunta: pasarlos a la cuenta (`pasarPartida`; en un mundo donde las dos
+  tenían avance se queda el de la cuenta) o dejarlos aparte (vuelven al cerrar sesión). Para probar sin el
+  Supabase real: `CUENTAS_URL` en el servidor y `VITE_CUENTAS` en el cliente.
 - **Mundos.** Ya no hay mapa global: se juega en los mundos de los jugadores. La primera vez que tocas
   Jugar se crea tu mundo solo (`asegurarMundo` en `main.js`); después entras al último o eliges otro.
   Cada jugador puede crear hasta 3 mundos (sala `privado`, una por mundo con `filterBy(['mundo'])`). Cada
@@ -421,11 +430,9 @@ la app en `cliente/public/iconos/` (los PNG necesitan `rsvg-convert`) y una hoja
 ## Siguientes pasos
 
 - Construcción: permisos para amigos, puertas en los muros, más muebles.
-- Cuentas SeaKings ligadas al guardado.
 - Habilidades desbloqueables, más fuertes según la clase. Armas y armaduras.
 - Poner bloques de tierra, arena o roca. Más cultivos y animales.
 - En los mundos privados: la cama pasa la noche cuando todos duermen; reglas propias por mundo.
-- Cuenta SeaKings para no perder la partida al cambiar de dispositivo.
 - Más biomas y más jefes.
 - Naves para viajar entre mundos.
 - Oxígeno y zonas de buceo.
