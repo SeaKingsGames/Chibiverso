@@ -16,6 +16,7 @@ import { crearCreativo } from './creativo.js';
 import { crearSonido } from './sonido.js';
 import { aplicarPagina, resolucion } from './opciones.js';
 import { crearPanelOpciones } from './panel-opciones.js';
+import { crearCargando } from './cargando.js';
 import { MAX_LUCES } from './graficos.js';
 import { crearControles } from './controles.js';
 import { Juego } from './escena.js';
@@ -69,6 +70,7 @@ const hud = crearHud({
 const sonido = crearSonido();
 const panelOpciones = crearPanelOpciones({ sonido, webgl: !!window.WebGLRenderingContext });
 aplicarPagina();
+const cargando = crearCargando();
 const menu = crearMenu({
   inventario: () => hud.inventarioActual,
   alViajar: (m) => { if (m?.codigo) invitacion = m.id; viajar(m); },
@@ -156,11 +158,15 @@ async function jugar({ solo = false } = {}) {
   localStorage.setItem('chibi-clase', clase);
   botonJugar.disabled = true;
   estado.textContent = 'Conectando…';
+  if (!solo) cargando.mostrar(mundoElegido()?.nombre);   // pantalla de carga hasta que ya se pueda jugar
   try {
     await document.fonts?.load('600 13px Fredoka').catch(() => {});
     if (!solo) await asegurarMundo(nombre);
+    cargando.mostrar(mundoElegido()?.nombre);
+    cargando.progreso(0.06, 'Conectando…');
     const { sala, callbacks } = await entrar(nombre, clase);
     salaActual = sala;
+    cargando.progreso(0.12, 'Entrando al mundo…');
     // si se corta la conexión, la librería reintenta sola (el servidor guarda tu lugar 40 s)
     sala.reconnection.maxRetries = 12;
     sala.onDrop(() => mostrarConexion('Reconectando…'));
@@ -204,6 +210,7 @@ async function jugar({ solo = false } = {}) {
       menu.cerrar();
       hud.ocultar();
       document.getElementById('tactil').hidden = true;
+      cargando.ocultar();
       inicio.hidden = false;
       botonJugar.disabled = false;
       if (viajando) { viajando = false; estado.textContent = `Viajando a ${mundoElegido()?.nombre ?? 'tu mundo'}…`; jugar(); return; }
@@ -232,6 +239,7 @@ async function jugar({ solo = false } = {}) {
     return 'ok';
   } catch (e) {
     console.error(e);
+    cargando.ocultar();
     const msg = String(e?.message);
     botonJugar.disabled = false;
     if (msg.includes('sin-permiso') || msg.includes('no-existe')) {
@@ -371,7 +379,7 @@ function iniciarPhaser(datos) {
     render: { antialias: true, maxLights: MAX_LUCES },
     banner: false,
   });
-  juego.scene.add('juego', Juego, true, { ...datos, hud, controles, dpr });
+  juego.scene.add('juego', Juego, true, { ...datos, hud, controles, dpr, cargando });
   if (import.meta.env.DEV) window.__chibi = { juego, escena, sala: datos.sala };
 }
 

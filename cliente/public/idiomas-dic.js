@@ -773,4 +773,21 @@ Cuando te lastiman (en celulares que vibran) | When you get hurt (on phones that
 Nombres de los jugadores | Player names | Noms des joueurs | Nomes dos jogadores
 Al pegarle a animales y bichos | When hitting animals and creatures | En frappant animaux et bestioles | Ao bater em animais e bichos
 ¿Va lento? Baja los gráficos en Menú → Opciones | Running slow? Lower the graphics in Menu → Options | Ça rame ? Baisse les graphismes dans Menu → Options | Está lento? Abaixe os gráficos em Menu → Opções
+# Pantalla de carga
+Entrando a tu mundo | Entering your world | Entrée dans ton monde | Entrando no seu mundo
+Entrando a {0} | Entering {0} | Entrée dans {0} | Entrando em {0}
+Entrando al mundo… | Entering the world… | Entrée dans le monde… | Entrando no mundo…
+Cargando dibujos… | Loading art… | Chargement des dessins… | Carregando desenhos…
+Armando el mundo… | Building the world… | Construction du monde… | Montando o mundo…
+¡Listo! | Ready! | Prêt ! | Pronto!
+💡 Toca las semillas en la barra para sembrar trigo donde estás parado | 💡 Tap the seeds in the bar to plant wheat where you stand | 💡 Touche les graines dans la barre pour semer du blé là où tu es | 💡 Toque nas sementes na barra para plantar trigo onde você está
+💡 Las antorchas se colocan en el suelo y alumbran de noche | 💡 Torches go on the ground and light up the night | 💡 Les torches se posent au sol et éclairent la nuit | 💡 As tochas vão no chão e iluminam à noite
+💡 Cerca del inicio hay una aldea: sus aldeanos truecan cosas | 💡 There's a village near the start: its villagers trade things | 💡 Il y a un village près du départ : ses villageois font du troc | 💡 Perto do início há uma aldeia: os aldeões fazem trocas
+💡 En Menú → Mundos puedes invitar a tus amigos con un código | 💡 In Menu → Worlds you can invite your friends with a code | 💡 Dans Menu → Mondes tu peux inviter tes amis avec un code | 💡 Em Menu → Mundos você pode convidar amigos com um código
+💡 La poción de regeneración ayuda mucho contra los jefes | 💡 The regeneration potion helps a lot against bosses | 💡 La potion de régénération aide beaucoup contre les boss | 💡 A poção de regeneração ajuda muito contra os chefes
+💡 En la tundra hace frío: lleva abrigo o haz una fogata | 💡 It's cold in the tundra: bring a coat or make a campfire | 💡 Il fait froid dans la toundra : prends un manteau ou fais un feu | 💡 Na tundra faz frio: leve um casaco ou faça uma fogueira
+💡 El bosque encantado brilla de noche, pero salen espectros | 💡 The enchanted forest glows at night, but specters come out | 💡 La forêt enchantée brille la nuit, mais des spectres sortent | 💡 A floresta encantada brilha à noite, mas aparecem espectros
+💡 Los cofres de las cuevas guardan botín para compartir | 💡 Cave chests hold loot to share | 💡 Les coffres des grottes gardent un butin à partager | 💡 Os baús das cavernas guardam saque para compartilhar
+💡 Si el juego va lento, baja los gráficos en Menú → Opciones | 💡 If the game is slow, lower the graphics in Menu → Options | 💡 Si le jeu rame, baisse les graphismes dans Menu → Options | 💡 Se o jogo ficar lento, abaixe os gráficos em Menu → Opções
+💡 Con el dash (») esquivas ataques y llegas más rápido | 💡 With the dash (») you dodge attacks and get there faster | 💡 Avec le dash (») tu esquives les attaques et arrives plus vite | 💡 Com o dash (») você desvia de ataques e chega mais rápido
 `);

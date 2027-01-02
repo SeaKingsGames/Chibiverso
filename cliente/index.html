@@ -60,6 +60,16 @@
     <button class="cancelar-colocar" id="quitar" type="button" hidden>Quitar</button>
   </div>
 
+  <div id="cargando" hidden role="status" aria-live="polite">
+    <div class="cargando-caja">
+      <h2>Chibiverso</h2>
+      <p class="cargando-mundo" id="cargando-mundo">Entrando a tu mundo</p>
+      <div class="cargando-bicho" aria-hidden="true"><img src="/arte/criaturas/gelatina.svg" alt=""></div>
+      <div class="cargando-barra" aria-hidden="true"><div id="cargando-barra"></div></div>
+      <p class="cargando-paso" id="cargando-paso">Conectando…</p>
+      <p class="cargando-consejo" id="cargando-consejo"></p>
+    </div>
+  </div>
   <div id="aviso" role="status" aria-live="polite"></div>
   <div id="fps" hidden aria-hidden="true"></div>
   <div id="reconectando" hidden role="alert"><div class="caja-conexion"><span class="girando" aria-hidden="true"></span><b>Reconectando…</b><small>Tu lugar se guarda mientras vuelves</small></div></div>

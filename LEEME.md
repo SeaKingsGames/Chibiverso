@@ -440,6 +440,11 @@ la app en `cliente/public/iconos/` (los PNG necesitan `rsvg-convert`) y una hoja
 
 ## Gráficos y Opciones
 
+- **Pantalla de carga** (`cargando.js`, `#cargando`): sale al tocar Jugar o al viajar a otro mundo y muestra
+  el paso (conectando, cargando dibujos con el progreso del cargador de Phaser, armando el mundo) y
+  consejos. La escena la quita (`revisarCarga`) cuando ya llegó tu personaje y está pintado el terreno que
+  se ve (o estás adentro de una casa o cueva); si algo tarda, a los 15 s se quita igual.
+
 - **Opciones** (Menú → Opciones, `panel-opciones.js`; se guardan en `localStorage` `chibi-opciones`, ver
   `opciones.js`): calidad de gráficos (Altos / Medios / Bajos, y cada efecto por separado), resolución,
   FPS, volumen de efectos y música, zoom (cerca, normal, lejos), tamaño de los controles (`--ctl` en CSS),

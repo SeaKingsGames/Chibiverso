@@ -80,6 +80,8 @@ export class Juego extends Phaser.Scene {
     this.hud = datos.hud;
     this.controles = datos.controles;
     this.dpr = datos.dpr;
+    this.cargando = datos.cargando;   // pantalla de carga: se quita cuando ya se ve el mundo
+    this.cargaLista = false;
     this.saqueados = datos.saqueados ?? new Set();   // cofres de cueva que ya vaciaste
     this.compartir = true;   // opción del mundo: cofres, hornos y botín de todos
     this.mapa = datos.mapa;
@@ -90,6 +92,7 @@ export class Juego extends Phaser.Scene {
   }
 
   preload() {
+    this.load.on('progress', (v) => this.cargando?.progreso(0.12 + v * 0.66, 'Cargando dibujos…'));
     for (const clase of Object.keys(CLASES)) {
       for (const parte of [...PARTES, 'mano-d-libre']) this.load.svg(`${clase}-${parte}`, `/arte/personajes/${clase}/${parte}.svg`, { width: 168, height: 213 });
     }
@@ -1736,6 +1739,25 @@ export class Juego extends Phaser.Scene {
     }
   }
 
+  // ¿Ya se puede jugar? Cuando llegó tu personaje y está pintado el terreno que se ve (o estás adentro
+  // de una casa o una cueva). Si algo tarda de más, a los 15 s se quita igual.
+  revisarCarga() {
+    this.inicioCarga ??= performance.now();
+    let listos = 0, total = 1;
+    if (this.local && this.dentro === null) {
+      const cam = this.cameras.main, w = cam.width / cam.zoom / 2, h = cam.height / cam.zoom / 2;
+      const x0 = Math.floor((this.local.x - w) / LADO_CHUNK), x1 = Math.floor((this.local.x + w) / LADO_CHUNK);
+      const y0 = Math.floor((this.local.y - h) / LADO_CHUNK), y1 = Math.floor((this.local.y + h) / LADO_CHUNK);
+      total = 0;
+      for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) { total++; const c = this.chunks.get(`${cx},${cy}`); if (c && !c.pendiente) listos++; }
+    } else if (this.local) listos = 1;
+    this.cargando?.progreso(0.8 + 0.2 * (listos / Math.max(1, total)), 'Armando el mundo…');
+    if ((this.local && listos >= total) || performance.now() - this.inicioCarga > 15000) {
+      this.cargaLista = true;
+      this.cargando?.listo();
+    }
+  }
+
   actualizarChunks(todos = false) {
     if (!this.local) return;
     const cam = this.cameras.main;
@@ -2088,6 +2110,7 @@ export class Juego extends Phaser.Scene {
   update(_t, dtReal) {
     const dt = Math.min(dtReal, 50);
     this.graficos?.actualizar(dt);
+    if (!this.cargaLista) this.revisarCarga();
     const yo = this.local;
     if (yo) {
       // sin conexión (reconectando) te quedas quieto, como te ve el servidor
