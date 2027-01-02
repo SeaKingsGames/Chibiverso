@@ -55,7 +55,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 .barra-jefe b { font-size: 16px; font-weight: 600; }
 .barra-jefe .barra { width: 100%; height: 14px; border: 3px solid var(--tinta); border-radius: 9px; background: #4a3f5c; overflow: hidden; }
 .barra-jefe .barra i { display: block; height: 100%; width: 100%; background: linear-gradient(#ff8fd1, #c58cff); transition: width .2s; }
-#quitar { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 140px); }
 @property --p { syntax: '<number>'; inherits: false; initial-value: 100; }
 /* esquina: minimapa (tócalo para verlo en grande) y bolitas de vida, comida, agua y oxígeno */
 .esquina { display: flex; align-items: flex-start; gap: 6px; }
@@ -160,7 +159,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 .guia.izq .rombo { margin: -11px -11px 0 0; }
 .rejilla-cofre { background: #f1e2c6; border: 3px solid var(--tinta); border-radius: 14px; padding: 6px; }
 .casilla.colocable { background: #e3f2ff; }
-.cancelar-colocar { position: absolute; right: 130px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 86px); min-height: 44px; padding: 8px 14px; border: 3px solid var(--tinta); border-radius: 14px; background: #fff; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 16px; color: var(--tinta); pointer-events: auto; }
+/* Cancelar, Mover y Quitar: encima del dash, para no taparlo */
+.cancelar-colocar { --lado: calc(30px + 100px * var(--ctl, 1)); position: absolute; right: var(--lado); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 82px + 58px * var(--ctl, 1)); min-height: 44px; padding: 8px 14px; border: 3px solid var(--tinta); border-radius: 14px; background: #fff; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 16px; color: var(--tinta); pointer-events: auto; }
 
 /* ---------- controles táctiles ---------- */
 #tactil { position: fixed; inset: 0; pointer-events: none; }
@@ -187,6 +187,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3d8fd8; fon
 .dash svg { width: 28px; height: 28px; }
 .dash:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--tinta); }
 .dash.recargando { opacity: .45; }
+#quitar { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 136px + 58px * var(--ctl, 1)); }
 /* ---------- ambiente: contraste, viñeta, ojos en la oscuridad y vida crítica ---------- */
 #juego canvas { filter: contrast(1.08) saturate(1.06); transition: filter .6s; }
 body.critico #juego canvas { filter: contrast(1.14) saturate(.35) brightness(.92); }
@@ -227,17 +228,17 @@ body.bajo-agua #rayos { opacity: 1; }
   .nombre input { padding: 7px 12px; font-size: 16px; }
   .jugar { margin-top: 0; font-size: 20px; padding: 7px 34px; min-height: 44px; }
   .estado { margin-top: 4px; min-height: 18px; }
-  .joystick { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 6px); left: max(18px, env(safe-area-inset-left)); width: 116px; height: 116px; }
-  .accion { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 10px); right: max(18px, env(safe-area-inset-right)); width: 88px; height: 88px; }
-  .dash { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 8px); right: calc(max(18px, env(safe-area-inset-right)) + 100px); width: 54px; height: 54px; }
+  .joystick { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 6px); left: max(18px, env(safe-area-inset-left)); width: calc(116px * var(--ctl, 1)); height: calc(116px * var(--ctl, 1)); }
+  .accion { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 10px); right: max(18px, env(safe-area-inset-right)); width: calc(88px * var(--ctl, 1)); height: calc(88px * var(--ctl, 1)); }
+  .dash { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 8px); right: calc(max(18px, env(safe-area-inset-right)) + 100px * var(--ctl, 1)); width: calc(54px * var(--ctl, 1)); height: calc(54px * var(--ctl, 1)); }
   .minimapa { --t: 84px; border-radius: 16px; }
   .stat { --t: 42px; }
   .stat img { width: 15px; height: 15px; }
   .stat b { font-size: 10px; }
   .columna-izq { left: max(10px, env(safe-area-inset-left)); gap: 4px; }
-      #quitar { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 82px); }
+  #quitar { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 72px + 54px * var(--ctl, 1)); }
   .casilla { --t: min(40px, calc((100vw - 340px) / 10)); }
-  .cancelar-colocar { right: 116px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 30px); }
+  .cancelar-colocar { --lado: calc(max(18px, env(safe-area-inset-right)) + 100px * var(--ctl, 1)); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 18px + 54px * var(--ctl, 1)); }
   .crafteo-caja { max-height: calc(100vh - 16px); padding: 8px 12px 10px; }
   .rejilla { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
   .rejilla-cofre { grid-template-columns: repeat(8, minmax(0, 1fr)); }
@@ -381,6 +382,12 @@ textarea.campo { resize: vertical; min-height: 60px; font-family: Nunito, sans-s
 #tactil.zurdo .joystick { left: auto; right: 22px; }
 #tactil.zurdo .accion { right: auto; left: 22px; }
 #tactil.zurdo .dash { right: auto; left: calc(32px + 100px * var(--ctl, 1)); }
+#tactil.zurdo .cancelar-colocar { right: auto; left: var(--lado); }
+@media (orientation: landscape) and (max-height: 520px) {
+  #tactil.zurdo .joystick { left: auto; right: max(18px, env(safe-area-inset-right)); }
+  #tactil.zurdo .accion { right: auto; left: max(18px, env(safe-area-inset-left)); }
+  #tactil.zurdo .dash { right: auto; left: calc(max(18px, env(safe-area-inset-left)) + 100px * var(--ctl, 1)); }
+}
 #fps { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 2px 10px; border-radius: 10px; background: rgba(43, 29, 46, .7); color: #fff; font: 700 13px Fredoka, sans-serif; pointer-events: none; z-index: 30; }
 .crafteo-caja.opciones-caja { width: min(640px, 100%); }
 .opciones-seccion { margin-top: 10px; }
